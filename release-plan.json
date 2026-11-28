@@ -2,10 +2,10 @@
   "version": "7.0.0",
   "baseCommit": "73de85512199cd94d4107d31af47388e046b1a8f",
   "classification": "stricter-rules",
-  "rationale": "7.0.0 renames the shared commands, config file and ESLint helper from releaseready to buildproveship (RRDPLAT-135) and adds two error-level guardrails, hand-written-xml-parser and legacy-path-name (RRDSCRUM-437). Both new rules were measured on origin/main of every inventory repo; the XML rule has no hits, and the path rule hits are versioned contract files that each consumer lists in contractPaths with a reason.",
+  "rationale": "7.0.0 renames the shared commands, config file and ESLint helper from releaseready to buildproveship (RRDPLAT-135) and adds two error-level guardrails, hand-written-xml-parser and legacy-path-name (RRDSCRUM-437). Both new rules were measured on origin/main of every inventory repo; the XML rule has no hits, and the path rule hits are versioned contract files that each consumer lists in contractPaths with a reason. Candidate updated to the current main after the spot-runner image changes (infra/ci-runners only) merged: no guardrail, ESLint or skill file changed since the measured commit fbb4c91, so the counts still hold.",
   "evidence": {
     "baseCommit": "73de85512199cd94d4107d31af47388e046b1a8f",
-    "candidateCommit": "fbb4c91dadcf7dbbd914be123c712fc1c8a5ba80",
+    "candidateCommit": "b69010ce5186fef467afac8c0df5f8bda7f1884f",
     "newRules": ["hand-written-xml-parser", "legacy-path-name"],
     "consumers": [
       {
