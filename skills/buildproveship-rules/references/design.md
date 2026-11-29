@@ -82,12 +82,19 @@ From the owner's review of the Design Library All screens tab on Dev (RRDSCRUM-8
   (RRDSCRUM-820).
 - 2026-11-29: Text and controls use scalable units (rem, em) and grow with browser zoom up to 200%; nothing outside a
   design canvas may cancel browser zoom with px-only sizes, viewport units or a scale transform (RRDSCRUM-821).
+- 2026-11-29: Work pages (queues, galleries, tables, review) use the available width; only long-form reading text caps
+  its line length (RRDSCRUM-825).
 
 ## Themes
 
 - 2026-11-28: Every design ships in both Dark and Light; both are drawn and checked before review. A draft in one theme
   is not ready.
 - 2026-11-28: The default theme is System (follows the device). This replaces "dark is the default" (RRDSCRUM-631).
+- 2026-11-29: The running app matches the approved Design System palette exactly; any difference between Dev and its
+  designs is a Bug. Colours exist only in `@buildproveship/tokens` as semantic properties (RRDSCRUM-823).
+- 2026-11-29: Users and customers can switch theme (palette, accent, Dark/Light/System) quickly with no reload; a
+  customer's brand colours can become a theme once they pass AA contrast. Themes are token sets only, never colours in
+  components (RRDSCRUM-824; the switcher UI waits for an approved design).
 
 ## Real data
 
