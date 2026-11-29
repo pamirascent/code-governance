@@ -101,3 +101,8 @@ From the owner's review of Journey detail and Screen review on Dev (RRDSCRUM-787
   Design Studio version in Dark and Light, then the build after the work he has put first.
 - 2026-11-28: The owner's written approval "as is" lets a draft be built: align it with these conventions, record the
   approval in Jira and `approvals.md`, build it. Issues found later become Bugs.
+- 2026-11-29: Design Studio must not make poor designs in the first place. An agent (or a future AI generator) builds a
+  new screen only from a page pattern taken from the owner's reference screenshots (collection, table, review-queue,
+  detail, overview, form), with colours only from tokens, and checks it itself in Dark, Light and with stress data
+  against the reference before it goes In review. `studio:put` refuses a screen that breaks any rule or has no
+  self-review screenshots; customers' own saves get warnings only (RRDSCRUM-803, RRDSCRUM-804).
