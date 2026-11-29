@@ -29,8 +29,8 @@ These apply to every product and every agent. Product files add to them.
 
 ## Jira tickets
 
-- 2026-11-29: Every Jira ticket in RRDSCRUM, RRDTM, RRDTDM, RRDINS, BPS and RRDPLAT carries exactly one product label,
-  set when the ticket is created: `product-design-studio`, `product-test-management`, `product-test-data`,
+- 2026-11-29: Every Jira ticket (RRDSCRUM, RRDTM, RRDTDM, RRDINS, BPS, RRDPLAT, RRDAPI, RRDWEB, RRDMOBILE, RRDPT)
+  carries exactly one product label, set when the ticket is created: `product-design-studio`, `product-test-management`, `product-test-data`,
   `product-visual-testing`, `product-runs-evidence`, `product-portal` (portal, Overview, sign-in, onboarding, account,
   billing, tutorials), `product-insights`, `product-community` (QA Community and freelancing), `product-jira-app`,
   `product-code-quality` (customer code-quality and security scanning), `product-custom-apps` (Build and Ship apps for
