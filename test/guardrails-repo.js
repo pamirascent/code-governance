@@ -9,6 +9,10 @@ import { syncSkill } from "../guardrails/skill.js";
 const fixtureRoot = mkdtempSync(join(tmpdir(), "config-guardrails-"));
 after(() => rmSync(fixtureRoot, { recursive: true, force: true }));
 
+/** The AGENTS.md and CLAUDE.md line that points to both synced skills. */
+export const skillPointer =
+  "Read skills/buildproveship-code-quality/SKILL.md and skills/buildproveship-rules/SKILL.md.\n";
+
 export const cli = join(import.meta.dirname, "..", "guardrails", "cli.js");
 
 /**
@@ -21,10 +25,8 @@ export async function repo(files, options = {}) {
   const root = mkdtempSync(join(fixtureRoot, "guardrails-"));
   execFileSync("git", ["init", "-q"], { cwd: root });
   const all = {
-    "AGENTS.md":
-      "Read skills/buildproveship-code-quality/SKILL.md and skills/buildproveship-rules/SKILL.md.\n",
-    "CLAUDE.md":
-      "Read skills/buildproveship-code-quality/SKILL.md and skills/buildproveship-rules/SKILL.md.\n",
+    "AGENTS.md": skillPointer,
+    "CLAUDE.md": skillPointer,
     ...files,
   };
   for (const [path, content] of Object.entries(all)) {

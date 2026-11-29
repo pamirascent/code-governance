@@ -103,3 +103,28 @@ export function severityLocations(source, path) {
   }
   return { ranges, commentLines };
 }
+
+/**
+ * String and plain template literals longer than `min` characters, with their 1-based lines.
+ *
+ * @param {string} source @param {string} path @param {number} min
+ */
+export function longStringLiterals(source, path, min) {
+  const file = parse(source, path);
+  /** @type {{ text: string; line: number }[]} */
+  const literals = [];
+  walk(file, (node) => {
+    if (
+      (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) &&
+      node.text.length > min &&
+      !ts.isImportDeclaration(node.parent) &&
+      !ts.isExportDeclaration(node.parent)
+    ) {
+      literals.push({
+        text: node.text,
+        line: file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1,
+      });
+    }
+  });
+  return literals;
+}

@@ -9,16 +9,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
 import { syncSkill } from "../guardrails/skill.js";
+import { skillPointer } from "./guardrails-repo.js";
 
 let root = "";
 beforeEach(async () => {
   root = mkdtempSync(join(tmpdir(), "markdown reason consumer "));
   execFileSync("git", ["init", "-q"], { cwd: root });
   for (const name of ["AGENTS.md", "CLAUDE.md"]) {
-    writeFileSync(
-      join(root, name),
-      "Read skills/buildproveship-code-quality/SKILL.md and skills/buildproveship-rules/SKILL.md.\n",
-    );
+    writeFileSync(join(root, name), skillPointer);
   }
   await syncSkill(root);
 });

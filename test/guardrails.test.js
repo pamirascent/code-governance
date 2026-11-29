@@ -16,11 +16,21 @@ import {
 import { syncSkill } from "../guardrails/skill.js";
 import { cli, repo } from "./guardrails-repo.js";
 
+/** The 28 Nov 2026 review rules have their own fixtures in review-rules.test.js; these fixtures predate them. */
+const reviewRuleNames = new Set([
+  "check-mode-untested",
+  "unrun-test-file",
+  "build-prerequisite",
+  "duplicated-long-literal",
+  "broken-markdown-link",
+  "doc-version-mismatch",
+]);
+
 /** @param {Record<string, string>} files */
 async function rulesHit(files) {
-  return (await findAll(await repo(files))).map(
-    (f) => `${f.rule} ${f.path}:${String(f.line)}`,
-  );
+  return (await findAll(await repo(files)))
+    .filter((f) => !reviewRuleNames.has(f.rule))
+    .map((f) => `${f.rule} ${f.path}:${String(f.line)}`);
 }
 
 describe("buildproveship-guardrails rules", () => {
@@ -964,7 +974,7 @@ describe("CLI", () => {
 
 describe("allowlist schema", () => {
   test("every rule the scanners emit can be allowlisted in buildproveship-guardrails.json", () => {
-    const source = ["rules.js", "old-code-rules.js"]
+    const source = ["rules.js", "old-code-rules.js", "review-rules.js"]
       .map((file) =>
         readFileSync(new URL(`../guardrails/${file}`, import.meta.url), "utf8"),
       )

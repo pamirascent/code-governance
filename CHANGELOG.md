@@ -1,6 +1,24 @@
 # Changelog
 
-## Unreleased
+## 9.0.0 (2026-11-29)
+
+Breaking: six new error-level guardrails rules and one new ESLint rule (two in the React preset). Adopting repos fix
+the findings or allowlist them with a reason; counts per repo are in the release PR (RRDPLAT-165).
+
+The prevention proposals from the 28 Nov 2026 frontend-ui review (46 findings, RRDSCRUM-734), shared by every repo and
+agent:
+
+- Guardrails `check-mode-untested` (a `--check` script that writes, with no test running it in check mode),
+  `unrun-test-file` (a test file no runner picks up), `build-prerequisite` (a test or preview script over build output
+  that never builds), `duplicated-long-literal` (a string over 80 characters written twice), `broken-markdown-link`
+  (moved from frontend-ui's own test) and `doc-version-mismatch` (a Markdown version that disagrees with package.json).
+- ESLint `no-restricted-syntax`: `key in object` with a non-literal key (use `Object.hasOwn` or a `Map`); in the React
+  preset also a fixed `className`, `style` or `aria-*` id after a JSX spread. Exported as `ownKeySyntax` and
+  `callerPropSyntax` so a repo that sets its own `no-restricted-syntax` can keep them.
+- Skill `buildproveship-code-quality` rule 11 ("prove what the code claims, and that each check can fail") with the
+  classes no tool can catch: plan then write, collision checks, renames across representations, unavailable state
+  per input type, keyboard order, readiness waits, mirrored CLIs, vacuous "no X" assertions, zoom emulation, media
+  types, generated values and monotonic baselines; five Smell → fix rows.
 
 - Skill `buildproveship-code-quality` rule 10 and five Smell → fix rows: keep CI memory measured, bounded and free of
   repeated work (one tsconfig per file, lint one program per process, type-check each program once per run, generated

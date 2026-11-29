@@ -147,6 +147,34 @@ export const suppressionRules = {
 };
 
 /**
+ * 28 Nov 2026 review (RRDPLAT-165, P5): `key in object` with a key from input also finds inherited keys
+ * (`"toString" in registry`), so a lookup on a plain object uses `Object.hasOwn` or a `Map`. A literal key on the left
+ * (type narrowing) and `#private in object` are allowed.
+ */
+export const ownKeySyntax = [
+  {
+    selector:
+      'BinaryExpression[operator="in"]:not([left.type="Literal"]):not([left.type="PrivateIdentifier"])',
+    message:
+      "`key in object` also matches inherited keys such as toString: use Object.hasOwn(object, key) or a Map",
+  },
+];
+
+/**
+ * 28 Nov 2026 review (RRDPLAT-165, P6): a fixed `className`, `style` or `aria-describedby`/`aria-labelledby` written
+ * after a spread replaces the caller's value, so a component merges them (`cx(props.className, …)`) or writes them
+ * first. An expression value is taken to be the merge, as is a second spread of an already merged object.
+ */
+export const callerPropSyntax = [
+  {
+    selector:
+      'JSXOpeningElement > JSXSpreadAttribute ~ JSXAttribute[name.name=/^(?:className|style|aria-describedby|aria-labelledby)$/]:matches([value.type="Literal"], [value.expression.type="Literal"], [value.expression.type="ObjectExpression"])',
+    message:
+      "this fixed prop after a spread replaces the caller's value: merge them (cx(props.className, …), joined ids) or put it before the spread",
+  },
+];
+
+/**
  * @typedef {object} BuildproveshipOptions
  * @property {string} tsconfigRootDir Directory the TypeScript project service resolves tsconfig files from
  *   (pass `import.meta.dirname`).
@@ -220,6 +248,11 @@ export function buildproveship(options) {
       rules: sharedTypeScriptRules,
     },
     {
+      name: "buildproveship/own-keys",
+      files: [...jsFiles, ...tsFiles],
+      rules: { "no-restricted-syntax": ["error", ...ownKeySyntax] },
+    },
+    {
       name: "buildproveship/suppressions",
       files: [...jsFiles, ...tsFiles],
       extends: [eslintComments.recommended],
@@ -255,6 +288,18 @@ export function buildproveship(options) {
             name: "buildproveship/react-hooks-owner",
             files: [...jsFiles, ...tsFiles],
             rules: reactHooksDuplicates,
+          },
+          {
+            // One no-restricted-syntax entry replaces another, so the React one carries both lists.
+            name: "buildproveship/react-caller-props",
+            files: [...jsFiles, ...tsFiles],
+            rules: {
+              "no-restricted-syntax": [
+                "error",
+                ...ownKeySyntax,
+                ...callerPropSyntax,
+              ],
+            },
           },
         ]
       : [],

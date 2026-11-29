@@ -4,7 +4,13 @@
 // Scope: the shared CI's runner-memory step, its real shell script run against a fake /proc/meminfo; no runner, GitHub or AWS.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -31,10 +37,14 @@ function run(t, memTotalKb, minGb) {
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const meminfo = join(root, "meminfo");
   writeFileSync(meminfo, `MemTotal:       ${memTotalKb} kB\nMemFree: 1 kB\n`);
+  // The step reads sysctl on a Mac runner; a fake uname makes it read the fixture on any machine.
+  const bin = join(root, "bin");
+  mkdirSync(bin);
+  writeFileSync(join(bin, "uname"), "#!/bin/sh\necho Linux\n", { mode: 0o755 });
   return spawnSync("bash", ["-c", step.run], {
     encoding: "utf8",
     env: {
-      PATH: process.env["PATH"],
+      PATH: `${bin}:${process.env["PATH"] ?? ""}`,
       MIN_GB: minGb,
       RUNNER_LABEL: "synthetic-runner",
       MEMINFO: meminfo,

@@ -96,4 +96,27 @@ describe("buildproveship() ESLint config", () => {
       ids.join(", "),
     );
   });
+
+  test("key in object with a key from input fails; literal keys and #private pass (RRDPLAT-165, P5)", async () => {
+    const source = [
+      "export const has = (/** @type {Record<string, number>} */ o, /** @type {string} */ k) => k in o;",
+      'export const narrow = (/** @type {object} */ o) => "kind" in o;',
+      "export class A { #x = 1; static is(/** @type {object} */ o) { return #x in o; } }",
+      "",
+    ].join("\n");
+    const ids = await ruleIds("node", false, "own-keys.js", source);
+    assert.deepEqual(ids, ["no-restricted-syntax"]);
+  });
+
+  test("a fixed className or aria id after a spread fails in React code; a merged one passes (RRDPLAT-165, P6)", async () => {
+    const source = [
+      'export const Bad = (props) => <button {...props} className="btn" />;',
+      'export const Good = ({ className, ...rest }) => <button className="first" {...rest} aria-describedby={className} />;',
+      "",
+    ].join("\n");
+    const ids = (await ruleIds("react", true, "props.jsx", source)).filter(
+      (id) => id === "no-restricted-syntax",
+    );
+    assert.deepEqual(ids, ["no-restricted-syntax"]);
+  });
 });

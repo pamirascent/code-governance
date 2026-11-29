@@ -59,7 +59,13 @@
               "tracked-build-output",
               "oversized-source-file",
               "suppression-without-reason",
-              "argv-index"
+              "argv-index",
+              "check-mode-untested",
+              "unrun-test-file",
+              "build-prerequisite",
+              "duplicated-long-literal",
+              "broken-markdown-link",
+              "doc-version-mismatch"
             ]
           },
           "path": { "type": "string", "minLength": 1 },

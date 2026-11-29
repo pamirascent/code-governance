@@ -10,6 +10,7 @@ import {
   symlinkSync,
   unlinkSync,
   writeFileSync,
+  realpathSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
@@ -28,7 +29,8 @@ function git(...args) {
   return result.stdout.trim();
 }
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), "consumer hooks "));
+  // realpath: on macOS tmpdir() is /var/… but the installer sees /private/var/…, so relative wrapper paths differ.
+  root = realpathSync(mkdtempSync(join(tmpdir(), "consumer hooks ")));
   git("init", "-q");
   git("config", "core.hooksPath", ".git/hooks");
   git("config", "user.name", "Fixture");
