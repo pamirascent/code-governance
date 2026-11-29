@@ -83,6 +83,16 @@ repo's `pr.yml`; the rest is on you.
    NUL, resolved with `realpath` and checked against the allowed roots, with `O_NOFOLLOW` on create, through one
    shared helper; sort strings with a comparator (`localeCompare`); never write request input into an HTML or
    unsafe-typed response (JSON with `application/json`, `nosniff` and a CSP). _(SonarCloud findings, 20 Nov 2026)_
+10. **Keep CI's memory and time measured, bounded and free of repeated work.** Fix a CI step that runs out of
+    memory in the code or config, not by moving to a bigger runner: that only hides the cause. Each source file is a
+    root file of exactly one tsconfig, and no tsconfig's `include` repeats another's folders. Type-aware ESLint holds
+    one TypeScript program per process: lint one tsconfig at a time in its own process, never one `project` list of
+    several overlapping tsconfigs. Each tsconfig is type-checked or compiled once per CI run, so no `tsc --noEmit` runs
+    beside an emit of the same program and no later script re-runs a `tsc` the run already did. Generated code is
+    emitted as `.js` plus `.d.ts`, never as a large `.ts` that every program must check. Each CI step records its
+    peak memory and fails over a committed budget, and a raised `--max-old-space-size` is never the fix. A test gets
+    its own tsconfig only when no existing one can hold it, and its imports stay narrow. _(RRDPLAT-143..149: ESLint
+    held 5 overlapping programs at 5.7 GB and the portal program was type-checked twice at once, 29 Nov 2026)_
 
 ## Before you say "done"
 
@@ -136,6 +146,11 @@ repo's `pr.yml`; the rest is on you.
 | call `.sort()` on strings with no comparator                                                             | `.sort((a, b) => a.localeCompare(b))`                                                                                                                                                                                                        | SonarCloud                   |
 | add `eslint-disable` or `@ts-expect-error` with no reason, or `@ts-ignore`                               | fix the code; name the rule and add `-- why` (ESLint) / 10+ characters after `@ts-expect-error`; replace `@ts-ignore`                                                                                                                        | Nov 2026 audit, RRDSCRUM-436 |
 | read `process.argv[2]` by index                                                                          | `node:util` `parseArgs` (or commander / yargs)                                                                                                                                                                                               | Nov 2026 audit, RRDSCRUM-436 |
+| move CI to a bigger runner, or raise `--max-old-space-size`, because a step ran out of memory            | measure peak memory per step, then remove the repeated work (rule 10); keep a per-step memory budget that fails CI                                                                                                                           | RRDPLAT-143, RRDPLAT-149     |
+| list several tsconfigs in ESLint `parserOptions.project`, or `include` a folder another tsconfig has     | one tsconfig per file; lint each tsconfig in its own process                                                                                                                                                                                 | RRDPLAT-144                  |
+| run `tsc --noEmit` on a tsconfig that the same run also compiles, or start a script with `tsc -p` again  | type-check each program once per run; later scripts read the build output                                                                                                                                                                    | RRDPLAT-145, RRDPLAT-146     |
+| give one test its own tsconfig that pulls in half the app through wide imports                           | put it in an existing tsconfig, or import the narrow module it needs                                                                                                                                                                         | RRDPLAT-147                  |
+| generate a large `.ts` file                                                                              | generate `.js` plus `.d.ts` so `skipLibCheck` skips the body; keep it out of lint                                                                                                                                                            | RRDPLAT-148                  |
 | say "done" after only the tests you touched                                                              | run the repo's full check command, incl. `check:guardrails`                                                                                                                                                                                  | TM-01, UPF-20                |
 | link, cite or build from a design copy, an old Library or memory                                         | start from Design Studio (the hub is retired, 26 Nov 2026); Design Studio wins over code, repo records and Confluence. A repo's `check:guardrails` fails on the retired Library ID                                                           | RRDSCRUM-484                 |
 
