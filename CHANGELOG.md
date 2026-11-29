@@ -27,7 +27,7 @@ Breaking: the shared tools drop the ReleaseReady name. No aliases are kept; ever
 - Commands: `releaseready-guardrails` is now `buildproveship-guardrails`, `releaseready-hooks` is now `buildproveship-hooks`.
 - Config file: `releaseready-guardrails.json` is now `buildproveship-guardrails.json`.
 - ESLint: the `releaseready()` helper is now `buildproveship()` and its config names use the `buildproveship/` prefix.
-- The duplicate `releaseready-code-quality` skill copy is removed; `buildproveship-code-quality` is the only one.
+- The duplicate full `releaseready-code-quality` skill copy under `skills/` is removed; `buildproveship-code-quality` is the only full copy. The `.claude/skills/releaseready-code-quality/SKILL.md` alias stub stays, and `skill-drift` still requires it until the alias is retired.
 - Includes the two guardrails below (RRDSCRUM-437).
 
 Two guardrails for the Nov 2026 defect classes (RRDSCRUM-437).
