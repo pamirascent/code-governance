@@ -17,6 +17,11 @@ These apply to every product and every agent. Product files add to them.
 - 2026-11-28: Every finding from the owner's checks is a missed requirement: a Story, or a Bug when it is a defect.
 - 2026-11-28: Every Bug ships with a guard (a test or a shared guardrail) that fails if the fix is removed, so it never
   comes back for the owner or a customer. Tell the owner how it is avoided next time, including by the Bedrock agents.
+- 2026-11-29: A UI fix is done only when the deployed-build check passes on the running environment at real window
+  sizes (including the owner's), browser zoom 100-200% and both themes. Never report a fix as fixed or live from CI
+  alone. The same check gates every UAT and Production release; a failure blocks or rolls back (RRDSCRUM-832).
+- 2026-11-29: Every owner-found UI bug adds a row to the deployed-build check, so it is caught on every environment, for
+  the owner and for every customer (RRDSCRUM-832).
 
 ## Brand and wording
 
