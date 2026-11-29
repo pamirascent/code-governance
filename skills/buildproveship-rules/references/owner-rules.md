@@ -22,6 +22,10 @@ These apply to every product and every agent. Product files add to them.
   alone. The same check gates every UAT and Production release; a failure blocks or rolls back (RRDSCRUM-832).
 - 2026-11-29: Every owner-found UI bug adds a row to the deployed-build check, so it is caught on every environment, for
   the owner and for every customer (RRDSCRUM-832).
+- 2026-11-29: The last step before a screen built from an approved design counts as done is an automated visual test
+  that compares the deployed screen with the approved Design Studio version, in Dark and Light, at the deployed-build
+  check's window sizes and zoom. Approving a design makes it the baseline; only the design owner accepts a difference,
+  never an agent. The same applies to customers' designs (RRDSCRUM-836).
 
 ## Brand and wording
 

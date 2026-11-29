@@ -8,6 +8,9 @@ Screen capture, baselines, comparison and review, built into BuildProveShip.
   refused in Production.
 - 2026-11-28: The first check is the signed-out entry page.
 - 2026-11-28: The designs follow the reference standard in Dark and Light (RRDSCRUM-760).
+- 2026-11-29: Design match is a Visual Testing check for the owner and for customers: an approved Design Studio version
+  is the baseline for its linked screen, and the check runs on each deploy as the final step before Done. It reuses
+  the deployed-build check's runner and size and zoom matrix, not a second suite (RRDSCRUM-836, builds on 832).
 
 ## Where things are
 
