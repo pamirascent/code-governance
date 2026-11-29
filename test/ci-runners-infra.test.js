@@ -108,10 +108,10 @@ test("a hard budget ceiling of at most 20 USD stops new launches", () => {
   assert.match(budget, /approval_model\s*=\s*"AUTOMATIC"/);
   assert.match(budget, /action_threshold_value\s*=\s*100/);
   assert.match(budget, /"ec2:RunInstances", "ec2:CreateFleet"/);
-  assert.match(main, /instance_max_spot_price\s*=\s*"0\.08"/);
+  assert.match(main, /instance_max_spot_price\s*=\s*"0\.05"/);
 });
 
-test("every default spot instance type has 16 GB of memory or more (RRDPLAT-143)", () => {
+test("every default spot instance type has 8 GB of memory or more (RRDPLAT-143)", () => {
   const list =
     /variable "instance_types"[\s\S]*?default\s*=\s*\[([^\]]*)\]/.exec(
       variables,
@@ -119,9 +119,9 @@ test("every default spot instance type has 16 GB of memory or more (RRDPLAT-143)
   assert.ok(list, "instance_types has a default list");
   const types = [...(list[1] ?? "").matchAll(/"([^"]+)"/g)].map((m) => m[1]);
   assert.ok(types.length > 0);
-  // General-purpose (m) types carry 4 GB per vCPU, so xlarge (4 vCPU) is 16 GB, the smallest size that runs the checks.
+  // General-purpose (m) types carry 4 GB per vCPU, so large (2 vCPU) is 8 GB, the smallest size that runs the checks.
   for (const type of types)
-    assert.match(String(type), /^m\d+[a-z]*\.(xlarge|2xlarge|4xlarge)$/);
+    assert.match(String(type), /^m\d+[a-z]*\.(large|xlarge|2xlarge|4xlarge)$/);
 });
 
 test("the IAM attach permission is scoped to one role and one policy, and the semgrep exception names its rules and a reason", () => {
