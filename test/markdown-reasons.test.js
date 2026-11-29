@@ -17,7 +17,7 @@ beforeEach(async () => {
   for (const name of ["AGENTS.md", "CLAUDE.md"]) {
     writeFileSync(
       join(root, name),
-      "Read skills/buildproveship-code-quality/SKILL.md.\n",
+      "Read skills/buildproveship-code-quality/SKILL.md and skills/buildproveship-rules/SKILL.md.\n",
     );
   }
   await syncSkill(root);

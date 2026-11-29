@@ -15,6 +15,12 @@
 - **Only the founder reviews tests.** Never set a review status other than `Not Reviewed`, and never describe tests as reviewed or approved. Tests are onboarded into BuildProveShip, where they start as Not Reviewed and the founder reviews and approves them there.
 - **Tests prove real outcomes.** Each guard has a test that fails if the guard is removed. Use synthetic fixtures unless real evidence is stated in the header.
 
+## Design and product rules
+
+Load `skills/buildproveship-rules/SKILL.md` before any design, product or feature work: its owner rules always, its
+design rules for any screen or copy, and the file for the product you work on. When the owner decides something,
+update that file in pamirascent/code-governance in the same piece of work, and put a `Rules:` line in the commit.
+
 ## Design before implementation
 
 This is the owner's standing rule for every project. A project's own rules may add to it but never relax it.

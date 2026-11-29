@@ -13,7 +13,7 @@ green (owner decision, 25 Nov 2026).
 ```sh
 npx buildproveship-guardrails            # every check (what pr.yml runs): static rules, knip, jscpd
 npx buildproveship-guardrails --static   # the fast file rules only
-npx buildproveship-guardrails sync       # write this skill and its .claude stub into the repo
+npx buildproveship-guardrails sync       # write this skill, buildproveship-rules and their .claude stubs into the repo
 npx buildproveship-guardrails baseline   # print allow entries for today's findings (reasons left empty)
 ```
 
@@ -47,7 +47,7 @@ caret range and lockfile, and run `npx buildproveship-guardrails` next to ruff, 
 | `tracked-build-output`            | a tracked `dist/` or `build/` folder at any depth (one finding per folder, from `git ls-files`)                                                                                                                          | Nov 2026 review               |
 | `oversized-source-file`           | a non-generated source file (JS/TS/Python) over the line limit (default 1,000; `fileLength.maxLines`); `generated/`, `generated.*`, `*.generated.*`, `*.gen.*`, `*.min.js` and `fileLength.generated` globs do not count | Nov 2026 review               |
 | `readme-dated-history`            | README headings with a date or a ticket key; "Status as of <date>" lines                                                                                                                                                 | TDM-20, RPT-17, OBS-17        |
-| `skill-drift`                     | this skill differs from the published copy; AGENTS.md/CLAUDE.md missing or not pointing here                                                                                                                             | UA2-21                        |
+| `skill-drift`                     | this skill or `buildproveship-rules` differs from the published copy; AGENTS.md/CLAUDE.md missing or not pointing to both                                                                                                | UA2-21                        |
 | `unused-allow`                    | an allowlist entry that matches nothing, or whose `max` is higher than today's count                                                                                                                                     | —                             |
 | knip                              | unused files, exports, dependencies; unlisted dependencies and binaries                                                                                                                                                  | TDM-17, RPT-19, UA2-04/05     |
 | jscpd                             | duplicated JS/TS/Python above 1% (no repo may allow more)                                                                                                                                                                | RR-17, TM-23, UPF-15          |
