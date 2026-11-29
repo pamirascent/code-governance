@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- New reusable workflow `route-runner.yml`: the same runner routing for any workflow job outside the shared CI, so no
+  repo has to pin `rr-local` (RRDPLAT-114). A test keeps its `route` job identical to the one in `reusable-ci.yml`.
 - Runner routing skips a Mac that carries the label `rr-local-paused`, so a machine with a bad network is taken out of
   rotation in the org's runner settings with no change to any repo (RRDPLAT-114).
 
