@@ -46,3 +46,27 @@ test("every rule line is dated, so agents can tell which decision is newer", () 
     assert.ok(rules > 0, `${file} has no rules`);
   }
 });
+
+test("every product row names its Jira product label, and the owner rules list every label agents may set", () => {
+  const owner = readFileSync(`${dir}references/owner-rules.md`, "utf8");
+  const allowed = new Set(
+    [...owner.matchAll(/`(product-[a-z-]+)`/g)].map((m) => m[1]),
+  );
+  assert.ok(
+    allowed.has("product-platform"),
+    "owner rules list no product labels",
+  );
+  const rows = skill
+    .split("\n")
+    .filter(
+      (l) =>
+        l.startsWith("| [") || /^\| [A-Z].*\]\(references\/products\//.test(l),
+    );
+  assert.ok(rows.length > 0, "no product rows found");
+  for (const row of rows) {
+    const labels = [...row.matchAll(/`(product-[a-z-]+)`/g)].map((m) => m[1]);
+    assert.ok(labels.length > 0, `product row has no Jira label: ${row}`);
+    for (const label of labels)
+      assert.ok(allowed.has(label), `${label} is not in the owner rules' list`);
+  }
+});
