@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Skill `buildproveship-code-quality` rule 10 and five Smell → fix rows: keep CI memory measured, bounded and free of
+  repeated work (one tsconfig per file, lint one program per process, type-check each program once per run, generated
+  code as `.js` + `.d.ts`, a per-step memory budget instead of a bigger runner or heap flag). From the buildproveship
+  CI memory audit, 29 Nov 2026 (RRDPLAT-144..149); the shared checker rules follow in RRDPLAT-150.
 - `ci` fails fast when the runner has less than `min-memory-gb` (default 14) of memory, naming the runner, so an undersized
   box no longer produces killed ESLint and tsc runs (RRDPLAT-143).
 - Spot runners are now 4 vCPU / 16 GB general-purpose types (`m6a.xlarge`, `m7a.xlarge`, `m5a.xlarge`, `m5.xlarge`) with a
