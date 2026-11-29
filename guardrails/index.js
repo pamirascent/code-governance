@@ -191,16 +191,31 @@ function binPath(packageName, bin) {
 }
 
 /**
+ * The environment knip runs in. knip 6 hands each parsed file from oxc-parser through one raw-transfer ArrayBuffer of
+ * about 6 GiB of virtual memory; a small CI box (4 GB) refuses it ("RangeError: Array buffer allocation failed") and
+ * knip dies. KNIP_DISABLE_RAW_TRANSFER is knip's own switch: it parses the same files and reports the same findings,
+ * through a smaller transfer (RRDPLAT-164).
+ *
+ * @param {NodeJS.ProcessEnv} [base]
+ * @returns {NodeJS.ProcessEnv}
+ */
+export function knipEnv(base = process.env) {
+  return { ...base, KNIP_DISABLE_RAW_TRANSFER: "1" };
+}
+
+/**
  * @param {string} label
  * @param {string} script
  * @param {string[]} args
  * @param {string} root
+ * @param {NodeJS.ProcessEnv} [env]
  */
-function runTool(label, script, args, root) {
+function runTool(label, script, args, root, env = process.env) {
   console.log(`\n▶ ${label}`);
   const result = spawnSync(process.execPath, [script, ...args], {
     cwd: root,
     stdio: "inherit",
+    env,
   });
   return result.status === 0;
 }
@@ -223,6 +238,7 @@ function runKnip(root, config) {
     binPath("knip", "knip"),
     ["--no-progress", ...(config.knip?.args ?? [])],
     root,
+    knipEnv(),
   );
 }
 
