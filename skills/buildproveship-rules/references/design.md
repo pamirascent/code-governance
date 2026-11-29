@@ -16,6 +16,27 @@ skill there.
 - 2026-11-18: Colours and components come only from v8 tokens and ui-web. No literal colours and no local copies of a
   component.
 
+## Layout and density (owner review of the Design Library, 2026-11-29)
+
+These come from the owner's review of the Design Library on Dev (RRDSCRUM-780 to 785). Each one has a browser or
+component test in the app that fails if it returns.
+
+- 2026-11-29: Page tabs are compact one-line tabs (underline for the current one) with a small count pill. They are
+  never two-row boxes and are never taller than 40px, so they do not compete with the primary action (RRDSCRUM-780).
+- 2026-11-29: A collection page has one toolbar row at desktop widths (1280px and wider): search, filter chips ending
+  in + More, the grid/list toggle, then the primary action at the right end. It wraps only on narrow screens
+  (RRDSCRUM-781).
+- 2026-11-29: Every empty state names the next action and offers it, for example a dashed box with an icon,
+  "0 screens uploaded" and "+ Add screen". Never a flat black or blank box that looks broken. It must be visible
+  against its card in Dark and Light (RRDSCRUM-782).
+- 2026-11-29: Metadata on cards and rows (category, Jira key, counts) is at least 12px and meets WCAG AA contrast
+  (4.5:1) in both themes. Use a tinted chip for the category and a chip for the Jira key, and put the progress text on
+  the same line as its bar (RRDSCRUM-783).
+- 2026-11-29: Side-menu and other labels never break inside a word. They wrap between words, or are cut with an
+  ellipsis that shows the full text on hover. Size the column for the longest label (RRDSCRUM-784).
+- 2026-11-29: Say each piece of context once. The page header holds the title and one subtitle line, and does not
+  repeat the workspace, product or project name that the top bar and breadcrumb already show (RRDSCRUM-785).
+
 ## Themes
 
 - 2026-11-28: Every design ships in both Dark and Light; both are drawn and checked before review. A draft in one theme
