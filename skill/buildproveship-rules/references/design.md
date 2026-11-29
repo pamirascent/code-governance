@@ -93,6 +93,14 @@ These come from the owner's review of the Design Studio components preview (RRDS
   (RRDSCRUM-856).
 - 2026-11-29: Actions that act on a whole list (Add, See all) sit at the right of the list's header, never below the
   last row (RRDSCRUM-856).
+- 2026-11-29: A token table shows each token, not only its value: a colour swatch with its contrast chip (for example
+  AA 8.6:1), and a visual sample for radius, spacing and type. A claim such as "every pair passes AA" is backed by the
+  numbers on the page (RRDSCRUM-857).
+- 2026-11-29: A table of mixed kinds (colour, spacing and radius, typography) has a search box and category filter
+  chips (RRDSCRUM-857).
+- 2026-11-29: Wherever a person can approve, they can also request changes, side by side (RRDSCRUM-857).
+- 2026-11-29: An action is a button, never a link buried in a sentence; secondary actions sit in the footer bar
+  (RRDSCRUM-857).
 
 ## Review and detail pages (owner review, 2026-11-29)
 
