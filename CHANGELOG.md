@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- knip runs with `KNIP_DISABLE_RAW_TRANSFER=1` (set by `buildproveship-guardrails` and by the shared `ci` job): its
+  raw-transfer buffer needs about 6 GiB of virtual memory and a 4 GB runner refused it ("Array buffer allocation
+  failed"). The findings are the same (RRDPLAT-164).
+
 ## 9.0.0 (2026-11-29)
 
 Breaking: six new error-level guardrails rules and one new ESLint rule (two in the React preset). Adopting repos fix

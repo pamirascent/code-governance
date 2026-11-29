@@ -140,6 +140,10 @@ jobs:
     if: ${{ needs.route.result == 'success' }}
     runs-on: ${{ fromJSON(needs.route.outputs.runs-on) }}
     timeout-minutes: 20
+    # knip's raw-transfer parser asks for a 6 GiB virtual buffer that a 4 GB box refuses (RRDPLAT-164); its own switch
+    # parses the same files through a smaller transfer. The guardrails set it too, for repos on an older pin.
+    env:
+      KNIP_DISABLE_RAW_TRANSFER: "1"
     permissions:
       contents: read
       packages: read
