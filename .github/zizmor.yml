@@ -2,8 +2,8 @@ rules:
   use-trusted-publishing:
     ignore:
       # Reason: we publish to GitHub Packages (npm.pkg.github.com), which has no OIDC trusted publishing; the
-      # GITHUB_TOKEN with packages: write is the supported credential.
-      - release.yml:44
+      # token with write:packages (PACKAGES_PUBLISH_TOKEN) is the supported credential.
+      - release.yml:52
   self-repository:
     ignore:
       # Reason: "$/..." is rejected by the semgrep github-actions-mutable-action-tag rule, which wants @sha; the
