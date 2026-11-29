@@ -138,3 +138,8 @@ From the owner's review of the Design Library All screens tab on Dev (RRDSCRUM-8
   detail, overview, form), with colours only from tokens, and checks it itself in Dark, Light and with stress data
   against the reference before it goes In review. `studio:put` refuses a screen that breaks any rule or has no
   self-review screenshots; customers' own saves get warnings only (RRDSCRUM-803, RRDSCRUM-804).
+- 2026-11-29: A confirm never offers an option that does nothing. Each choice shows how many items it covers; a choice
+  covering none is disabled; the confirm button names the real count and is never active at 0; when nothing
+  qualifies, the button that opens the confirm is disabled with a tooltip saying why. A required reason is a textarea
+  with a placeholder and a required marker; choices sit inline with no visible box, keeping their fieldset and legend
+  for assistive technology (RRDSCRUM-834).
