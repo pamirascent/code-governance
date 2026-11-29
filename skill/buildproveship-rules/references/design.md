@@ -84,6 +84,10 @@ From the owner's review of the Design Library All screens tab on Dev (RRDSCRUM-8
   design canvas may cancel browser zoom with px-only sizes, viewport units or a scale transform (RRDSCRUM-821).
 - 2026-11-29: Work pages (queues, galleries, tables, review) use the available width; only long-form reading text caps
   its line length (RRDSCRUM-825).
+- 2026-11-29: Leaving a page to look at something and coming back restores the page as it was: tab, selection,
+  filters, scroll and zoom (RRDSCRUM-827).
+- 2026-11-29: Preview in Dev opens the real built screen; when a screen is not built yet the action is disabled with a
+  tooltip saying so, never a stand-in page (RRDSCRUM-826).
 
 ## Themes
 
