@@ -107,6 +107,12 @@ These come from the owner's review of the Design Studio components preview (RRDS
 - 2026-11-29: Wherever a person can approve, they can also request changes, side by side (RRDSCRUM-857).
 - 2026-11-29: An action is a button, never a link buried in a sentence; secondary actions sit in the footer bar
   (RRDSCRUM-857).
+- 2026-11-29: A review queue lists compact rows (about 48px: small thumbnail, name, Jira key, status pill), never tall
+  empty wireframe boxes, so the whole queue is visible at once (RRDSCRUM-857).
+- 2026-11-29: A version shown in a review header is a switcher (v2 with a menu to open or compare v1), not static text
+  (RRDSCRUM-857).
+- 2026-11-29: Every preview toolbar offers Light and Dark next to the device sizes (RRDSCRUM-857).
+- 2026-11-29: In a review pane the acceptance criteria come first and the decision follows them (RRDSCRUM-857).
 
 ## Review and detail pages (owner review, 2026-11-29)
 
