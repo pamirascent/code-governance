@@ -1,111 +1,114 @@
 {
-  "version": "7.0.0",
-  "baseCommit": "73de85512199cd94d4107d31af47388e046b1a8f",
+  "version": "8.0.0",
+  "baseCommit": "fbb4c91dadcf7dbbd914be123c712fc1c8a5ba80",
   "classification": "stricter-rules",
-  "rationale": "7.0.0 renames the shared commands, config file and ESLint helper from releaseready to buildproveship (RRDPLAT-135) and adds two error-level guardrails, hand-written-xml-parser and legacy-path-name (RRDSCRUM-437). Both new rules were measured on origin/main of every inventory repo; the XML rule has no hits, and the path rule hits are versioned contract files that each consumer lists in contractPaths with a reason.",
+  "rationale": "8.0.0 adds the buildproveship-rules skill (RRDPLAT-141): skill-drift now also requires its synced copy and the AGENTS.md and CLAUDE.md pointers, and the shared commit-msg hook requires a Rules: line on commits that change a decision record. Measured on origin/main of every inventory repo: each consumer has 15 skill-drift findings until it syncs (config is this repo and already has the skill); the decision-record counts are files whose next change needs the Rules: line.",
   "evidence": {
-    "baseCommit": "73de85512199cd94d4107d31af47388e046b1a8f",
-    "candidateCommit": "fbb4c91dadcf7dbbd914be123c712fc1c8a5ba80",
-    "newRules": ["hand-written-xml-parser", "legacy-path-name"],
+    "baseCommit": "fbb4c91dadcf7dbbd914be123c712fc1c8a5ba80",
+    "candidateCommit": "7f7d889f88fb8eb9d7ac684306e74b875c4e8e4b",
+    "newRules": [
+      "skill-drift (buildproveship-rules)",
+      "commit-msg Rules line (decision records in repo)"
+    ],
     "consumers": [
       {
         "name": "buildproveship",
-        "commit": "a4dacf4f2d7856947336607b76c7424b7798a509",
-        "command": "Ran the candidate's hand-written-xml-parser and legacy-path-name rules over `git ls-files` of the repo at this commit (a small node script calling guardrails/old-code-rules.js); counts are raw, before any allowlist.",
-        "evidenceUrl": "https://github.com/pamirascent/code-governance/pull/91",
+        "commit": "8582ff228b7b5c5815e8afeb3e4ee781a677b88c",
+        "command": "Ran the candidate's guardrails/skill.js skillDrift over `git ls-tree -r origin/main` of the repo at this commit and counted the findings for the buildproveship-rules skill (13 missing copy files plus the AGENTS.md and CLAUDE.md pointers); counted tracked decision-record files the commit-msg Rules line applies to. Raw counts; `npx buildproveship-guardrails sync` plus the AGENTS.md/CLAUDE.md block clears the first.",
+        "evidenceUrl": "https://noisegatemusicstudios.atlassian.net/browse/RRDPLAT-141",
         "counts": {
-          "hand-written-xml-parser": 0,
-          "legacy-path-name": 3
+          "skill-drift (buildproveship-rules)": 15,
+          "commit-msg Rules line (decision records in repo)": 6
         }
       },
       {
         "name": "frontend-ui",
-        "commit": "84fb53e92c2e5db0f84b15b7edb66fdd63d199a3",
-        "command": "Ran the candidate's hand-written-xml-parser and legacy-path-name rules over `git ls-files` of the repo at this commit (a small node script calling guardrails/old-code-rules.js); counts are raw, before any allowlist.",
-        "evidenceUrl": "https://github.com/pamirascent/code-governance/pull/91",
+        "commit": "3be6c62a0925a36b7ecd74309d4bf31a8cb63fb7",
+        "command": "Ran the candidate's guardrails/skill.js skillDrift over `git ls-tree -r origin/main` of the repo at this commit and counted the findings for the buildproveship-rules skill (13 missing copy files plus the AGENTS.md and CLAUDE.md pointers); counted tracked decision-record files the commit-msg Rules line applies to. Raw counts; `npx buildproveship-guardrails sync` plus the AGENTS.md/CLAUDE.md block clears the first.",
+        "evidenceUrl": "https://noisegatemusicstudios.atlassian.net/browse/RRDPLAT-141",
         "counts": {
-          "hand-written-xml-parser": 0,
-          "legacy-path-name": 2
+          "skill-drift (buildproveship-rules)": 15,
+          "commit-msg Rules line (decision records in repo)": 5
         }
       },
       {
         "name": "buildproveship-product-tests",
-        "commit": "e20b441a322a55badd93abc949dd0bb95cf566a1",
-        "command": "Ran the candidate's hand-written-xml-parser and legacy-path-name rules over `git ls-files` of the repo at this commit (a small node script calling guardrails/old-code-rules.js); counts are raw, before any allowlist.",
-        "evidenceUrl": "https://github.com/pamirascent/code-governance/pull/91",
+        "commit": "341b9059d810dd0eaf6f1e7aaa57bb5f8b775b6f",
+        "command": "Ran the candidate's guardrails/skill.js skillDrift over `git ls-tree -r origin/main` of the repo at this commit and counted the findings for the buildproveship-rules skill (13 missing copy files plus the AGENTS.md and CLAUDE.md pointers); counted tracked decision-record files the commit-msg Rules line applies to. Raw counts; `npx buildproveship-guardrails sync` plus the AGENTS.md/CLAUDE.md block clears the first.",
+        "evidenceUrl": "https://noisegatemusicstudios.atlassian.net/browse/RRDPLAT-141",
         "counts": {
-          "hand-written-xml-parser": 0,
-          "legacy-path-name": 16
+          "skill-drift (buildproveship-rules)": 15,
+          "commit-msg Rules line (decision records in repo)": 1
         }
       },
       {
         "name": "test-management",
-        "commit": "7d4b76ed58d9ae27b7aa0b8a443def5dc30fe49a",
-        "command": "Ran the candidate's hand-written-xml-parser and legacy-path-name rules over `git ls-files` of the repo at this commit (a small node script calling guardrails/old-code-rules.js); counts are raw, before any allowlist.",
-        "evidenceUrl": "https://github.com/pamirascent/code-governance/pull/91",
+        "commit": "d759a50c5499dfe23b19aeaa7c2ae58bd1445f2a",
+        "command": "Ran the candidate's guardrails/skill.js skillDrift over `git ls-tree -r origin/main` of the repo at this commit and counted the findings for the buildproveship-rules skill (13 missing copy files plus the AGENTS.md and CLAUDE.md pointers); counted tracked decision-record files the commit-msg Rules line applies to. Raw counts; `npx buildproveship-guardrails sync` plus the AGENTS.md/CLAUDE.md block clears the first.",
+        "evidenceUrl": "https://noisegatemusicstudios.atlassian.net/browse/RRDPLAT-141",
         "counts": {
-          "hand-written-xml-parser": 0,
-          "legacy-path-name": 1
+          "skill-drift (buildproveship-rules)": 15,
+          "commit-msg Rules line (decision records in repo)": 1
         }
       },
       {
         "name": "test-data-management",
         "commit": "2fcc2a3ee7defcc830007b422395f9dc80a86490",
-        "command": "Ran the candidate's hand-written-xml-parser and legacy-path-name rules over `git ls-files` of the repo at this commit (a small node script calling guardrails/old-code-rules.js); counts are raw, before any allowlist.",
-        "evidenceUrl": "https://github.com/pamirascent/code-governance/pull/91",
+        "command": "Ran the candidate's guardrails/skill.js skillDrift over `git ls-tree -r origin/main` of the repo at this commit and counted the findings for the buildproveship-rules skill (13 missing copy files plus the AGENTS.md and CLAUDE.md pointers); counted tracked decision-record files the commit-msg Rules line applies to. Raw counts; `npx buildproveship-guardrails sync` plus the AGENTS.md/CLAUDE.md block clears the first.",
+        "evidenceUrl": "https://noisegatemusicstudios.atlassian.net/browse/RRDPLAT-141",
         "counts": {
-          "hand-written-xml-parser": 0,
-          "legacy-path-name": 2
+          "skill-drift (buildproveship-rules)": 15,
+          "commit-msg Rules line (decision records in repo)": 1
         }
       },
       {
         "name": "universal-api-framework",
-        "commit": "2a1f6ecb9d0cb54bb68a12c41e9777dfc69d4c76",
-        "command": "Ran the candidate's hand-written-xml-parser and legacy-path-name rules over `git ls-files` of the repo at this commit (a small node script calling guardrails/old-code-rules.js); counts are raw, before any allowlist.",
-        "evidenceUrl": "https://github.com/pamirascent/code-governance/pull/91",
+        "commit": "be706d4c1046151319468b6b1e26ea751e64785e",
+        "command": "Ran the candidate's guardrails/skill.js skillDrift over `git ls-tree -r origin/main` of the repo at this commit and counted the findings for the buildproveship-rules skill (13 missing copy files plus the AGENTS.md and CLAUDE.md pointers); counted tracked decision-record files the commit-msg Rules line applies to. Raw counts; `npx buildproveship-guardrails sync` plus the AGENTS.md/CLAUDE.md block clears the first.",
+        "evidenceUrl": "https://noisegatemusicstudios.atlassian.net/browse/RRDPLAT-141",
         "counts": {
-          "hand-written-xml-parser": 0,
-          "legacy-path-name": 0
+          "skill-drift (buildproveship-rules)": 15,
+          "commit-msg Rules line (decision records in repo)": 1
         }
       },
       {
         "name": "universal-appium-framework",
-        "commit": "f435231ad245271ff993d0ccc74638df0141f12a",
-        "command": "Ran the candidate's hand-written-xml-parser and legacy-path-name rules over `git ls-files` of the repo at this commit (a small node script calling guardrails/old-code-rules.js); counts are raw, before any allowlist.",
-        "evidenceUrl": "https://github.com/pamirascent/code-governance/pull/91",
+        "commit": "602813035311b650b7ea5cef1a660da107f2f8af",
+        "command": "Ran the candidate's guardrails/skill.js skillDrift over `git ls-tree -r origin/main` of the repo at this commit and counted the findings for the buildproveship-rules skill (13 missing copy files plus the AGENTS.md and CLAUDE.md pointers); counted tracked decision-record files the commit-msg Rules line applies to. Raw counts; `npx buildproveship-guardrails sync` plus the AGENTS.md/CLAUDE.md block clears the first.",
+        "evidenceUrl": "https://noisegatemusicstudios.atlassian.net/browse/RRDPLAT-141",
         "counts": {
-          "hand-written-xml-parser": 0,
-          "legacy-path-name": 0
+          "skill-drift (buildproveship-rules)": 15,
+          "commit-msg Rules line (decision records in repo)": 1
         }
       },
       {
         "name": "universal-playwright-framework",
         "commit": "67dc6e649ccf56cbb5c27eca34e89220b38b872b",
-        "command": "Ran the candidate's hand-written-xml-parser and legacy-path-name rules over `git ls-files` of the repo at this commit (a small node script calling guardrails/old-code-rules.js); counts are raw, before any allowlist.",
-        "evidenceUrl": "https://github.com/pamirascent/code-governance/pull/91",
+        "command": "Ran the candidate's guardrails/skill.js skillDrift over `git ls-tree -r origin/main` of the repo at this commit and counted the findings for the buildproveship-rules skill (13 missing copy files plus the AGENTS.md and CLAUDE.md pointers); counted tracked decision-record files the commit-msg Rules line applies to. Raw counts; `npx buildproveship-guardrails sync` plus the AGENTS.md/CLAUDE.md block clears the first.",
+        "evidenceUrl": "https://noisegatemusicstudios.atlassian.net/browse/RRDPLAT-141",
         "counts": {
-          "hand-written-xml-parser": 0,
-          "legacy-path-name": 7
+          "skill-drift (buildproveship-rules)": 15,
+          "commit-msg Rules line (decision records in repo)": 1
         }
       },
       {
         "name": "observability",
         "commit": "20f3e88cb1d57e094d4641d32ca2a2538bd8086d",
-        "command": "Ran the candidate's hand-written-xml-parser and legacy-path-name rules over `git ls-files` of the repo at this commit (a small node script calling guardrails/old-code-rules.js); counts are raw, before any allowlist.",
-        "evidenceUrl": "https://github.com/pamirascent/code-governance/pull/91",
+        "command": "Ran the candidate's guardrails/skill.js skillDrift over `git ls-tree -r origin/main` of the repo at this commit and counted the findings for the buildproveship-rules skill (13 missing copy files plus the AGENTS.md and CLAUDE.md pointers); counted tracked decision-record files the commit-msg Rules line applies to. Raw counts; `npx buildproveship-guardrails sync` plus the AGENTS.md/CLAUDE.md block clears the first.",
+        "evidenceUrl": "https://noisegatemusicstudios.atlassian.net/browse/RRDPLAT-141",
         "counts": {
-          "hand-written-xml-parser": 0,
-          "legacy-path-name": 1
+          "skill-drift (buildproveship-rules)": 15,
+          "commit-msg Rules line (decision records in repo)": 1
         }
       },
       {
         "name": "config",
-        "commit": "fbb4c91dadcf7dbbd914be123c712fc1c8a5ba80",
-        "command": "Ran the candidate's hand-written-xml-parser and legacy-path-name rules over `git ls-files` of the repo at this commit (a small node script calling guardrails/old-code-rules.js); counts are raw, before any allowlist.",
-        "evidenceUrl": "https://github.com/pamirascent/code-governance/pull/91",
+        "commit": "764c7fcfa54deef7fa069d3d8faae5e6255664d8",
+        "command": "Ran the candidate's guardrails/skill.js skillDrift over `git ls-tree -r origin/main` of the repo at this commit and counted the findings for the buildproveship-rules skill (13 missing copy files plus the AGENTS.md and CLAUDE.md pointers); counted tracked decision-record files the commit-msg Rules line applies to. Raw counts; `npx buildproveship-guardrails sync` plus the AGENTS.md/CLAUDE.md block clears the first.",
+        "evidenceUrl": "https://noisegatemusicstudios.atlassian.net/browse/RRDPLAT-141",
         "counts": {
-          "hand-written-xml-parser": 1,
-          "legacy-path-name": 0
+          "skill-drift (buildproveship-rules)": 0,
+          "commit-msg Rules line (decision records in repo)": 0
         }
       }
     ]

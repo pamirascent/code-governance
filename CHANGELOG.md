@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased
+## 8.0.0 (2026-11-29)
 
-Shared design and product rules for every agent (owner request, 29 Nov 2026). Stricter: the next release is a major.
+Breaking: every consumer syncs the new `buildproveship-rules` skill and adds its AGENTS.md and CLAUDE.md block (RRDPLAT-141).
+
+Shared design and product rules for every agent (owner request, 29 Nov 2026).
 
 - New skill `buildproveship-rules`: the owner's rules for all work, the design rules and one file per product (Design
   Studio, Test Management, Test Data Management, Visual Testing, onboarding and the rest), each rule dated. `sync`
