@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { test } from "node:test";
 import { syncSkill } from "../guardrails/skill.js";
+import { skillPointer } from "./guardrails-repo.js";
 
 const cli = new URL("../guardrails/cli.js", import.meta.url);
 
@@ -17,10 +18,8 @@ async function check(files) {
     execFileSync("git", ["init", "-q"], { cwd: root });
     await syncSkill(root);
     for (const [name, content] of Object.entries({
-      "AGENTS.md":
-        "Read skills/buildproveship-code-quality/SKILL.md and skills/buildproveship-rules/SKILL.md.\n",
-      "CLAUDE.md":
-        "Read skills/buildproveship-code-quality/SKILL.md and skills/buildproveship-rules/SKILL.md.\n",
+      "AGENTS.md": skillPointer,
+      "CLAUDE.md": skillPointer,
       ...files,
     })) {
       writeFileSync(join(root, name), content);

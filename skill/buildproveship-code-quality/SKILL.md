@@ -93,6 +93,42 @@ repo's `pr.yml`; the rest is on you.
     peak memory and fails over a committed budget, and a raised `--max-old-space-size` is never the fix. A test gets
     its own tsconfig only when no existing one can hold it, and its imports stay narrow. _(RRDPLAT-143..149: ESLint
     held 5 overlapping programs at 5.7 GB and the portal program was type-checked twice at once, 29 Nov 2026)_
+11. **Prove what the code claims, and that each check can fail.** From the 28 Nov 2026 frontend-ui review (46
+    findings, RRDSCRUM-734; adopted for every repo in RRDPLAT-165):
+    - A `--check` or dry-run mode branches before the first write, and a test runs it and proves it wrote nothing
+      (guardrail `check-mode-untested`).
+    - Batch tools plan, then write: convert and validate every item first, then write; a test shows one bad item
+      leaves the output byte-identical.
+    - Names or ids derived from labels are checked for collisions and owners before writing (two items with the same
+      label must fail, not overwrite each other).
+    - A rename touches every representation (HTML id, CSS `#id`, JS lookup, docs), with a test that round-trips one
+      renamed id through all of them.
+    - Lookups keyed by input use `Object.hasOwn` or a `Map`, never `key in object` or `object[key]` on a plain
+      object (ESLint `no-restricted-syntax`).
+    - Components extend the caller's `className`, `style` and `aria-*` ids, never replace them (ESLint
+      `no-restricted-syntax` in the React preset).
+    - An "unavailable" control is tested for every input type it accepts (text, checkbox, radio, file, range);
+      `readOnly` alone does not stop all of them.
+    - Keyboard paths are tested in order (every control is reachable, focus moves where it should on revisit).
+    - Readiness waits name a landmark or heading, never `body` or `main, body`; a "shown" check also proves the
+      element exists.
+    - When you mirror a tool's CLI (Playwright `--project`, globs), test it against the tool's documented behaviour
+      (wildcards, repeats, case).
+    - Every test file is run by a script or runner config (guardrail `unrun-test-file`); a script that reads build
+      output builds first (guardrail `build-prerequisite`).
+    - A policy string (CSP, theme script, long message) is written once and imported (guardrail
+      `duplicated-long-literal`).
+    - Every "no X" assertion first proves X could be detected: the header is present, or the event fires on a known
+      bad case. A check that cannot fail is not a check.
+    - Layout tests emulate what users do: enlarged text is 200% zoom (half width, at least 320 px) unless the CSS
+      sizes text in rem.
+    - Test servers take media types from a maintained table (`mime-types`) or an explicit one that defaults to
+      `application/octet-stream`, never "else HTML".
+    - Docs agree with config: versions in Markdown match package.json (guardrail `doc-version-mismatch`), relative
+      links resolve (guardrail `broken-markdown-link`), and every CI runner or file list a README names exists.
+    - Read generated values (React `useId`, hashes) through the API or the DOM attribute that holds them, never by
+      matching their format.
+    - Baselines only shrink: an `--update` command may lower a count, never raise it, and a test says so.
 
 ## Before you say "done"
 
@@ -102,6 +138,7 @@ repo's `pr.yml`; the rest is on you.
 - [ ] Internal deps are `^` registry versions; no `paths`, tarballs, git pins or `node_modules` builds.
 - [ ] No rule, test, glob or guard loosened; every disable comment has `-- reason`.
 - [ ] For every finding you fixed, you added a guard for its class (rule 9) and named it in the PR.
+- [ ] Every new check, assertion or check mode has a test showing it fails on a known bad input (rule 11).
 - [ ] Unused code, exports and deps you made unused are deleted.
 - [ ] README and docs match the code; history went to CHANGELOG or `docs/history/`.
 - [ ] The repo's check command (named in its `AGENTS.md`) passes, including `npm run check:guardrails`
@@ -151,6 +188,11 @@ repo's `pr.yml`; the rest is on you.
 | run `tsc --noEmit` on a tsconfig that the same run also compiles, or start a script with `tsc -p` again  | type-check each program once per run; later scripts read the build output                                                                                                                                                                    | RRDPLAT-145, RRDPLAT-146     |
 | give one test its own tsconfig that pulls in half the app through wide imports                           | put it in an existing tsconfig, or import the narrow module it needs                                                                                                                                                                         | RRDPLAT-147                  |
 | generate a large `.ts` file                                                                              | generate `.js` plus `.d.ts` so `skipLibCheck` skips the body; keep it out of lint                                                                                                                                                            | RRDPLAT-148                  |
+| parse `--check` and write files anyway, or write before the whole batch is valid                         | branch on check mode before the first write; validate every item, then write; test that check mode and a bad item leave files byte-identical                                                                                                 | RRDPLAT-165, P1/P2           |
+| write `key in registry` or `registry[key]` with a key from input                                         | `Object.hasOwn(registry, key)` or a `Map`                                                                                                                                                                                                    | RRDPLAT-165, P5              |
+| write `{...rest} className="x"` in a component                                                           | merge: `className={cx(rest.className, "x")}`, joined `aria-describedby` ids                                                                                                                                                                  | RRDPLAT-165, P6              |
+| add a test file without checking a runner picks it up                                                    | add it to the script glob, Vitest `include` or Playwright `testDir`, and watch it run once                                                                                                                                                   | RRDPLAT-165, P11             |
+| assert "no CSP violations" or "no errors"                                                                | first prove the thing could be seen: the header is served, or a known bad case fails                                                                                                                                                         | RRDPLAT-165, P14             |
 | say "done" after only the tests you touched                                                              | run the repo's full check command, incl. `check:guardrails`                                                                                                                                                                                  | TM-01, UPF-20                |
 | link, cite or build from a design copy, an old Library or memory                                         | start from Design Studio (the hub is retired, 26 Nov 2026); Design Studio wins over code, repo records and Confluence. A repo's `check:guardrails` fails on the retired Library ID                                                           | RRDSCRUM-484                 |
 
@@ -161,7 +203,10 @@ tsconfig `paths` into `dist/` or `node_modules`; `strict` turned off; scripts th
 re-declared schema-primitive regexes, hand-written WCAG luminance, local `canonical()` digests, local JWT
 verification; `@deprecated`/legacy/compatibility markers; skipped tests; ESLint rules turned off without a comment;
 dated or ticket headings in READMEs; a tracked `.DS_Store`; tracked `dist/` or `build/` output; a non-generated source file over 1,000 lines;
-`@buildproveship/*` installed through an `npm:` alias, an override or a lockfile link or tarball from outside the registry; this skill drifting from the published copy; knip findings; jscpd duplication
-over 1%. The shared ESLint config fails on disable comments without `-- reason`, `@ts-ignore`,
-`@ts-expect-error` without a description, and focused (`.only`) tests. Details and the allowlist format:
+`@buildproveship/*` installed through an `npm:` alias, an override or a lockfile link or tarball from outside the registry; this skill drifting from the published copy; a `--check`
+script that writes with no test running it in check mode; a test file no runner picks up; a test or preview script
+over build output that never builds; a string literal over 80 characters written twice; a broken relative Markdown
+link; a Markdown version that disagrees with package.json; knip findings; jscpd duplication over 1%. The shared ESLint config fails on disable comments without `-- reason`, `@ts-ignore`,
+`@ts-expect-error` without a description, focused (`.only`) tests, `key in object` with a non-literal key, and (React)
+a fixed `className`, `style` or `aria-*` id written after a spread. Details and the allowlist format:
 [references/checks.md](references/checks.md).

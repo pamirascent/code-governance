@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { syncSkill } from "../guardrails/skill.js";
+import { skillPointer } from "./guardrails-repo.js";
 
 /** @param {Record<string, string>} files */
 async function check(files) {
@@ -14,10 +15,7 @@ async function check(files) {
     execFileSync("git", ["init", "-q", directory]);
     await syncSkill(directory);
     for (const name of ["AGENTS.md", "CLAUDE.md"]) {
-      writeFileSync(
-        join(directory, name),
-        "Read skills/buildproveship-code-quality/SKILL.md and skills/buildproveship-rules/SKILL.md.\n",
-      );
+      writeFileSync(join(directory, name), skillPointer);
     }
     for (const [name, text] of Object.entries(files))
       writeFileSync(join(directory, name), text);
@@ -58,7 +56,9 @@ test("CLI ignores literal comment text and retains tolerant parsing and reason s
 });
 
 test("CLI recognizes multiline skipped calls/options without increasing same-line allowlist counts", async () => {
+  const runner = JSON.stringify({ scripts: { test: "node --test" } });
   const blocked = await check({
+    "package.json": runner,
     "sample.test.ts":
       'test\n .skip\n ("x", () => {});\ntest("y", {\n skip:\n true\n}, () => {});\n',
   });
@@ -66,6 +66,7 @@ test("CLI recognizes multiline skipped calls/options without increasing same-lin
   assert.match(blocked.stdout, /sample.test.ts:1 {2}skipped-test/);
   assert.match(blocked.stdout, /sample.test.ts:5 {2}skipped-test/);
   const allowed = await check({
+    "package.json": runner,
     "sample.test.ts": 'test.skip("x", { skip: true }, () => {});\n',
     "buildproveship-guardrails.json": JSON.stringify({
       allow: [
