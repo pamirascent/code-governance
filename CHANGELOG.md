@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `ci` fails fast when the runner has less than `min-memory-gb` (default 14) of memory, naming the runner, so an undersized
+  box no longer produces killed ESLint and tsc runs (RRDPLAT-143).
+- Spot runners are now 4 vCPU / 16 GB general-purpose types (`m6a.xlarge`, `m7a.xlarge`, `m5a.xlarge`, `m5.xlarge`) with a
+  US$0.08 an hour cap; the 4 GB and 8 GB `large` types ran out of memory (RRDPLAT-143). Needs a `terraform apply`.
 - New reusable workflow `route-runner.yml`: the same runner routing for any workflow job outside the shared CI, so no
   repo has to pin `rr-local` (RRDPLAT-114). A test keeps its `route` job identical to the one in `reusable-ci.yml`.
 - Runner routing skips a Mac that carries the label `rr-local-paused`, so a machine with a bad network is taken out of
