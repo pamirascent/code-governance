@@ -5,7 +5,7 @@
   "rationale": "8.0.0 adds the buildproveship-rules skill (RRDPLAT-141): skill-drift now also requires its synced copy and the AGENTS.md and CLAUDE.md pointers, and the shared commit-msg hook requires a Rules: line on commits that change a decision record. Measured on origin/main of every inventory repo: each consumer has 15 skill-drift findings until it syncs (config is this repo and already has the skill); the decision-record counts are files whose next change needs the Rules: line.",
   "evidence": {
     "baseCommit": "fbb4c91dadcf7dbbd914be123c712fc1c8a5ba80",
-    "candidateCommit": "7f7d889f88fb8eb9d7ac684306e74b875c4e8e4b",
+    "candidateCommit": "42071c252d36ab391e1207bf7f5729c2fe8db01e",
     "newRules": [
       "skill-drift (buildproveship-rules)",
       "commit-msg Rules line (decision records in repo)"
