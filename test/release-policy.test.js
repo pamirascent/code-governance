@@ -234,3 +234,12 @@ test("publishing never uses a stored publish token; it attests the tarball and d
     /--repo buildproveship\/package-publisher/,
   );
 });
+
+test("the release tarball is packed in its own directory so other .tgz files in the temp dir are never attached", () => {
+  const text = readFileSync(
+    new URL("../.github/workflows/release.yml", import.meta.url),
+    "utf8",
+  );
+  assert.doesNotMatch(text, /(?:runner\.temp \}\}|RUNNER_TEMP"?)\/\*\.tgz/);
+  assert.match(text, /RUNNER_TEMP\/package/);
+});

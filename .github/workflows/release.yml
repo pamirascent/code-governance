@@ -46,12 +46,12 @@ jobs:
       # and attests the tarball, attaches it to the Release, and asks buildproveship/package-publisher to publish it
       # with that repo's own built-in token. The publisher verifies the attestation first. No long-lived publish token.
       - name: Pack the tarball
-        run: npm pack --pack-destination "$RUNNER_TEMP"
+        run: mkdir -p "$RUNNER_TEMP/package" && npm pack --pack-destination "$RUNNER_TEMP/package"
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: ${{ runner.temp }}/*.tgz
+          subject-path: ${{ runner.temp }}/package/*.tgz
       - name: Attach the tarball to the Release
-        run: gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP"/*.tgz --verify-tag --title "$GITHUB_REF_NAME" --notes "Published by buildproveship/package-publisher."
+        run: gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP"/package/*.tgz --verify-tag --title "$GITHUB_REF_NAME" --notes "Published by buildproveship/package-publisher."
         env:
           GH_TOKEN: ${{ github.token }}
       - id: relay
