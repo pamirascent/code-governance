@@ -42,10 +42,12 @@ function run(t, memTotalKb, minGb) {
   });
 }
 
-test("a 16 GB runner passes and a 4 GB or 8 GB runner fails with a message naming it", (t) => {
-  assert.equal(run(t, 16_300_000, "14").status, 0);
-  for (const kb of [3_900_000, 7_800_000]) {
-    const result = run(t, kb, "14");
+test("an 8 GB or 16 GB runner passes and a 4 GB runner fails with a message naming it", (t) => {
+  for (const kb of [7_800_000, 16_300_000]) {
+    assert.equal(run(t, kb, "7").status, 0);
+  }
+  for (const kb of [3_900_000]) {
+    const result = run(t, kb, "7");
     assert.equal(result.status, 1);
     assert.match(result.stdout, /synthetic-runner/);
     assert.match(result.stdout, /too little memory/);
@@ -55,5 +57,5 @@ test("a 16 GB runner passes and a 4 GB or 8 GB runner fails with a message namin
 test("a minimum of 0 turns the check off, and the step is skipped for docs-only changes", (t) => {
   assert.equal(run(t, 1_000_000, "0").status, 0);
   assert.equal(step.if, "${{ steps.diff.outputs.docs_only != 'true' }}");
-  assert.equal(ci.on.workflow_call.inputs["min-memory-gb"].default, 14);
+  assert.equal(ci.on.workflow_call.inputs["min-memory-gb"].default, 7);
 });

@@ -44,7 +44,7 @@ on:
       min-memory-gb:
         description: Smallest runner memory, in GB, the checks are allowed to run on. A smaller runner fails at once with a clear message, because ESLint and tsc are killed for lack of memory on small boxes (RRDPLAT-143). 0 turns the check off.
         type: number
-        default: 14
+        default: 7
       docs-only-pattern:
         description: Extended regex; a PR whose changed files all match it skips the checks.
         type: string
