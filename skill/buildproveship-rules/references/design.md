@@ -62,6 +62,22 @@ From the owner's review of Journey detail and Screen review on Dev (RRDSCRUM-787
 - 2026-11-29: Every action sits next to what it acts on; a bulk action names its scope, and batch approval still records
   one approval per screen, pinned to its exact version, by the person who confirmed (RRDSCRUM-797, 802).
 
+## Galleries and filters (owner review of All screens, 2026-11-29)
+
+From the owner's review of the Design Library All screens tab on Dev (RRDSCRUM-809 to 813). Each has a test in the app.
+
+- 2026-11-29: Offer a filter once. A choice is never shown both as cards and as pills on the same page; segments are
+  one compact row of pills with counts, empty ones last and muted (RRDSCRUM-809).
+- 2026-11-29: A filter with more than 6 options is a dropdown with counts, not a grid of buttons. Search, filters, sort
+  and the view toggle share one toolbar row, and the first item is visible above the fold at 1280x800 (RRDSCRUM-810).
+- 2026-11-29: Any list of designs shows a thumbnail per item (or a dashed "no preview" box), with title, area chip,
+  status pill and one action, and numbered pages (RRDSCRUM-811).
+- 2026-11-29: Metadata of different kinds never shares one text run: the title is strongest, the area is a chip, the
+  status is a pill; in list view they sit in aligned columns (RRDSCRUM-812).
+- 2026-11-29: A fixed defect stays fixed on every page. Its guard checks every page and tab that shows the element, in
+  Dark and Light and at 1280 and 1440 wide, not only the page where it was first seen; a defect that comes back gets
+  its root cause written in Jira and a wider guard (RRDSCRUM-813 after RRDSCRUM-784).
+
 ## Themes
 
 - 2026-11-28: Every design ships in both Dark and Light; both are drawn and checked before review. A draft in one theme
