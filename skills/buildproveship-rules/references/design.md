@@ -79,6 +79,12 @@ These come from the owner's review of the Design Studio components preview (RRDS
   (RRDSCRUM-856).
 - 2026-11-29: When the owner finds the same issue on a second screen, fix it in the shared component (page header,
   status badge, callout, stat, table) so every screen gets the fix, not screen by screen (RRDSCRUM-856).
+- 2026-11-29: Never stack two full-width callouts. Keep one prominent callout; a second message is a quiet one-line
+  note with its own icon (lock for read only, info for draft) (RRDSCRUM-856).
+- 2026-11-29: A list the person chooses from has a checkbox on every row, the key and title on one line and the status
+  pill beside it, so items can be left out before the next step (RRDSCRUM-856).
+- 2026-11-29: A form ends in one action footer bar: the helper line on the left, then Cancel and the primary action on
+  the right. An action that spends a generation says its cost there ("It uses 1 generation") (RRDSCRUM-856).
 
 ## Review and detail pages (owner review, 2026-11-29)
 
