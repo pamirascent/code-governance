@@ -26,6 +26,26 @@ const script = ci.jobs.route.steps.find(
   (/** @type {{ id?: string }} */ step) => step.id === "pick",
 ).run;
 
+const routeRunner = parse(
+  readFileSync(
+    new URL("../.github/workflows/route-runner.yml", import.meta.url),
+    "utf8",
+  ),
+);
+
+test("route-runner.yml routes with exactly the same job as the shared CI", () => {
+  assert.deepEqual(routeRunner.jobs.route, ci.jobs.route);
+  assert.deepEqual(
+    routeRunner.on.workflow_call.outputs["runs-on"].value,
+    "${{ jobs.route.outputs.runs-on }}",
+  );
+  assert.deepEqual(Object.keys(routeRunner.on.workflow_call.inputs), [
+    "runner",
+    "local-runner",
+    "spot-runner",
+  ]);
+});
+
 const runners = (/** @type {object[]} */ list) =>
   JSON.stringify({ runners: list });
 const mac = (/** @type {string} */ status, /** @type {boolean} */ busy) => ({

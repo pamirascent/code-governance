@@ -160,7 +160,10 @@ repos and fork PRs (free); otherwise the self-hosted `rr-local` runner when the 
 between labels by itself, which is why the check runs first. **Pull requests from forks always run on `ubuntu-24.04`**: a
 stranger's code must never run on a machine of ours. Any other `runner` value is used as given. The route job reads runner
 status with a short-lived token from a read-only GitHub App (secrets `runner-router-client-id` and
-`runner-router-private-key`); without them `auto` cannot see the local runner and skips it. The nightly workflow never runs
+`runner-router-private-key`); without them `auto` cannot see the local runner and skips it. A Mac labelled
+`rr-local-paused` is skipped. A workflow outside the shared CI (a scheduled suite, a release) routes the same way by calling
+`route-runner.yml` as its first job and using `fromJSON(needs.route.outputs.runs-on)`; a test keeps its job identical to the
+one here. The nightly workflow never runs
 for pull requests.
 
 ## Guardrails and the code-quality skill
