@@ -37,6 +37,31 @@ component test in the app that fails if it returns.
 - 2026-11-29: Say each piece of context once. The page header holds the title and one subtitle line, and does not
   repeat the workspace, product or project name that the top bar and breadcrumb already show (RRDSCRUM-785).
 
+## Review and detail pages (owner review, 2026-11-29)
+
+From the owner's review of Journey detail and Screen review on Dev (RRDSCRUM-787 to 802). Each has a test in the app.
+
+- 2026-11-29: A page about visual work shows visuals. Steps or items that have a screen show its thumbnail; those
+  without show a dashed empty box with the action to add one. Never only text rows or a bare "Open" link
+  (RRDSCRUM-787, 788).
+- 2026-11-29: A list of statuses is shown as one pill per status (for example "Default: Designed", "Empty: Missing"),
+  never as a run-on sentence (RRDSCRUM-789).
+- 2026-11-29: A sequence is numbered (1., 2., ...), shows its order with a connector, and is an ordered list for
+  screen readers (RRDSCRUM-791).
+- 2026-11-29: A detail page is reached and left through a breadcrumb ending in its own name, never a floating back
+  button (RRDSCRUM-792).
+- 2026-11-29: Headers are compact: no stacked empty blocks; the content starts within the first screen (RRDSCRUM-790).
+- 2026-11-29: Switchers (states, views, modes) are one compact row of pills, never stacks of full-width buttons
+  (RRDSCRUM-793).
+- 2026-11-29: Never repeat a group's label inside its rows (RRDSCRUM-794).
+- 2026-11-29: A review decision (Approve, Request changes) is always visible without scrolling; on a queue the list and
+  the review pane scroll independently, and approving moves to the next item ("Approve & Next", key A, arrows to step)
+  (RRDSCRUM-795, 800, 801).
+- 2026-11-29: A queue offers search, status filters with counts (defaulting to what needs action), grouping, Prev and
+  Next, and collapses groups that are done (RRDSCRUM-796, 798, 799).
+- 2026-11-29: Every action sits next to what it acts on; a bulk action names its scope, and batch approval still records
+  one approval per screen, pinned to its exact version, by the person who confirmed (RRDSCRUM-797, 802).
+
 ## Themes
 
 - 2026-11-28: Every design ships in both Dark and Light; both are drawn and checked before review. A draft in one theme
