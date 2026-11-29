@@ -166,6 +166,31 @@ From the owner's review of the Design Library All screens tab on Dev (RRDSCRUM-8
 - 2026-11-29: Preview in Dev opens the real built screen; when a screen is not built yet the action is disabled with a
   tooltip saying so, never a stand-in page (RRDSCRUM-826).
 
+## States, forms and dialogs (automated review of the Onboarding screens, 2026-11-29)
+
+From the automated Gemini review of the 16 Onboarding screens (RRDSCRUM-869), the kinds of issue no rule covered yet.
+Design Studio's agent gate (`design-lint/state-rules.ts`) refuses a generated screen that breaks the markup-checkable
+ones; `npm run design:review` checks contrast and code boxes on the drawn screen in Dark and Light.
+
+- 2026-11-29: Every button label, primary, secondary and sign-in buttons included, meets WCAG AA (4.5:1) against its
+  own fill in Dark and in Light. A button never keeps its Dark fill in Light, and white text on a light accent fill
+  is a failure (RRDSCRUM-869).
+- 2026-11-29: When content fails to load, the state hides what it could not load and offers Try again; it never shows
+  the list or choices under a "could not load" message (RRDSCRUM-869).
+- 2026-11-29: Every state of a screen keeps the screen's frame: its heading, its mode switcher (so the person can
+  switch or leave), and the same labels and placeholders on its fields. Only the message and the part it is about
+  change (RRDSCRUM-869).
+- 2026-11-29: A note that explains one action sits right under that action, never at the bottom of the form
+  (RRDSCRUM-869).
+- 2026-11-29: A one-time code is one field (`autocomplete="one-time-code"`, numeric keyboard), never a row or stack of
+  one-digit boxes (RRDSCRUM-869).
+- 2026-11-29: An inline error says what actually went wrong. It never states a format rule the value already meets,
+  such as "Codes are 6 digits." under a six-digit code that did not match (RRDSCRUM-869).
+- 2026-11-29: A busy button shows a spinner inside it and says what is happening once; no text under it repeats its
+  label (RRDSCRUM-869).
+- 2026-11-29: A confirmation ("Unlink LinkedIn?") and a request to sign in again ("Confirm it is you") are modal
+  dialogs centred over the page with a backdrop; they never replace the page or sit below it (RRDSCRUM-869).
+
 ## Themes
 
 - 2026-11-28: Every design ships in both Dark and Light; both are drawn and checked before review. A draft in one theme
