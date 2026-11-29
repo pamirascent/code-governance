@@ -93,7 +93,7 @@ test("release provenance shell accepts main history and fails closed on missing 
 });
 
 // Existing exceptions are line-specific; inserting the guard must not silently move their targets.
-test("release scanner exceptions still identify the unchanged publishing and installer steps", () => {
+test("release scanner exceptions still identify the unchanged installer step", () => {
   const lines = readFileSync(
     new URL("../.github/workflows/release.yml", import.meta.url),
     "utf8",
@@ -102,7 +102,6 @@ test("release scanner exceptions still identify the unchanged publishing and ins
     readFileSync(new URL("../.github/zizmor.yml", import.meta.url), "utf8"),
   );
   for (const [rule, expected] of [
-    ["use-trusted-publishing", "run: npm publish"],
     ["self-repository", "- uses: ./.github/actions/install-gitleaks"],
   ]) {
     const target = config.rules[rule].ignore.find(

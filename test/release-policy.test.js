@@ -36,7 +36,8 @@ test("the actual release Checks shell gates stricter releases, leaving routine m
       (/** @type {{name?: string}} */ step) => step.name === "Checks",
     ) <
       steps.findIndex(
-        (/** @type {{name?: string}} */ step) => step.name === "Publish",
+        (/** @type {{name?: string}} */ step) =>
+          step.name === "Pack the tarball",
       ),
   );
   assert.equal(command, "npm run release:check && npm run check");
@@ -211,15 +212,25 @@ test("the actual release Checks shell gates stricter releases, leaving routine m
   );
 });
 
-test("publishing uses the publish token secret, never the built-in token, and checks it first", () => {
-  const names = steps.map((/** @type {{name?: string}} */ step) => step.name);
-  const publish = steps[names.indexOf("Publish")];
-  assert.equal(
-    publish.env.NODE_AUTH_TOKEN,
-    "${{ secrets.PACKAGES_PUBLISH_TOKEN }}",
+test("publishing never uses a stored publish token; it attests the tarball and dispatches the org-owned publisher", () => {
+  const text = readFileSync(
+    new URL("../.github/workflows/release.yml", import.meta.url),
+    "utf8",
   );
+  assert.doesNotMatch(text, /PACKAGES_PUBLISH_TOKEN|npm publish/);
+  const names = steps.map((/** @type {{name?: string}} */ step) => step.name);
+  const pack = names.indexOf("Pack the tarball");
+  assert.ok(pack > names.indexOf("Checks"));
   assert.ok(
-    names.indexOf("Publish token is configured") ===
-      names.indexOf("Publish") - 1,
+    steps
+      .slice(pack, names.indexOf("Publish through the org-owned publisher"))
+      .some((/** @type {{uses?: string}} */ s) =>
+        s.uses?.startsWith("actions/attest-build-provenance@"),
+      ),
+  );
+  assert.equal(workflow.permissions.attestations, "write");
+  assert.match(
+    steps[names.indexOf("Publish through the org-owned publisher")].run,
+    /--repo buildproveship\/package-publisher/,
   );
 });

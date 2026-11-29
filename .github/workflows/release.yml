@@ -5,8 +5,9 @@ on:
   push:
     tags: ["v*.*.*"]
 permissions:
-  contents: read
-  packages: write
+  contents: write # attach the tarball to the Release
+  id-token: write # sign the build attestation
+  attestations: write
 concurrency:
   group: release
   cancel-in-progress: false
@@ -40,15 +41,28 @@ jobs:
       - uses: ./.github/actions/install-gitleaks
       - name: Checks
         run: npm run release:check && npm run check
-      # The package belongs to the buildproveship org, but this repo is owned by pamirascent, so the
-      # built-in GITHUB_TOKEN gets "403 The requested installation does not exist" on publish.
-      # PACKAGES_PUBLISH_TOKEN is a token with write:packages from an account that can write the package.
-      - name: Publish token is configured
+      # The package belongs to the buildproveship org, so this repo's built-in GITHUB_TOKEN cannot publish it
+      # (403 "installation does not exist"), and GitHub Packages rejects GitHub App tokens. Instead this workflow packs
+      # and attests the tarball, attaches it to the Release, and asks buildproveship/package-publisher to publish it
+      # with that repo's own built-in token. The publisher verifies the attestation first. No long-lived publish token.
+      - name: Pack the tarball
+        run: npm pack --pack-destination "$RUNNER_TEMP"
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/*.tgz
+      - name: Attach the tarball to the Release
+        run: gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP"/*.tgz --verify-tag --title "$GITHUB_REF_NAME" --notes "Published by buildproveship/package-publisher."
         env:
-          HAS_TOKEN: ${{ secrets.PACKAGES_PUBLISH_TOKEN != '' }}
-        run: |
-          test "$HAS_TOKEN" = "true" || { echo "::error::Repository secret PACKAGES_PUBLISH_TOKEN is not set"; exit 1; }
-      - name: Publish
-        run: npm publish
+          GH_TOKEN: ${{ github.token }}
+      - id: relay
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.RELEASE_RELAY_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_RELAY_PRIVATE_KEY }}
+          owner: buildproveship
+          repositories: package-publisher
+          permission-actions: write
+      - name: Publish through the org-owned publisher
+        run: gh workflow run publish.yml --repo buildproveship/package-publisher -f tag="$GITHUB_REF_NAME"
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.PACKAGES_PUBLISH_TOKEN }}
+          GH_TOKEN: ${{ steps.relay.outputs.token }}
