@@ -210,3 +210,16 @@ test("the actual release Checks shell gates stricter releases, leaving routine m
     },
   );
 });
+
+test("publishing uses the publish token secret, never the built-in token, and checks it first", () => {
+  const names = steps.map((/** @type {{name?: string}} */ step) => step.name);
+  const publish = steps[names.indexOf("Publish")];
+  assert.equal(
+    publish.env.NODE_AUTH_TOKEN,
+    "${{ secrets.PACKAGES_PUBLISH_TOKEN }}",
+  );
+  assert.ok(
+    names.indexOf("Publish token is configured") ===
+      names.indexOf("Publish") - 1,
+  );
+});

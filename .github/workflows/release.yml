@@ -40,7 +40,15 @@ jobs:
       - uses: ./.github/actions/install-gitleaks
       - name: Checks
         run: npm run release:check && npm run check
+      # The package belongs to the buildproveship org, but this repo is owned by pamirascent, so the
+      # built-in GITHUB_TOKEN gets "403 The requested installation does not exist" on publish.
+      # PACKAGES_PUBLISH_TOKEN is a token with write:packages from an account that can write the package.
+      - name: Publish token is configured
+        env:
+          HAS_TOKEN: ${{ secrets.PACKAGES_PUBLISH_TOKEN != '' }}
+        run: |
+          test "$HAS_TOKEN" = "true" || { echo "::error::Repository secret PACKAGES_PUBLISH_TOKEN is not set"; exit 1; }
       - name: Publish
         run: npm publish
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.PACKAGES_PUBLISH_TOKEN }}
