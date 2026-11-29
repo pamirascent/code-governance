@@ -188,11 +188,15 @@ function compiledSource(token) {
     });
 }
 
-/** String literals inside `key: [ … ]` arrays in a config file. @param {string} text @param {string} key */
+/** Array fields of runner configs that list test globs. */
+const includeField = {
+  include: /\binclude\s*:\s*\[([^\]]*)\]/g,
+  testMatch: /\btestMatch\s*:\s*\[([^\]]*)\]/g,
+};
+
+/** String literals inside `include: [ … ]` or `testMatch: [ … ]` arrays. @param {string} text @param {"include" | "testMatch"} key */
 function arrayStrings(text, key) {
-  return [
-    ...text.matchAll(new RegExp(String.raw`\b${key}\s*:\s*\[([^\]]*)\]`, "g")),
-  ].flatMap((m) =>
+  return [...text.matchAll(includeField[key])].flatMap((m) =>
     [...(m[1] ?? "").matchAll(/["'`]([^"'`]+)["'`]/g)].map((s) => s[1] ?? ""),
   );
 }
@@ -395,7 +399,7 @@ function buildPrerequisite(repo) {
 // P13: one policy string written in several places.
 
 /** Characters a string literal must exceed before a second copy is a finding. */
-export const maxRepeatedLiteral = 80;
+const maxRepeatedLiteral = 80;
 
 /**
  * P13: a string literal over 80 characters appears once per repo (generated files and fixtures aside); the strict
