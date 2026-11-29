@@ -15,6 +15,9 @@ These apply to every product and every agent. Product files add to them.
 - 2026-11-27: Every issue found while testing becomes a Jira Bug at once (RRDSCRUM for product, RRDPLAT for platform),
   with its product label (see Jira tickets) and a "Prevention (same change)" section.
 - 2026-11-28: Every finding from the owner's checks is a missed requirement: a Story, or a Bug when it is a defect.
+- 2026-11-29: When the owner sends a list of issues for one screen and asks for one Bug, every issue on that list, and
+  every later issue he finds on that screen, goes into that one Bug as a numbered item (actual, expected, guard), even a
+  missing capability; it is designed first and built after the layout fixes (RRDSCRUM-856).
 - 2026-11-28: Every Bug ships with a guard (a test or a shared guardrail) that fails if the fix is removed, so it never
   comes back for the owner or a customer. Tell the owner how it is avoided next time, including by the Bedrock agents.
 - 2026-11-29: A UI fix is done only when the deployed-build check passes on the running environment at real window

@@ -37,6 +37,55 @@ component test in the app that fails if it returns.
 - 2026-11-29: Say each piece of context once. The page header holds the title and one subtitle line, and does not
   repeat the workspace, product or project name that the top bar and breadcrumb already show (RRDSCRUM-785).
 
+## Overview pages (owner review of the Design Studio Overview, 2026-11-29)
+
+These come from the owner's review of the Design Studio Overview (RRDSCRUM-856). Each one is checked by the design lint
+on every saved screen and by a browser test in the app.
+
+- 2026-11-29: A button label is one line. Header actions never wrap; give them room or shorten the label, and stack
+  the primary and secondary actions at the same width (RRDSCRUM-856).
+- 2026-11-29: The eyebrow above a page title never repeats the title or the current product. Use it for context the
+  page adds, such as the workspace and Jira site, or leave it out (RRDSCRUM-856).
+- 2026-11-29: Summary cards in a row are the same height, with compact key and value rows, and their actions pinned
+  to the bottom so every button sits on one line across the row (RRDSCRUM-856).
+- 2026-11-29: A completion count ("11 of 24 approved") always has a progress bar beside it, labelled with the same
+  numbers (RRDSCRUM-856).
+- 2026-11-29: Rows in a "continue" or "next actions" list are never dead ends: the whole row is clickable with a hover
+  state and an explicit row action ("Continue →", "Review →"). The "See all" link sits in the section header, not
+  below the table (RRDSCRUM-856).
+
+## Component and reference pages (owner review of the Design Studio components preview, 2026-11-29)
+
+These come from the owner's review of the Design Studio components preview (RRDSCRUM-856, issues 7 to 12).
+
+- 2026-11-29: Titles are words a person reads, never code names. Write "Usage Meter", not `UsageMeter`; a heading word
+  with a capital inside it is refused. Add a small category chip when the kind of item helps (RRDSCRUM-856).
+- 2026-11-29: Show a list once. A glossary puts each coloured status pill directly beside its definition; never a row
+  of pills followed by the same words again in a table (RRDSCRUM-856).
+- 2026-11-29: Every status has its own icon as well as its colour (spinner Generating, dot Draft and In review, warning
+  triangle Changes requested and Requirement changed, check Approved, arrows Superseded, cross Failed). The same
+  square for every status is a defect (RRDSCRUM-856).
+- 2026-11-29: A step timeline has one continuous connector centred on its markers. Done steps show a check, the current
+  step is highlighted, later steps are numbered (RRDSCRUM-856).
+- 2026-11-29: Sibling rows never repeat the same label without saying what differs. Each row shows its state (for
+  example "Normal · 46%", "Warning (80% or more) · 84%", "Limit reached · 100%") (RRDSCRUM-856).
+- 2026-11-29: Screen thumbnails show the real screen, never a few grey placeholder bars, with the title, Jira key and
+  status chip in the card header. Colour swatches have room around their contrast chip, and the chip has its own icon
+  (check for AA, cross for a failure) (RRDSCRUM-856).
+- 2026-11-29: Every callout and banner shows a real icon (info, warning, error, success). A blank or filled square
+  where an icon should be is a defect, and so is any icon that falls back to a square because its glyph is missing
+  (RRDSCRUM-856).
+- 2026-11-29: A step that runs in stages ("Generating, step 3 of 5") shows a small inline step progress beside it
+  (RRDSCRUM-856).
+- 2026-11-29: When the owner finds the same issue on a second screen, fix it in the shared component (page header,
+  status badge, callout, stat, table) so every screen gets the fix, not screen by screen (RRDSCRUM-856).
+- 2026-11-29: Never stack two full-width callouts. Keep one prominent callout; a second message is a quiet one-line
+  note with its own icon (lock for read only, info for draft) (RRDSCRUM-856).
+- 2026-11-29: A list the person chooses from has a checkbox on every row, the key and title on one line and the status
+  pill beside it, so items can be left out before the next step (RRDSCRUM-856).
+- 2026-11-29: A form ends in one action footer bar: the helper line on the left, then Cancel and the primary action on
+  the right. An action that spends a generation says its cost there ("It uses 1 generation") (RRDSCRUM-856).
+
 ## Review and detail pages (owner review, 2026-11-29)
 
 From the owner's review of Journey detail and Screen review on Dev (RRDSCRUM-787 to 802). Each has a test in the app.
