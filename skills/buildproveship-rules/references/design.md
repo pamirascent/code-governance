@@ -93,6 +93,12 @@ These come from the owner's review of the Design Studio components preview (RRDS
   (RRDSCRUM-856).
 - 2026-11-29: Actions that act on a whole list (Add, See all) sit at the right of the list's header, never below the
   last row (RRDSCRUM-856).
+- 2026-11-29: An uploaded image (a logo) shows a thumbnail and a Replace action on its row, or Upload when empty; a
+  file name alone is not enough (RRDSCRUM-857).
+- 2026-11-29: An input that starts an import or fetch has its action button beside it and says what it brings in
+  (for example Import: colours and fonts) (RRDSCRUM-857).
+- 2026-11-29: A brand or theme preview uses every token the person set (logo, primary and accent colours, heading and
+  body fonts) in Light and Dark, so they can judge them together (RRDSCRUM-857).
 - 2026-11-29: A token table shows each token, not only its value: a colour swatch with its contrast chip (for example
   AA 8.6:1), and a visual sample for radius, spacing and type. A claim such as "every pair passes AA" is backed by the
   numbers on the page (RRDSCRUM-857).
