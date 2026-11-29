@@ -1,6 +1,5 @@
 // Lists registry secrets that are due for rotation. Exit 1 and print a Markdown report when any are due.
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 
 const DAY = 86_400_000;
 
@@ -32,7 +31,7 @@ export function report(due) {
     .join("\n");
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   const registry = JSON.parse(
     readFileSync(new URL("./secret-registry.json", import.meta.url), "utf8"),
   );
