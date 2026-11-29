@@ -93,6 +93,26 @@ These come from the owner's review of the Design Studio components preview (RRDS
   (RRDSCRUM-856).
 - 2026-11-29: Actions that act on a whole list (Add, See all) sit at the right of the list's header, never below the
   last row (RRDSCRUM-856).
+- 2026-11-29: An uploaded image (a logo) shows a thumbnail and a Replace action on its row, or Upload when empty; a
+  file name alone is not enough (RRDSCRUM-857).
+- 2026-11-29: An input that starts an import or fetch has its action button beside it and says what it brings in
+  (for example Import: colours and fonts) (RRDSCRUM-857).
+- 2026-11-29: A brand or theme preview uses every token the person set (logo, primary and accent colours, heading and
+  body fonts) in Light and Dark, so they can judge them together (RRDSCRUM-857).
+- 2026-11-29: A token table shows each token, not only its value: a colour swatch with its contrast chip (for example
+  AA 8.6:1), and a visual sample for radius, spacing and type. A claim such as "every pair passes AA" is backed by the
+  numbers on the page (RRDSCRUM-857).
+- 2026-11-29: A table of mixed kinds (colour, spacing and radius, typography) has a search box and category filter
+  chips (RRDSCRUM-857).
+- 2026-11-29: Wherever a person can approve, they can also request changes, side by side (RRDSCRUM-857).
+- 2026-11-29: An action is a button, never a link buried in a sentence; secondary actions sit in the footer bar
+  (RRDSCRUM-857).
+- 2026-11-29: A review queue lists compact rows (about 48px: small thumbnail, name, Jira key, status pill), never tall
+  empty wireframe boxes, so the whole queue is visible at once (RRDSCRUM-857).
+- 2026-11-29: A version shown in a review header is a switcher (v2 with a menu to open or compare v1), not static text
+  (RRDSCRUM-857).
+- 2026-11-29: Every preview toolbar offers Light and Dark next to the device sizes (RRDSCRUM-857).
+- 2026-11-29: In a review pane the acceptance criteria come first and the decision follows them (RRDSCRUM-857).
 
 ## Review and detail pages (owner review, 2026-11-29)
 
