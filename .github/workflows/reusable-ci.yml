@@ -13,7 +13,9 @@
 #     code never reaches a machine of ours); (2) the self-hosted `rr-local` Mac when it is online and idle; (3) the
 #     `spot-runner` label (an ephemeral AWS spot runner) when the caller sets one; (4) GitHub-hosted `ubuntu-24.04`.
 #     GitHub never falls back between labels by itself, so the small `route` job asks the API first. Any other
-#     `runner` value is used as given, with no routing.
+#     `runner` value is used as given, with no routing. A Mac that carries the extra label `<local-runner>-paused`
+#     (for example `rr-local-paused`) is skipped, so a machine with a bad network or disk is taken out of rotation by
+#     adding that label in the org's runner settings, with no change to any repo.
 # Callers grant: permissions: { contents: read, pull-requests: read, packages: read } (packages: npm ci installs
 # @buildproveship/config from GitHub Packages, which needs a token even for a public package).
 name: Reusable CI
@@ -123,7 +125,7 @@ jobs:
           if [ -n "${GH_TOKEN:-}" ]; then
             # An unreadable runner list counts as "no idle runner", never as a failed route.
             idle=$(gh api "orgs/$OWNER/actions/runners" --paginate 2>/dev/null \
-              | jq -s --arg label "$LOCAL" '[.[].runners[] | select(.status == "online" and .busy == false and any(.labels[]; .name == $label))] | length' 2>/dev/null) || idle=0
+              | jq -s --arg label "$LOCAL" '[.[].runners[] | select(.status == "online" and .busy == false and any(.labels[]; .name == $label) and all(.labels[]; .name != ($label + "-paused")))] | length' 2>/dev/null) || idle=0
           fi
           if [ "${idle:-0}" -gt 0 ]; then pick "$LOCAL" "online and idle"; fi
           if [ -n "$SPOT" ]; then pick "$SPOT" "local runner offline, busy or not checkable"; fi

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Runner routing skips a Mac that carries the label `rr-local-paused`, so a machine with a bad network is taken out of
+  rotation in the org's runner settings with no change to any repo (RRDPLAT-114).
+
 ## 8.0.0 (2026-11-29)
 
 Breaking: every consumer syncs the new `buildproveship-rules` skill and adds its AGENTS.md and CLAUDE.md block (RRDPLAT-141).

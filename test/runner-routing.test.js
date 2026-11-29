@@ -105,6 +105,21 @@ test("fork PRs and public repos never reach the Mac or the spot runner", (t) => 
   ]);
 });
 
+test("a Mac labelled rr-local-paused is skipped, but another idle Mac still takes the job", (t) => {
+  const paused = {
+    ...mac("online", false),
+    labels: [{ name: "rr-local" }, { name: "rr-local-paused" }],
+  };
+  assert.deepEqual(pick(t, { SPOT: "ci-spot" }, runners([paused])), [
+    "ci-spot",
+  ]);
+  assert.deepEqual(pick(t, {}, runners([paused])), ["ubuntu-24.04"]);
+  assert.deepEqual(
+    pick(t, { SPOT: "ci-spot" }, runners([paused, mac("online", false)])),
+    ["rr-local"],
+  );
+});
+
 test("a fixed runner is used as given, with no routing", (t) => {
   assert.deepEqual(pick(t, { RUNNER: "custom-runner" }, runners([])), [
     "custom-runner",
