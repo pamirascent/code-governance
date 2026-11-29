@@ -13,7 +13,7 @@ These apply to every product and every agent. Product files add to them.
 ## Findings and bugs
 
 - 2026-11-27: Every issue found while testing becomes a Jira Bug at once (RRDSCRUM for product, RRDPLAT for platform),
-  with one journey label and a "Prevention (same change)" section.
+  with its product label (see Jira tickets) and a "Prevention (same change)" section.
 - 2026-11-28: Every finding from the owner's checks is a missed requirement: a Story, or a Bug when it is a defect.
 - 2026-11-28: Every Bug ships with a guard (a test or a shared guardrail) that fails if the fix is removed, so it never
   comes back for the owner or a customer. Tell the owner how it is avoided next time, including by the Bedrock agents.
@@ -26,6 +26,17 @@ These apply to every product and every agent. Product files add to them.
   that compares the deployed screen with the approved Design Studio version, in Dark and Light, at the deployed-build
   check's window sizes and zoom. Approving a design makes it the baseline; only the design owner accepts a difference,
   never an agent. The same applies to customers' designs (RRDSCRUM-836).
+
+## Jira tickets
+
+- 2026-11-29: Every Jira ticket in RRDSCRUM, RRDTM, RRDTDM, RRDINS, BPS and RRDPLAT carries exactly one product label,
+  set when the ticket is created: `product-design-studio`, `product-test-management`, `product-test-data`,
+  `product-visual-testing`, `product-runs-evidence`, `product-portal` (portal, Overview, sign-in, onboarding, account,
+  billing, tutorials), `product-insights`, `product-community` (QA Community and freelancing), `product-jira-app`,
+  `product-code-quality` (customer code-quality and security scanning), `product-custom-apps` (Build and Ship apps for
+  clients) or `product-platform` (CI, infrastructure, repos, brand, agents; cross-cutting). Work that also touches
+  other products adds an `also-<product>` label for each, for example `also-jira-app`. Never invent another product
+  label; ask the owner first. The "Open tickets with no product" filter must stay empty.
 
 ## Brand and wording
 
