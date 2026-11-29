@@ -77,6 +77,11 @@ From the owner's review of the Design Library All screens tab on Dev (RRDSCRUM-8
 - 2026-11-29: A fixed defect stays fixed on every page. Its guard checks every page and tab that shows the element, in
   Dark and Light and at 1280 and 1440 wide, not only the page where it was first seen; a defect that comes back gets
   its root cause written in Jira and a wider guard (RRDSCRUM-813 after RRDSCRUM-784).
+- 2026-11-29: A design preview is laid out at its designed width and scaled to fit, centred; it never reflows to its
+  container's width. Fullscreen fills the screen, limited by height on ultra-wide displays, and text stays readable
+  (RRDSCRUM-820).
+- 2026-11-29: Text and controls use scalable units (rem, em) and grow with browser zoom up to 200%; nothing outside a
+  design canvas may cancel browser zoom with px-only sizes, viewport units or a scale transform (RRDSCRUM-821).
 
 ## Themes
 
