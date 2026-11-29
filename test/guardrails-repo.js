@@ -21,8 +21,10 @@ export async function repo(files, options = {}) {
   const root = mkdtempSync(join(fixtureRoot, "guardrails-"));
   execFileSync("git", ["init", "-q"], { cwd: root });
   const all = {
-    "AGENTS.md": "Read skills/buildproveship-code-quality/SKILL.md.\n",
-    "CLAUDE.md": "Read skills/buildproveship-code-quality/SKILL.md.\n",
+    "AGENTS.md":
+      "Read skills/buildproveship-code-quality/SKILL.md and skills/buildproveship-rules/SKILL.md.\n",
+    "CLAUDE.md":
+      "Read skills/buildproveship-code-quality/SKILL.md and skills/buildproveship-rules/SKILL.md.\n",
     ...files,
   };
   for (const [path, content] of Object.entries(all)) {

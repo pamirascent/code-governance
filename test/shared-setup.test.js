@@ -81,5 +81,9 @@ test("the rule-file templates resolve through the package export", () => {
       text.includes("skills/buildproveship-code-quality/SKILL.md"),
       `${name} must point to the skill (skill-drift)`,
     );
+    assert.ok(
+      text.includes("skills/buildproveship-rules/SKILL.md"),
+      `${name} must point to the rules skill (skill-drift)`,
+    );
   }
 });

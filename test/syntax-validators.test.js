@@ -16,7 +16,7 @@ async function check(files) {
     for (const name of ["AGENTS.md", "CLAUDE.md"]) {
       writeFileSync(
         join(directory, name),
-        "Read skills/buildproveship-code-quality/SKILL.md.\n",
+        "Read skills/buildproveship-code-quality/SKILL.md and skills/buildproveship-rules/SKILL.md.\n",
       );
     }
     for (const [name, text] of Object.entries(files))

@@ -1,7 +1,7 @@
 # @buildproveship/config
 
 One source for the code-quality settings every BuildProveShip repo uses: an ESLint flat config, a Prettier config, a strict
-tsconfig base, a Renovate preset, the `buildproveship-guardrails` checker and the `buildproveship-code-quality` skill.
+tsconfig base, a Renovate preset, the `buildproveship-guardrails` checker, the `buildproveship-code-quality` skill and the `buildproveship-rules` skill.
 Published to GitHub Packages as `@buildproveship/config`.
 
 ## Install
@@ -174,7 +174,7 @@ Agents and vendors also read [docs/defects-we-dont-create.md](docs/defects-we-do
 ```sh
 npx buildproveship-guardrails            # static rules + knip + jscpd; what pr.yml runs (wrap it in npm run check:guardrails)
 npx buildproveship-guardrails --static   # static rules only
-npx buildproveship-guardrails sync       # copy the skill to skills/buildproveship-code-quality/ and .claude/skills/
+npx buildproveship-guardrails sync       # copy both skills to skills/ and their stubs to .claude/skills/
 npx buildproveship-guardrails baseline   # allow entries for today's findings, reasons left empty
 ```
 
@@ -182,6 +182,15 @@ The rules, the allowlist format (`buildproveship-guardrails.json`, validated by
 [`guardrails/config.schema.json`](guardrails/config.schema.json)) and the AGENTS.md block are in
 [the checks reference](skill/buildproveship-code-quality/references/checks.md). The skill's repo copy must equal the
 published one (`skill-drift`), so it changes only here.
+
+## Design and product rules
+
+The [`buildproveship-rules` skill](skill/buildproveship-rules/SKILL.md) is the shared memory of the owner's decisions:
+rules for all work, the design rules and one file per product. Every agent loads it (Claude, Codex and ChatGPT,
+Copilot, local models, the product's Bedrock agents), `sync` copies it into each repo, and `skill-drift` checks the copy
+and the AGENTS.md and CLAUDE.md pointers. The shared `commit-msg` hook fails a commit that changes a decision record
+(`approvals.md`, `decisions.json`, an ADR under `docs/decisions/` and the like) unless its message says
+`Rules: updated <ref>` or `Rules: no change (<reason>)`.
 
 ## Shared test setup
 

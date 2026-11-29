@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+Shared design and product rules for every agent (owner request, 29 Nov 2026). Stricter: the next release is a major.
+
+- New skill `buildproveship-rules`: the owner's rules for all work, the design rules and one file per product (Design
+  Studio, Test Management, Test Data Management, Visual Testing, onboarding and the rest), each rule dated. `sync`
+  writes it next to `buildproveship-code-quality` with its own `.claude/skills` stub.
+- `skill-drift` also fails when the rules skill copy differs, or when AGENTS.md or CLAUDE.md does not point to
+  `skills/buildproveship-rules/SKILL.md`. The AGENTS.md, CLAUDE.md and Copilot templates carry the new block.
+- `commit-msg` fails a commit that changes a decision record (`approvals.md`, `approvals.json`, `decisions.md`,
+  `decisions.json`, `design-standard.md`, `docs/decisions/`) without a `Rules: updated <ref>` or
+  `Rules: no change (<reason>)` line, so the rules stay current with every owner decision.
+
 Fewer false positives in the 7.0.0 guardrails (RRDSCRUM-437).
 
 - `hand-written-xml-parser` skips regexes over HTML element names (`<script>`, `<style>`, `<table>`, `<button>` and so on) and the `<think>` tag: those scan HTML or model text, not XML. Measured on `origin/main` of 11 repos: 0 hits after this change (16 before, all HTML scanners).

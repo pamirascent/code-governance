@@ -17,8 +17,10 @@ async function check(files) {
     execFileSync("git", ["init", "-q"], { cwd: root });
     await syncSkill(root);
     for (const [name, content] of Object.entries({
-      "AGENTS.md": "Read skills/buildproveship-code-quality/SKILL.md.\n",
-      "CLAUDE.md": "Read skills/buildproveship-code-quality/SKILL.md.\n",
+      "AGENTS.md":
+        "Read skills/buildproveship-code-quality/SKILL.md and skills/buildproveship-rules/SKILL.md.\n",
+      "CLAUDE.md":
+        "Read skills/buildproveship-code-quality/SKILL.md and skills/buildproveship-rules/SKILL.md.\n",
       ...files,
     })) {
       writeFileSync(join(root, name), content);

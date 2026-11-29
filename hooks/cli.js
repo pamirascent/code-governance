@@ -12,7 +12,7 @@ const USAGE = `buildproveship-hooks <command>
 
   install               set up Husky and the three shared hooks (use as the "prepare" script)
   pre-commit            lint-staged, then gitleaks on the staged diff
-  commit-msg <file>     require a Jira key at the start of the subject
+  commit-msg <file>     require a Jira key, and a Rules: line when a decision record changes
   pre-push              rebased on origin/main, not main, type-check and affected tests
   verify                the same check the CI workflow runs: npm run check
   verify-clean          install and check committed HEAD in a disposable clone`;
