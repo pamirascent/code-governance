@@ -85,6 +85,14 @@ These come from the owner's review of the Design Studio components preview (RRDS
   pill beside it, so items can be left out before the next step (RRDSCRUM-856).
 - 2026-11-29: A form ends in one action footer bar: the helper line on the left, then Cancel and the primary action on
   the right. An action that spends a generation says its cost there ("It uses 1 generation") (RRDSCRUM-856).
+- 2026-11-29: A page that is one step of a wizard shows a stepper in its header (done steps with a check, the current
+  step highlighted, later steps plain) and has no numbered subheading that repeats its title (RRDSCRUM-856).
+- 2026-11-29: A list of states or tags is a row of subtle pills, never a grey comma list ("States: a, b, c")
+  (RRDSCRUM-856).
+- 2026-11-29: A checkbox list of three or more rows has "Select all (N)" in its header, next to the selected count
+  (RRDSCRUM-856).
+- 2026-11-29: Actions that act on a whole list (Add, See all) sit at the right of the list's header, never below the
+  last row (RRDSCRUM-856).
 
 ## Review and detail pages (owner review, 2026-11-29)
 
