@@ -28,9 +28,9 @@ variable "max_runners" {
 }
 
 variable "instance_types" {
-  description = "Cheapest 2 vCPU spot types first (compute-optimised), tried in price-capacity-optimized order."
+  description = "General-purpose 4 vCPU / 16 GB spot types, tried in price-capacity-optimized order. The repo checks (ESLint at 8 GB of heap beside tsc) are killed for lack of memory on 4 GB and 8 GB boxes (RRDPLAT-143), so nothing under 16 GB belongs here."
   type        = list(string)
-  default     = ["c7a.large", "c6a.large", "m7a.large", "m6a.large"]
+  default     = ["m6a.xlarge", "m7a.xlarge", "m5a.xlarge", "m5.xlarge"]
 }
 
 variable "github_app" {

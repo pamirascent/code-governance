@@ -41,6 +41,10 @@ on:
         description: The one required check; the same command developers run as `npm run check`.
         type: string
         default: npx --no-install buildproveship-hooks verify
+      min-memory-gb:
+        description: Smallest runner memory, in GB, the checks are allowed to run on. A smaller runner fails at once with a clear message, because ESLint and tsc are killed for lack of memory on small boxes (RRDPLAT-143). 0 turns the check off.
+        type: number
+        default: 14
       docs-only-pattern:
         description: Extended regex; a PR whose changed files all match it skips the checks.
         type: string
@@ -174,6 +178,26 @@ jobs:
       - name: Docs-only policy
         if: ${{ steps.diff.outputs.docs_only == 'true' }}
         run: echo "Checks skipped under the configured docs-only policy; checks were not run."
+      - name: Check runner memory
+        if: ${{ steps.diff.outputs.docs_only != 'true' }}
+        shell: bash
+        env:
+          MIN_GB: ${{ inputs.min-memory-gb }}
+          RUNNER_LABEL: ${{ runner.name }}
+          MEMINFO: /proc/meminfo
+        run: |
+          set -euo pipefail
+          if [ "$MIN_GB" = 0 ]; then exit 0; fi
+          if [ "$(uname -s)" = Darwin ]; then
+            kb=$(( $(sysctl -n hw.memsize) / 1024 ))
+          else
+            kb=$(awk '/^MemTotal:/ { print $2 }' "$MEMINFO")
+          fi
+          echo "Runner $RUNNER_LABEL has $(( kb / 1048576 )) GB of memory (needs at least $MIN_GB GB)."
+          if [ "$kb" -lt $(( MIN_GB * 1048576 )) ]; then
+            echo "::error::Runner $RUNNER_LABEL has too little memory for the checks (ESLint and tsc get killed). Route to a bigger runner instead of retrying."
+            exit 1
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: ${{ steps.diff.outputs.docs_only != 'true' }}
         with:
