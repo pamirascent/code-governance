@@ -1,12 +1,12 @@
 {
-  "name": "@buildproveship/config",
-  "version": "10.1.0",
+  "name": "@pamirascent/code-governance",
+  "version": "11.0.0",
   "description": "Shared ESLint flat config, Prettier config, strict tsconfig base, Renovate preset, the buildproveship-guardrails checker and the buildproveship-code-quality skill for BuildProveShip repos.",
   "license": "Apache-2.0",
   "type": "module",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/buildproveship/config.git"
+    "url": "git+https://github.com/pamirascent/code-governance.git"
   },
   "publishConfig": {
     "registry": "https://npm.pkg.github.com",

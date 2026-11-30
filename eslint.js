@@ -2,7 +2,7 @@
 //
 //   // eslint.config.js
 //   import { defineConfig } from "eslint/config";
-//   import { buildproveship } from "@buildproveship/config/eslint";
+//   import { buildproveship } from "@pamirascent/code-governance/eslint";
 //   export default defineConfig(
 //     buildproveship({ tsconfigRootDir: import.meta.dirname, react: true }),
 //     { ignores: ["generated/**"] }, // repo-specific additions, each with a reason

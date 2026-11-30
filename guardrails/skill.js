@@ -49,7 +49,7 @@ description: ${description}
 ---
 
 This is a loader stub. The skill lives at \`skills/${name}/SKILL.md\` (from the repo root), copied from
-\`@buildproveship/config\`. Read that file and its \`references/\` and follow them. Never edit the copy here or there:
+\`@pamirascent/code-governance\`. Read that file and its \`references/\` and follow them. Never edit the copy here or there:
 change it in the config repo and run \`npx buildproveship-guardrails sync\`.
 `;
 }
@@ -114,7 +114,7 @@ export async function skillDrift(repo) {
         path,
         line: 0,
         message: present.has(path)
-          ? "differs from the skill published in @buildproveship/config: run `npx buildproveship-guardrails sync`"
+          ? "differs from the skill published in @pamirascent/code-governance: run `npx buildproveship-guardrails sync`"
           : "missing: run `npx buildproveship-guardrails sync`",
       });
     }
@@ -150,7 +150,7 @@ export async function skillDrift(repo) {
         rule: "skill-drift",
         path: doc,
         line: 0,
-        message: `must exist and point to ${missing.join(" and ")} (the blocks in templates/${doc} of @buildproveship/config)`,
+        message: `must exist and point to ${missing.join(" and ")} (the blocks in templates/${doc} of @pamirascent/code-governance)`,
       });
     }
   }

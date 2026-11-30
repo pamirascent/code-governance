@@ -1,5 +1,18 @@
 # Changelog
 
+## 11.0.0 (2026-11-30)
+
+Breaking: the package is renamed from `@buildproveship/config` to `@pamirascent/code-governance`, matching this repository.
+Nothing else changes: same rules, exports and binaries (`buildproveship-guardrails`, `buildproveship-hooks`).
+
+- Consumers: change the dependency name, add `@pamirascent:registry=https://npm.pkg.github.com` to `.npmrc`, and replace
+  `@buildproveship/config/...` with `@pamirascent/code-governance/...` in imports, tsconfig `extends` and docs.
+  `@buildproveship/config` stops at 10.1.0.
+- Publishing: `release.yml` publishes with this repo's own `GITHUB_TOKEN` (`packages: write`) after attesting the tarball.
+  `buildproveship/package-publisher`, the relay GitHub App and `RELEASE_RELAY_PRIVATE_KEY` are no longer used.
+- Reusable workflow, action and Renovate preset references use `pamirascent/code-governance` (the old
+  `buildproveship/config` URL redirects here).
+
 ## 10.1.0 (2026-11-30)
 
 - `@buildproveship/config/lint` exports `filesToLint(root, env, files)`, `lintScope`, `lintTargets` and `CACHE_LOCATION`,

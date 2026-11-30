@@ -39,7 +39,7 @@ test("planner refuses newer or unsupported dependency ranges without proposing a
     "file:../config",
   ]) {
     const before = JSON.stringify({
-      devDependencies: { "@buildproveship/config": range },
+      devDependencies: { "@pamirascent/code-governance": range },
     });
     writeFileSync(join(root, "package.json"), before);
     const plan = planRepo(

@@ -1,6 +1,6 @@
 # What CI checks, and how to adopt it
 
-`buildproveship-guardrails` and the shared ESLint config ship in `@buildproveship/config` (one source for every repo).
+`buildproveship-guardrails` and the shared ESLint config ship in `@pamirascent/code-governance` (one source for every repo).
 Every repo runs them in `pr.yml`. Merge only when `pr.yml` is green. GitHub enforces this: the buildproveship org is
 on GitHub Team, and org rulesets on buildproveship, frontend-ui, test-management and test-data-management require the
 `ci` check (`ci / ci` where it comes from the reusable workflow) on a branch up to date with `main`, with no bypass and
@@ -18,8 +18,8 @@ npx buildproveship-guardrails baseline   # print allow entries for today's findi
 ```
 
 Each repo wraps the first in `npm run check:guardrails` and runs it from its check command. For Python repos,
-install the current published `@buildproveship/config` as a dev dependency using
-[the package README's registry setup](https://github.com/buildproveship/config#install), commit the resulting
+install the current published `@pamirascent/code-governance` as a dev dependency using
+[the package README's registry setup](https://github.com/pamirascent/code-governance#install), commit the resulting
 caret range and lockfile, and run `npx buildproveship-guardrails` next to ruff, `mypy --strict`, vulture and pip-audit.
 
 ## Rules
@@ -30,7 +30,7 @@ caret range and lockfile, and run `npx buildproveship-guardrails` next to ruff, 
 | `unpublished-internal-dependency` | `@buildproveship/*` from git, a tarball, or a local or `dist/` folder through an `npm:` alias or `overrides`; a lockfile link outside the repo or a release-tarball `resolved`                                             | Nov 2026 review               |
 | `tsconfig-private-path`           | tsconfig/jsconfig `paths` targets in `dist/` or `node_modules`                                                                                                                                                             | RR-14, RPT-08, UPF-14         |
 | `tsconfig-not-strict`             | `strict`, `noImplicitAny`, `strictNullChecks` … set to `false`                                                                                                                                                             | standard 2                    |
-| `tsconfig-copies-base`            | a tsconfig whose `extends` chain does not reach `@buildproveship/config/tsconfig.json`, or that restates three or more options the shared base sets                                                                        | RRDPLAT-169                   |
+| `tsconfig-copies-base`            | a tsconfig whose `extends` chain does not reach `@pamirascent/code-governance/tsconfig.json`, or that restates three or more options the shared base sets                                                                        | RRDPLAT-169                   |
 | `eslint-many-projects`            | an `eslint.config.*` that lists two or more tsconfigs in `project` (one TypeScript program each, all live in one process)                                                                                                  | RRDPLAT-144, RRDPLAT-169      |
 | `check-runs-twice`                | a pull-request workflow that re-runs lint, type check or `npm run check` beside the shared `reusable-ci.yml`; a script that lists the same `npm run` step twice                                                            | RRDPLAT-145, RRDPLAT-173      |
 | `build-in-node-modules`           | scripts with `--prefix node_modules/…`, `cd node_modules`, `tsc -p node_modules/…`                                                                                                                                         | TDM-11, RPT-15                |
@@ -61,7 +61,7 @@ caret range and lockfile, and run `npx buildproveship-guardrails` next to ruff, 
 | knip                              | unused files, exports, dependencies; unlisted dependencies and binaries                                                                                                                                                    | TDM-17, RPT-19, UA2-04/05     |
 | jscpd                             | duplicated JS/TS/Python above 1% (no repo may allow more)                                                                                                                                                                  | RR-17, TM-23, UPF-15          |
 
-Shared ESLint (`@buildproveship/config/eslint`), on every JS and TS file:
+Shared ESLint (`@pamirascent/code-governance/eslint`), on every JS and TS file:
 
 | Rule                                                     | Fails on                                                                |
 | -------------------------------------------------------- | ----------------------------------------------------------------------- |
@@ -80,7 +80,7 @@ goes in the repo's `buildproveship-guardrails.json`, never in an inline comment:
 
 ```json
 {
-  "$schema": "./node_modules/@buildproveship/config/guardrails/config.schema.json",
+  "$schema": "./node_modules/@pamirascent/code-governance/guardrails/config.schema.json",
   "allow": [
     {
       "rule": "copied-schema-primitive",
@@ -117,7 +117,7 @@ Every repo's `AGENTS.md` and `CLAUDE.md` carry this block (with the repo's check
 
 Follow `skills/buildproveship-code-quality/SKILL.md` before writing code and before saying a change is done: no legacy
 or compatibility code without a named consumer; search npm, the SDK, the framework or the CLI before writing a
-helper; import shared code from `@buildproveship/test-management`, TDM `dev-fixtures`, `@buildproveship/config`,
+helper; import shared code from `@buildproveship/test-management`, TDM `dev-fixtures`, `@pamirascent/code-governance`,
 `@buildproveship/ui-web` or `@buildproveship/tokens`, never copy it; depend on published `^` versions only; never weaken
 a lint rule, test or guard to go green, and give every disable comment a reason; READMEs describe today's code.
 The check command is `<command>`; it runs `npm run check:guardrails`, which `pr.yml` enforces on every PR.

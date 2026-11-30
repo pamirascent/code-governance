@@ -28,7 +28,7 @@ test("every export target exists and the tsconfig base is strict", async () => {
       await access(new URL(`../${String(target.types)}`, import.meta.url));
     }
     assert.ok(
-      require.resolve(`@buildproveship/config${subpath.slice(1)}`),
+      require.resolve(`@pamirascent/code-governance${subpath.slice(1)}`),
       subpath,
     );
   }

@@ -1,6 +1,6 @@
 {
-  "version": "10.1.0",
-  "baseCommit": "6412aaae235f5acbf01bcf3bacc89bafb005cf6f",
+  "version": "11.0.0",
+  "baseCommit": "49bd975744700d8e9cc181662198dacdfcc8ff04",
   "classification": "routine",
-  "rationale": "10.1.0 only exports the lint scope helpers (hooks/lint.js) added in 10.0.0 as @buildproveship/config/lint. No new rule, no new error-level finding for any consumer."
+  "rationale": "11.0.0 renames the package from @buildproveship/config to @pamirascent/code-governance and publishes it with this repo's own token. No rule, export or behaviour changes; each consumer changes its dependency name, .npmrc scope and import paths."
 }

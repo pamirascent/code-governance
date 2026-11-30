@@ -1,6 +1,6 @@
 {
   "$schema": "https://json.schemastore.org/tsconfig",
-  "display": "@buildproveship/config strict base",
+  "display": "@pamirascent/code-governance strict base",
   "compilerOptions": {
     "target": "ES2022",
     "lib": ["ES2023"],

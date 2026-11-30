@@ -31,7 +31,7 @@ const preset = JSON.parse(
 const { config } = await resolveConfigPresets(preset);
 for (const depType of ["dependencies", "devDependencies"]) {
   for (const name of [
-    "@buildproveship/config",
+    "@pamirascent/code-governance",
     "@buildproveship/test-management",
     "eslint",
   ]) {

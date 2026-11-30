@@ -1,15 +1,15 @@
-# @buildproveship/config
+# @pamirascent/code-governance
 
 One source for the code-quality settings every BuildProveShip repo uses: an ESLint flat config, a Prettier config, a strict
 tsconfig base, a Renovate preset, the `buildproveship-guardrails` checker, the `buildproveship-code-quality` skill and the `buildproveship-rules` skill.
-Published to GitHub Packages as `@buildproveship/config`.
+Published to GitHub Packages as `@pamirascent/code-governance`.
 
 ## Install
 
 Add the scope to the repo's `.npmrc`:
 
 ```ini
-@buildproveship:registry=https://npm.pkg.github.com
+@pamirascent:registry=https://npm.pkg.github.com
 //npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}
 ```
 
@@ -21,7 +21,7 @@ and `export NODE_AUTH_TOKEN=$(gh auth token)`); in GitHub Actions `actions/setup
 public.
 
 ```sh
-npm install --save-dev @buildproveship/config eslint prettier typescript
+npm install --save-dev @pamirascent/code-governance eslint prettier typescript
 ```
 
 ## ESLint
@@ -29,7 +29,7 @@ npm install --save-dev @buildproveship/config eslint prettier typescript
 ```js
 // eslint.config.js
 import { defineConfig } from "eslint/config";
-import { buildproveship } from "@buildproveship/config/eslint";
+import { buildproveship } from "@pamirascent/code-governance/eslint";
 
 export default defineConfig(
   buildproveship({ tsconfigRootDir: import.meta.dirname }), // add `react: true` in React repos
@@ -59,7 +59,7 @@ Every TS file must be in a tsconfig the project service can find. Config files o
 ## Prettier
 
 ```json
-{ "prettier": "@buildproveship/config/prettier" }
+{ "prettier": "@pamirascent/code-governance/prettier" }
 ```
 
 Prettier's defaults (double quotes, trailing commas, 80 columns), spelled out so a Prettier major cannot change them.
@@ -68,7 +68,7 @@ Prettier's defaults (double quotes, trailing commas, 80 columns), spelled out so
 
 ```json
 {
-  "extends": "@buildproveship/config/tsconfig.json",
+  "extends": "@pamirascent/code-governance/tsconfig.json",
   "compilerOptions": { "module": "NodeNext", "outDir": "dist" },
   "include": ["src", "tests"]
 }
@@ -81,7 +81,7 @@ output stay in each repo because they differ by runtime.
 ## Renovate
 
 ```json
-{ "extends": ["github>buildproveship/config"] }
+{ "extends": ["github>pamirascent/code-governance"] }
 ```
 
 Weekly (Monday before 06:00 Hong Kong time), 3-day minimum release age, pinned versions and action digests, grouped
@@ -94,7 +94,7 @@ Nothing should reach GitHub unless it passes on the developer's machine, so CI o
 three [Husky](https://typicode.github.io/husky/) hooks, each a script in [`hooks/`](hooks):
 
 ```sh
-npm install --save-dev @buildproveship/config
+npm install --save-dev @pamirascent/code-governance
 npm pkg set scripts.prepare="buildproveship-hooks install"
 npm install # runs prepare; commit the generated .husky/ files
 ```
@@ -127,11 +127,11 @@ Cheaper CI checks (RRDPLAT-169 to 173):
   a config, lockfile or tsconfig changed; on `main`, in the merge queue, nightly and locally it lints everything.
   `BPS_LINT_SCOPE=full|changed` overrides the default.
 - A repo that runs ESLint itself (for example one process per TypeScript program) imports `filesToLint(root, process.env, files)`
-  from `@buildproveship/config/lint` to apply the same scope, and passes `--cache --cache-location .cache/eslint/
+  from `@pamirascent/code-governance/lint` to apply the same scope, and passes `--cache --cache-location .cache/eslint/
 --cache-strategy content`.
 - `npx buildproveship-hooks affected tests` prints the test files, and `affected projects <tsconfig…>` the tsconfig
   projects, that a PR's changes can reach through the import graph (TypeScript's own resolver, so `paths` and workspace
-  packages count). Import `@buildproveship/config/affected` to build a repo's own `test:affected`.
+  packages count). Import `@pamirascent/code-governance/affected` to build a repo's own `test:affected`.
 - Keep `.cache/tsc/` for `tsc --incremental --tsBuildInfoFile .cache/tsc/<name>.tsbuildinfo`; the `ci` job caches it too.
 - Guardrails `tsconfig-copies-base`, `eslint-many-projects` and `check-runs-twice` fail a repo that copies the strict base,
   builds several lint programs, or runs a check the shared workflow already runs.
@@ -156,7 +156,7 @@ or edit a hook, and never push to `main`; a failing hook is fixed at its cause. 
 
 ### CI workflows
 
-`npm ci` installs `@buildproveship/config` from GitHub Packages, so the callers grant `packages: read` and the workflows pass
+`npm ci` installs `@pamirascent/code-governance` from GitHub Packages, so the callers grant `packages: read` and the workflows pass
 `github.token` as `NODE_AUTH_TOKEN`. Call these from the repo's own workflows with the templates in [`templates/workflows/`](templates/workflows), pinned to
 the full commit sha of a release tag:
 
@@ -216,9 +216,9 @@ and the AGENTS.md and CLAUDE.md pointers. The shared `commit-msg` hook fails a c
 
 For the WebdriverIO and Playwright frameworks (appium2, UPF); synthetic values only, no secrets.
 
-- `@buildproveship/config/dotenv`: `loadEnv({ path?, processEnv? })` reads a `.env` file into `process.env` (dotenv; values already set win; a missing file is fine) and returns what the file held.
-- `@buildproveship/config/allure`: `allureReporter(options?)` returns the `["allure", { outputDir: "allure-results", ...options }]` reporter tuple: `reporters: ["spec", allureReporter()]`. The repo installs `@wdio/allure-reporter` itself.
-- `@buildproveship/config/templates/AGENTS.md`, `CLAUDE.md` and `copilot-instructions.md`: the shared agent rule files (test classification, design before implementation). Copy them into the repo once, then add repo-specific rules above the shared sections; fill in the check command in the AGENTS.md and CLAUDE.md code-quality block.
+- `@pamirascent/code-governance/dotenv`: `loadEnv({ path?, processEnv? })` reads a `.env` file into `process.env` (dotenv; values already set win; a missing file is fine) and returns what the file held.
+- `@pamirascent/code-governance/allure`: `allureReporter(options?)` returns the `["allure", { outputDir: "allure-results", ...options }]` reporter tuple: `reporters: ["spec", allureReporter()]`. The repo installs `@wdio/allure-reporter` itself.
+- `@pamirascent/code-governance/templates/AGENTS.md`, `CLAUDE.md` and `copilot-instructions.md`: the shared agent rule files (test classification, design before implementation). Copy them into the repo once, then add repo-specific rules above the shared sections; fill in the check command in the AGENTS.md and CLAUDE.md code-quality block.
 
 ## Security scanners
 
@@ -236,7 +236,7 @@ security:
       with:
         fetch-depth: 0
         persist-credentials: false
-    - uses: buildproveship/config/.github/actions/security-scan@<full commit sha of the release tag>
+    - uses: pamirascent/code-governance/.github/actions/security-scan@<full commit sha of the release tag>
 ```
 
 Existing findings go in a baseline in the consumer repo, never a switch-off:

@@ -1,4 +1,4 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["local>buildproveship/config"]
+  "extends": ["local>pamirascent/code-governance"]
 }

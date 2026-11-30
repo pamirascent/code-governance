@@ -68,7 +68,7 @@
     {
       "rule": "tsconfig-copies-base",
       "path": "{tsconfig.json,tsconfig.build.json,tsconfig.check.json}",
-      "reason": "tsconfig.json is the shared base itself, published as @buildproveship/config/tsconfig.json; the build and check configs extend it"
+      "reason": "tsconfig.json is the shared base itself, published as @pamirascent/code-governance/tsconfig.json; the build and check configs extend it"
     },
     {
       "rule": "tsconfig-copies-base",
