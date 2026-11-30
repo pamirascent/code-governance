@@ -69,7 +69,12 @@ export function findCostProblems(file, text) {
         `${file}: job ${name} uses a costly hosted runner (${runsOn.join(", ")})`,
       );
     }
-    if (typeof job["timeout-minutes"] !== "number") {
+    // A reusable workflow may take the timeout as an input, as long as the input is a number with a numeric default.
+    const timeoutInput = wf.on?.workflow_call?.inputs?.["timeout-minutes"];
+    const fromInput =
+      job["timeout-minutes"] === "${{ inputs.timeout-minutes }}" &&
+      typeof timeoutInput?.default === "number";
+    if (typeof job["timeout-minutes"] !== "number" && !fromInput) {
       problems.push(`${file}: job ${name} needs timeout-minutes`);
     }
   }

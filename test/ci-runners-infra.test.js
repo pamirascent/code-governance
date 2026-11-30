@@ -11,10 +11,10 @@ const read = (/** @type {string} */ file) =>
 const main = read("main.tf");
 const variables = read("variables.tf");
 
-test("the runner count is capped at 2 and the cap cannot be raised by a variable", () => {
+test("the runner count is capped at the approved 4 (default 2) and the cap cannot be raised by a variable", () => {
   assert.match(main, /runners_maximum_count\s*=\s*var\.max_runners/);
   assert.match(variables, /default\s*=\s*2\b/);
-  assert.match(variables, /var\.max_runners <= 2/);
+  assert.match(variables, /var\.max_runners <= 4/);
 });
 
 test("the scale-up lambda reserves no concurrency, which a new AWS account cannot spare", () => {

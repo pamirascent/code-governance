@@ -43,6 +43,10 @@ on:
         description: Extended regex; a pull request that changes a matching file runs the whole test suite, which a 2 vCPU spot runner cannot finish in time, so `auto` sends it to the local runner whenever one is online (busy or idle) and lets it wait there. Empty (the default) turns this off.
         type: string
         default: ""
+      timeout-minutes:
+        description: Job timeout in minutes for the required check (default 20). Raise it only after profiling; a whole-suite run on a 2 vCPU spot runner belongs on a Mac (full-suite-paths).
+        type: number
+        default: 20
       node-version-file:
         type: string
         default: .nvmrc
@@ -163,7 +167,7 @@ jobs:
     needs: route
     if: ${{ needs.route.result == 'success' }}
     runs-on: ${{ fromJSON(needs.route.outputs.runs-on) }}
-    timeout-minutes: 20
+    timeout-minutes: ${{ inputs.timeout-minutes }}
     # knip's raw-transfer parser asks for a 6 GiB virtual buffer that a 4 GB box refuses (RRDPLAT-164); its own switch
     # parses the same files through a smaller transfer. The guardrails set it too, for repos on an older pin.
     env:
@@ -263,7 +267,11 @@ jobs:
             .cache/eslint
             .cache/tsc
             .cache/prettier
-          key: lint-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.node.outputs.node-version }}-${{ hashFiles('**/package-lock.json', '**/npm-shrinkwrap.json', '**/eslint.config.*', '**/tsconfig*.json', 'buildproveship-guardrails.json', inputs.node-version-file) }}
+          # A run-scoped save key writes a fresh cache every run and restore-keys starts from the newest one, so the
+          # lint, tsc and Prettier caches follow the branch instead of freezing at the first run's content.
+          key: lint-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.node.outputs.node-version }}-${{ hashFiles('**/package-lock.json', '**/npm-shrinkwrap.json', '**/eslint.config.*', '**/tsconfig*.json', 'buildproveship-guardrails.json', inputs.node-version-file) }}-${{ github.run_id }}
+          restore-keys: |
+            lint-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.node.outputs.node-version }}-${{ hashFiles('**/package-lock.json', '**/npm-shrinkwrap.json', '**/eslint.config.*', '**/tsconfig*.json', 'buildproveship-guardrails.json', inputs.node-version-file) }}-
       - name: Install dependencies
         if: ${{ steps.diff.outputs.docs_only != 'true' }}
         env:

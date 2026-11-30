@@ -3,8 +3,8 @@ rules:
     ignore:
       # Reason: "$/..." is rejected by the semgrep github-actions-mutable-action-tag rule, which wants @sha; the
       # local "./" path is the form every tool understands.
-      - pr.yml:30
       - pr.yml:45
+      - pr.yml:60
       - release.yml:42
       - copilot-setup-steps.yml:23
   github-env:
