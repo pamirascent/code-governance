@@ -217,7 +217,10 @@ test("publishing never uses a stored publish token; it attests the tarball and p
     new URL("../.github/workflows/release.yml", import.meta.url),
     "utf8",
   );
-  assert.doesNotMatch(text, /PACKAGES_PUBLISH_TOKEN|RELEASE_RELAY|package-publisher/);
+  assert.doesNotMatch(
+    text,
+    /PACKAGES_PUBLISH_TOKEN|RELEASE_RELAY|package-publisher/,
+  );
   const names = steps.map((/** @type {{name?: string}} */ step) => step.name);
   const pack = names.indexOf("Pack the tarball");
   assert.ok(pack > names.indexOf("Checks"));

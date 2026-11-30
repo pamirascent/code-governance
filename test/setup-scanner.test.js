@@ -40,7 +40,7 @@ test("documented copy and renderer install the same governed scanner exactly onc
   assert.equal(installers.length, 1);
   assert.match(
     installers[0].uses,
-    /^buildproveship\/config\/\.github\/actions\/install-gitleaks@[a-f0-9]{40}$/,
+    /^pamirascent\/code-governance\/\.github\/actions\/install-gitleaks@[a-f0-9]{40}$/,
   );
   installers[0].uses = `pamirascent/code-governance/.github/actions/install-gitleaks@${sha}`;
   assert.deepEqual(rendered, copied);

@@ -28,7 +28,7 @@ test("no tracked file refers to the old npm scope outside history docs", () => {
   assert.equal(status, 1, `old scope found in:\n${stdout}`);
 });
 
-test("package name uses the buildproveship scope", () => {
+test("package name uses the pamirascent scope", () => {
   const pkg = JSON.parse(readFileSync("package.json", "utf8"));
-  assert.match(pkg.name, /^@buildproveship\//);
+  assert.match(pkg.name, /^@pamirascent\//);
 });

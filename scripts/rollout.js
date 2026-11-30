@@ -365,7 +365,10 @@ function releaseSha(tag) {
   ).object;
   return ref.type === "tag"
     ? JSON.parse(
-        run("gh", ["api", `repos/pamirascent/code-governance/git/tags/${ref.sha}`]),
+        run("gh", [
+          "api",
+          `repos/pamirascent/code-governance/git/tags/${ref.sha}`,
+        ]),
       ).object.sha
     : ref.sha;
 }
