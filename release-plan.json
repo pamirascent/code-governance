@@ -1,6 +1,6 @@
 {
-  "version": "13.1.0",
-  "baseCommit": "4838cc5deaa028f27d515b00248d3bf0c2e8e742",
+  "version": "13.2.0",
+  "baseCommit": "f105b4bf6386ea794ae3349dd9bad779bf246b14",
   "classification": "routine",
-  "rationale": "13.1.0 adds no error-level rule: the shared CI gets a timeout-minutes input and refreshing lint caches, the Renovate preset rebases on conflict and groups digest pins weekly, infra max_runners may go up to 4 with the drift check comparing it, pull requests that change the version run release:check, and skill rows record the rules. Nothing a consumer's code is newly rejected for."
+  "rationale": "13.2.0 applies the owner rule that E2E runs only by hand: reusable-nightly.yml and its caller template take workflow_dispatch only, and this repo's own cost check refuses a schedule that is not on its allowlist and an E2E workflow on push or pull_request. No guardrails rule for consumer repos changes; callers that still schedule the reusable workflow simply skip the job."
 }

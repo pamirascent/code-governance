@@ -64,6 +64,12 @@ These apply to every product and every agent. Product files add to them.
 - 2026-11-28: Production at launch: sign-up is feature-flagged off; people who try are asked to email us; we create the
   account and send a temporary password. Sign-in works.
 
+## E2E runs
+
+E2E runs only by hand, during testing cycles and for E2E tickets (owner, 30 Nov 2026). Never per pull request, on `main`
+or on a schedule, in any repo or in the shared config. A new `schedule` trigger needs an owner decision;
+`check-workflow-cost` fails one that is not on its allowlist.
+
 ## AI and cost
 
 - 2026-11-28: Optimise AI cost without lowering quality: the smallest model that does the job, scripts for waiting and

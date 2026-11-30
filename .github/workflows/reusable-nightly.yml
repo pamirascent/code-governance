@@ -1,7 +1,8 @@
-# Nightly full E2E, called from a repo's schedule workflow (templates/workflows/nightly.yml). Runs on GitHub-hosted
-# ubuntu-24.04 unless the caller passes `runner: rr-local`. Never runs for pull requests, so a self-hosted runner
-# never executes code from a fork.
-name: Reusable nightly E2E
+# Manual full E2E, called from a repo's workflow_dispatch workflow (templates/workflows/nightly.yml). Owner rule
+# (30 Nov 2026): E2E runs only by hand, during testing cycles and for E2E tickets, so it never runs on a schedule, a
+# push or a pull request (a self-hosted runner never executes code from a fork). Runs on GitHub-hosted ubuntu-24.04
+# unless the caller passes `runner: rr-local`. The file keeps its name because callers pin it by path.
+name: Reusable manual E2E
 on:
   workflow_call:
     inputs:
@@ -23,7 +24,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   e2e:
-    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+    if: ${{ github.event_name == 'workflow_dispatch' }}
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 90
     steps:

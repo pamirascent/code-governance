@@ -2,7 +2,7 @@
 // that runs often, runs long or runs on a multiplied runner must be moved to the self-hosted `rr-local` runner or
 // removed. Used by `npm run check:workflow-cost` and by consumers through `buildproveship-hooks`-style scripts.
 import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { parseArgs } from "node:util";
 import { parse } from "yaml";
 
@@ -14,6 +14,14 @@ function labels(value) {
   if (Array.isArray(value)) return value.flatMap(labels);
   return typeof value === "string" ? [value] : [];
 }
+
+/** Workflows allowed a `schedule` trigger, each with the reason; none of them runs E2E (owner rule, 30 Nov 2026). */
+export const scheduleAllowlist = /** @type {Record<string, string>} */ ({
+  "secret-expiry.yml":
+    "weekly, free: opens an issue for secrets due for rotation",
+  "infra-drift.yml":
+    "weekly, free: compares the live CI runner Lambda with variables.tf",
+});
 
 /**
  * True when the cron fires more than once a week (day-of-month and day-of-week both wildcards).
@@ -43,12 +51,29 @@ export function findCostProblems(file, text) {
       `${file}: push and pull_request both run the checks; main needs an up-to-date branch, so drop push`,
     );
   }
+  // Owner rule (30 Nov 2026): E2E runs only by hand, during testing cycles and for E2E tickets. A schedule needs an
+  // entry here with its reason, so a new cron is a visible decision, never a default.
+  const allowedSchedules = scheduleAllowlist[basename(file)];
+  if (on.schedule && !allowedSchedules) {
+    problems.push(
+      `${file}: schedule triggers are not allowed (E2E runs only by hand, during testing cycles and for E2E tickets); add the file to scheduleAllowlist with a reason if it is not E2E and costs nothing`,
+    );
+  }
   for (const item of on.schedule ?? []) {
-    if (moreOftenThanWeekly(String(item.cron))) {
+    if (allowedSchedules && moreOftenThanWeekly(String(item.cron))) {
       problems.push(
         `${file}: schedule "${item.cron}" runs more than weekly; use a weekly cron or the self-hosted runner`,
       );
     }
+  }
+  const text2 = JSON.stringify(wf);
+  const isE2e =
+    /e2e/i.test(String(wf.name ?? "")) ||
+    /reusable-nightly\.yml|check:full|playwright test|cucumber/.test(text2);
+  if (isE2e && (events.includes("push") || events.includes("pull_request"))) {
+    problems.push(
+      `${file}: an E2E workflow must not run on push or pull_request (E2E runs only by hand, during testing cycles and for E2E tickets)`,
+    );
   }
   for (const [name, job] of Object.entries(wf.jobs ?? {})) {
     if (!job || typeof job !== "object" || job.uses) continue;

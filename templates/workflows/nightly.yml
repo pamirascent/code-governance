@@ -1,8 +1,8 @@
-# Copy to .github/workflows/nightly.yml. Replace <sha> with the full commit sha of the @pamirascent/code-governance release tag.
-name: Nightly E2E
+# Copy to .github/workflows/e2e.yml. Replace <sha> with the full commit sha of the @pamirascent/code-governance release tag.
+# Owner rule (30 Nov 2026): E2E runs only by hand, during testing cycles and for E2E tickets. Never add a `schedule`,
+# `push` or `pull_request` trigger here; `check-workflow-cost` fails a repo that does.
+name: Manual E2E
 on:
-  schedule:
-    - cron: "30 18 * * 0" # Sunday 18:30 UTC, Monday 02:30 Hong Kong time; daily hosted runs burn the Actions budget (RRDPLAT-114)
   workflow_dispatch:
 permissions:
   contents: read

@@ -11,8 +11,6 @@ import {
 
 const ok = `on:
   pull_request:
-  schedule:
-    - cron: "0 18 * * 0"
 jobs:
   a:
     if: \${{ !github.event.pull_request.draft }}
@@ -38,10 +36,12 @@ test("each costly pattern is reported", () => {
       /branches or tags filter/,
     ],
     [
-      ok.replace("  schedule:", "  push:\n    branches: [main]\n  schedule:"),
+      ok.replace(
+        "  pull_request:",
+        "  push:\n    branches: [main]\n  pull_request:",
+      ),
       /both run the checks/,
     ],
-    [ok.replace("0 18 * * 0", "30 18 * * *"), /more than weekly/],
     [
       ok.replace("    if: ${{ !github.event.pull_request.draft }}\n", ""),
       /does not skip drafts/,
@@ -80,4 +80,35 @@ test("a timeout taken from a numeric workflow_call input passes; one without a n
   assert.deepEqual(findCostProblems("w.yml", wf("        type: string")), [
     "w.yml: job ci needs timeout-minutes",
   ]);
+});
+
+test("a schedule is refused unless the file is on the allowlist; an allowlisted one still may not run daily", () => {
+  const cron = (/** @type {string} */ expr) =>
+    `on:\n  schedule:\n    - cron: "${expr}"\njobs:\n  a:\n    runs-on: ubuntu-24.04\n    timeout-minutes: 5\n    steps:\n      - run: echo hi\n`;
+  assert.match(
+    findCostProblems("w.yml", cron("0 18 * * 0"))[0] ?? "",
+    /schedule triggers are not allowed/,
+  );
+  assert.deepEqual(
+    findCostProblems("secret-expiry.yml", cron("0 18 * * 1")),
+    [],
+  );
+  assert.match(
+    findCostProblems("secret-expiry.yml", cron("0 18 * * *"))[0] ?? "",
+    /more than weekly/,
+  );
+});
+
+test("an E2E workflow on push or pull_request is refused; workflow_dispatch is fine", () => {
+  const e2e = (/** @type {string} */ on) =>
+    `name: Full E2E\non:\n  ${on}:\njobs:\n  a:\n    runs-on: ubuntu-24.04\n    timeout-minutes: 30\n    steps:\n      - run: npm run check:full\n`;
+  assert.match(
+    findCostProblems("e2e.yml", e2e("pull_request")).join("\n"),
+    /E2E workflow must not run on push or pull_request/,
+  );
+  assert.match(
+    findCostProblems("e2e.yml", e2e("push")).join("\n"),
+    /E2E workflow must not run on push or pull_request/,
+  );
+  assert.deepEqual(findCostProblems("e2e.yml", e2e("workflow_dispatch")), []);
 });

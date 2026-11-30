@@ -164,7 +164,7 @@ the full commit sha of a release tag:
   caller adds `ready_for_review`), one run per PR (`cancel-in-progress`), docs-only PRs skip the checks
   (`docs-only-pattern`), caches npm and, with `cache-paths`, build output. The required status check is the job `ci`; a
   skipped run counts as passed. It runs `check-command` (default `npx buildproveship-hooks verify`).
-- [`reusable-nightly.yml`](.github/workflows/reusable-nightly.yml): the full E2E (`npm run check:full`) on a schedule.
+- [`reusable-nightly.yml`](.github/workflows/reusable-nightly.yml): the full E2E (`npm run check:full`), by hand only (`workflow_dispatch`): E2E runs only during testing cycles and for E2E tickets, never per pull request, on `main` or on a schedule.
 - [`templates/copilot-setup-steps.yml`](templates/copilot-setup-steps.yml): the Copilot coding agent's environment
   installs Node, dependencies and the pinned, checksum-verified `gitleaks` prerequisite through the [shared action](.github/actions/install-gitleaks).
   The copied workflow includes an immutable installer reference; the rollout renderer substitutes the already-selected Config release SHA.
@@ -180,8 +180,8 @@ status with a short-lived token from a read-only GitHub App (secrets `runner-rou
 `runner-router-private-key`); without them `auto` cannot see the local runner and skips it. A Mac labelled
 `rr-local-paused` is skipped (this only stops routing counting that Mac as idle; GitHub can still hand a job to any runner with the `rr-local` label, so to take a Mac out of rotation remove that label from it). The `ci` job first checks the runner's total memory against `min-memory-gb` (default 7, so an 8 GB box passes and a 4 GB box fails) and fails at once naming the runner, because ESLint and tsc are killed on small boxes (RRDPLAT-143). A workflow outside the shared CI (a scheduled suite, a release) routes the same way by calling
 `route-runner.yml` as its first job and using `fromJSON(needs.route.outputs.runs-on)`; a test keeps its job identical to the
-one here. The nightly workflow never runs
-for pull requests.
+one here. The E2E workflow never runs
+for pull requests, on `main` or on a schedule.
 
 ## Guardrails and the code-quality skill
 
