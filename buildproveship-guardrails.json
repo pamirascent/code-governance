@@ -64,6 +64,16 @@
       "path": "test/guardrails.test.js",
       "max": 1,
       "reason": "The tests feed a deliberate process.argv[2] to the argv-index rule"
+    },
+    {
+      "rule": "tsconfig-copies-base",
+      "path": "{tsconfig.json,tsconfig.build.json,tsconfig.check.json}",
+      "reason": "tsconfig.json is the shared base itself, published as @buildproveship/config/tsconfig.json; the build and check configs extend it"
+    },
+    {
+      "rule": "tsconfig-copies-base",
+      "path": "test/fixtures/**",
+      "reason": "Fixture projects for the ESLint tests; they stand in for a consumer's tsconfig"
     }
   ]
 }

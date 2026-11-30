@@ -1,8 +1,11 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { affectedProjects, affectedTests } from "./affected.js";
+import { changedFiles } from "./changed-files.js";
 import { commitMsg } from "./commit-msg.js";
 import { install } from "./install.js";
+import { lint } from "./lint.js";
 import { preCommit } from "./pre-commit.js";
 import { prePush } from "./pre-push.js";
 import { verifyClean } from "./verify-clean.js";
@@ -14,6 +17,8 @@ const USAGE = `buildproveship-hooks <command>
   pre-commit            lint-staged, then gitleaks on the staged diff
   commit-msg <file>     require a Jira key, and a Rules: line when a decision record changes
   pre-push              rebased on origin/main, not main, type-check and affected tests
+  lint [eslint args]    ESLint with a persistent cache: changed files on a pull request, everything elsewhere
+  affected tests|projects <tsconfig…>  print the test files, or the tsconfig projects, the PR's changes can affect
   verify                the same check the CI workflow runs: npm run check
   verify-clean          install and check committed HEAD in a disposable clone`;
 
@@ -34,6 +39,27 @@ switch (command) {
     break;
   case "pre-push":
     process.exitCode = prePush(root, readFileSync(0, "utf8"));
+    break;
+  case "affected": {
+    const [what, ...projects] = rest;
+    const result = changedFiles(root, process.env);
+    if ("error" in result) {
+      console.error(`affected: could not list changed files: ${result.error}`);
+      process.exitCode = 1;
+    } else if (what === "tests" || what === "projects") {
+      const picked =
+        what === "tests"
+          ? affectedTests(root, result.files)
+          : affectedProjects(root, projects, result.files);
+      process.stdout.write(picked.map((file) => `${file}\n`).join(""));
+    } else {
+      console.error(USAGE);
+      process.exitCode = 2;
+    }
+    break;
+  }
+  case "lint":
+    process.exitCode = lint(root, process.env, rest);
     break;
   case "verify-clean":
     process.exitCode = verifyClean(root);
