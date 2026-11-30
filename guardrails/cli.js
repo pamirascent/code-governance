@@ -3,6 +3,7 @@
 //
 //   buildproveship-guardrails            run every check from the repo root (what pr.yml runs)
 //   buildproveship-guardrails --static   only the fast file rules (no knip, no jscpd)
+//   buildproveship-guardrails --static --only a.ts --only b.tf   report only findings about those files
 //   buildproveship-guardrails sync       write the published skill and its .claude stub into this repo
 //   buildproveship-guardrails baseline   print allow entries (with `max`, empty reasons) for today's findings
 import { parseArgs } from "node:util";
@@ -14,6 +15,7 @@ const { values, positionals } = parseArgs({
   options: {
     static: { type: "boolean", default: false },
     root: { type: "string", default: process.cwd() },
+    only: { type: "string", multiple: true },
   },
 });
 const [command = "check"] = positionals;
@@ -24,7 +26,10 @@ if (command === "sync") {
   const allow = baseline(await findAll(values.root));
   console.log(JSON.stringify({ allow }, null, 2));
 } else if (command === "check") {
-  process.exitCode = await check(values.root, { staticOnly: values.static });
+  process.exitCode = await check(values.root, {
+    staticOnly: values.static,
+    ...(values.only ? { only: values.only } : {}),
+  });
 } else {
   console.error(`unknown command "${command}" (use check, sync or baseline)`);
   process.exitCode = 2;

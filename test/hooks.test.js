@@ -156,6 +156,28 @@ test("pre-commit blocks a lint error and lets clean code through", () => {
   assert.equal(runHook(work, "pre-commit").status, 0);
 });
 
+test("pre-commit blocks a guardrail finding in the staged files only (RRDPLAT-180)", () => {
+  // Built at run time so this test file holds no long literal twice itself.
+  const policy = `"${"Your session has ended. Sign in again to keep working on this workspace. ".repeat(2)}"`;
+  const { work } = makeRepo({
+    "scripts/old.sh": "git diff --name-only origin/main HEAD\n",
+    "src/messages.js": `export const ended = ${policy};\n`,
+  });
+  // A finding already on main, in a file this commit does not touch, does not block it.
+  write(work, "src/ok.js", "export const answer = 42;\n");
+  git(work, "add", "src/ok.js");
+  assert.equal(runHook(work, "pre-commit").status, 0);
+
+  // A second copy of a long literal in a staged file does.
+  write(work, "src/errors.js", `export const expired = ${policy};\n`);
+  git(work, "add", "src/errors.js");
+  const blocked = runHook(work, "pre-commit");
+  assert.notEqual(blocked.status, 0);
+  // The first copy (in path order) is reported, naming the staged file.
+  assert.match(blocked.output, /duplicated-long-literal .*src\/errors\.js/);
+  assert.doesNotMatch(blocked.output, /diff-without-merge-base/);
+});
+
 test("pre-commit blocks a leaked secret", () => {
   const { work } = makeRepo();
   // Built at run time so this test file is not itself a finding in the repo's gitleaks scan.

@@ -10,6 +10,7 @@ import { posix } from "node:path";
 import {
   bareGetByLabel,
   checkRunsTwice,
+  diffWithoutMergeBase,
   eslintManyProjects,
   slowCiSettings,
   tsconfigCopiesBase,
@@ -970,6 +971,7 @@ export const rules = [
   checkRunsTwice,
   slowCiSettings,
   bareGetByLabel,
+  diffWithoutMergeBase,
   buildInDependency,
   copiedCode,
   scannerPatterns,

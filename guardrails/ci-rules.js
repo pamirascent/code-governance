@@ -322,3 +322,40 @@ export function slowCiSettings(repo) {
   }
   return findings;
 }
+
+/**
+ * 30 Nov 2026 (RRDPLAT-179): `git diff origin/main HEAD` and `git diff origin/main..HEAD` compare the two tips, so every
+ * commit main gained after the branch was cut counts as the pull request's change; on a busy main most pull requests
+ * then ran all 665 test files. Diff from the merge base: `git diff origin/main...HEAD` (three dots). `git log A..B` is
+ * not affected and is not flagged.
+ *
+ * @param {RepoFiles} repo
+ * @returns {Finding[]}
+ */
+export function diffWithoutMergeBase(repo) {
+  /** @type {Finding[]} */
+  const findings = [];
+  const diff = /\bgit\s+diff\b|["'`]diff["'`]/;
+  const twoDots = /(?<!\.)\.\.(?!\.)["'`]?HEAD\b/;
+  const twoRefs = /(?:main|base|BASE)\w*\}?["'`]?\s*,?\s+["'`]?HEAD\b/;
+  for (const path of repo.paths.filter((p) =>
+    matches(p, "**/*.{sh,bash,ts,mts,cts,js,mjs,cjs,yml,yaml}"),
+  )) {
+    repo
+      .read(path)
+      .split("\n")
+      .forEach((text, i) => {
+        if (!diff.test(text) || !(twoDots.test(text) || twoRefs.test(text)))
+          return;
+        findings.push({
+          rule: "diff-without-merge-base",
+          path,
+          line: i + 1,
+          message:
+            "this diff compares main's tip with HEAD, so main's newer commits count as this branch's changes: use main...HEAD (three dots, the merge base)",
+          text: text.trim(),
+        });
+      });
+  }
+  return findings;
+}

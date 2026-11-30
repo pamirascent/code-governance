@@ -15,6 +15,7 @@ const rules = new Set([
   "test-concurrency",
   "cache-not-restored",
   "bare-get-by-label",
+  "diff-without-merge-base",
 ]);
 
 /** @param {Record<string, string>} files */
@@ -139,6 +140,40 @@ describe("check-runs-twice", () => {
         }),
       }),
       ["check-runs-twice package.json:0"],
+    );
+  });
+});
+
+describe("diff-without-merge-base", () => {
+  test("a diff from the merge base, and git log over a range, are clean", async () => {
+    assert.deepEqual(
+      await hits({
+        "scripts/verify.sh":
+          "changed=$(git diff --name-only origin/main...HEAD)\ngit log --oneline origin/main..HEAD\n",
+        "hooks/changed.js":
+          'capture("git", ["diff", "--name-only", `${base}...HEAD`]);\n',
+      }),
+      [],
+    );
+  });
+
+  test("two tips compared, with two dots or as two refs, fail (RRDPLAT-179)", async () => {
+    assert.deepEqual(
+      await hits({
+        "scripts/verify.sh":
+          "changed=$(git diff --name-only --no-renames origin/main HEAD)\nfiles=$(git diff --name-only origin/main..HEAD)\n",
+        "hooks/changed.js":
+          'capture("git", ["diff", "--name-only", base, "HEAD"]);\ncapture("git", ["diff", `${base}..HEAD`]);\n',
+        ".github/workflows/ci.yml":
+          "      - run: git diff --name-only origin/${{ github.base_ref }}..HEAD\n",
+      }),
+      [
+        "diff-without-merge-base .github/workflows/ci.yml:1",
+        "diff-without-merge-base hooks/changed.js:1",
+        "diff-without-merge-base hooks/changed.js:2",
+        "diff-without-merge-base scripts/verify.sh:1",
+        "diff-without-merge-base scripts/verify.sh:2",
+      ],
     );
   });
 });

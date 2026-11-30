@@ -129,6 +129,22 @@ repo's `pr.yml`; the rest is on you.
     - Read generated values (React `useId`, hashes) through the API or the DOM attribute that holds them, never by
       matching their format.
     - Baselines only shrink: an `--update` command may lower a count, never raise it, and a test says so.
+12. **Pass lint and the guards the first time.** On 30 Nov 2026 the same failures cost a CI run each, again and
+    again (RRDPLAT-180). Write the code so they cannot happen, and let the hooks catch the rest before CI does:
+    - The shared pre-commit hook runs ESLint `--fix` and Prettier on the staged files, then
+      `buildproveship-guardrails --static` on them. Install it (`npm run prepare`, then `npm run check:hooks`) in
+      every clone and worktree, and never commit with `--no-verify` or `HUSKY=0`.
+    - Write a sentence, message or policy string once: a string over 80 characters goes in one exported constant
+      that the other files import (`duplicated-long-literal`). Before adding a long string, search for it.
+    - Delete what your change made unused, types and interfaces included, before you commit: knip fails on an unused
+      export, file or dependency. Run knip through `npm run check:guardrails` (it sets `KNIP_DISABLE_RAW_TRANSFER` so
+      knip fits a 4 GB runner), never raw `npx knip`, and never fix its memory with `--max-old-space-size`.
+    - Name the product and the brand through a variable everywhere a repo guards them, Terraform and comments
+      included (`var.product_slug`, never a literal product name), and keep old brand names out of new text.
+    - A changed-files or affected-tests list diffs from the merge base: `git diff origin/main...HEAD` (three dots).
+      Two dots, or `origin/main HEAD`, count main's newer commits as yours (`diff-without-merge-base`).
+    - Before you push, run the repo's check command once (named in its `AGENTS.md`). Fix every finding it prints in
+      one commit, then push once.
 
 ## Before you say "done"
 
@@ -140,6 +156,7 @@ repo's `pr.yml`; the rest is on you.
 - [ ] For every finding you fixed, you added a guard for its class (rule 9) and named it in the PR.
 - [ ] Every new check, assertion or check mode has a test showing it fails on a known bad input (rule 11).
 - [ ] Unused code, exports and deps you made unused are deleted.
+- [ ] The commit went through the shared pre-commit hook (lint, auto-fix, static guardrails), not around it (rule 12).
 - [ ] README and docs match the code; history went to CHANGELOG or `docs/history/`.
 - [ ] The repo's check command (named in its `AGENTS.md`) passes, including `npm run check:guardrails`
       (`buildproveship-guardrails`). Report what you ran, what passed and what you didn't run.
@@ -215,7 +232,7 @@ verification; `@deprecated`/legacy/compatibility markers; skipped tests; ESLint 
 dated or ticket headings in READMEs; a tracked `.DS_Store`; tracked `dist/` or `build/` output; a non-generated source file over 1,000 lines;
 `@buildproveship/*` installed through an `npm:` alias, an override or a lockfile link or tarball from outside the registry; this skill drifting from the published copy; a `--check`
 script that writes with no test running it in check mode; a test file no runner picks up; a test or preview script
-over build output that never builds; a string literal over 80 characters written twice; a broken relative Markdown
+over build output that never builds; a string literal over 80 characters written twice; a `git diff` against main without the merge base; a broken relative Markdown
 link; a Markdown version that disagrees with package.json; knip findings; jscpd duplication over 1%. The shared ESLint config fails on disable comments without `-- reason`, `@ts-ignore`,
 `@ts-expect-error` without a description, focused (`.only`) tests, `key in object` with a non-literal key, and (React)
 a fixed `className`, `style` or `aria-*` id written after a spread. Details and the allowlist format:
