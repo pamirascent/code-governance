@@ -43,6 +43,7 @@ test("route-runner.yml routes with exactly the same job as the shared CI", () =>
     "runner",
     "local-runner",
     "spot-runner",
+    "full-suite-paths",
   ]);
 });
 
@@ -58,15 +59,18 @@ const mac = (/** @type {string} */ status, /** @type {boolean} */ busy) => ({
  * @param {import("node:test").TestContext} t
  * @param {Record<string, string>} env
  * @param {string} [ghOutput] what the stub `gh api` prints; omit for a failing gh
+ * @param {string[]} [prFiles] the pull request's changed files
  */
-function pick(t, env, ghOutput) {
+function pick(t, env, ghOutput, prFiles = []) {
   const root = mkdtempSync(join(tmpdir(), "route fixture "));
   t.after(() => rmSync(root, { recursive: true, force: true }));
+  // The stub answers the pull request's file list (already filtered by --jq) and the runner list.
+  const files = `case "$*" in *pulls/*) cat <<'FILES'\n${prFiles.join("\n")}\nFILES\nexit 0 ;; esac\n`;
   writeFileSync(
     join(root, "gh"),
     ghOutput === undefined
-      ? "#!/bin/sh\nexit 22\n"
-      : `#!/bin/sh\ncat <<'JSON'\n${ghOutput}\nJSON\n`,
+      ? `#!/bin/sh\n${files}exit 22\n`
+      : `#!/bin/sh\n${files}cat <<'JSON'\n${ghOutput}\nJSON\n`,
   );
   chmodSync(join(root, "gh"), 0o755);
   const output = join(root, "output");
@@ -83,6 +87,10 @@ function pick(t, env, ghOutput) {
       FORK: "false",
       PRIVATE: "true",
       GH_TOKEN: "synthetic-token",
+      PR_TOKEN: "synthetic-pr-token",
+      REPO: "synthetic-org/synthetic-repo",
+      PR: "7",
+      FULL_SUITE: "",
       ...env,
     },
   });
@@ -144,4 +152,57 @@ test("a fixed runner is used as given, with no routing", (t) => {
   assert.deepEqual(pick(t, { RUNNER: "custom-runner" }, runners([])), [
     "custom-runner",
   ]);
+});
+
+const wholeSuite = String.raw`^(package\.json|package-lock\.json)$`;
+
+test("a whole-suite pull request waits for a busy Mac instead of the spot runner", (t) => {
+  assert.deepEqual(
+    pick(
+      t,
+      { SPOT: "ci-spot", FULL_SUITE: wholeSuite },
+      runners([mac("online", true)]),
+      ["src/a.ts", "package-lock.json"],
+    ),
+    ["rr-local"],
+  );
+});
+
+test("a pull request with no whole-suite file still goes to the spot runner when the Mac is busy", (t) => {
+  assert.deepEqual(
+    pick(
+      t,
+      { SPOT: "ci-spot", FULL_SUITE: wholeSuite },
+      runners([mac("online", true)]),
+      ["src/a.ts", "docs/package.json.md"],
+    ),
+    ["ci-spot"],
+  );
+});
+
+test("a whole-suite pull request routes as usual when no Mac is online or every Mac is paused", (t) => {
+  const paused = {
+    ...mac("online", true),
+    labels: [{ name: "rr-local" }, { name: "rr-local-paused" }],
+  };
+  for (const list of [[mac("offline", false)], [paused]])
+    assert.deepEqual(
+      pick(t, { SPOT: "ci-spot", FULL_SUITE: wholeSuite }, runners(list), [
+        "package.json",
+      ]),
+      ["ci-spot"],
+    );
+});
+
+test("without full-suite-paths, or outside a pull request, a busy Mac is not waited for", (t) => {
+  const busy = runners([mac("online", true)]);
+  assert.deepEqual(pick(t, { SPOT: "ci-spot" }, busy, ["package.json"]), [
+    "ci-spot",
+  ]);
+  assert.deepEqual(
+    pick(t, { SPOT: "ci-spot", FULL_SUITE: wholeSuite, PR: "" }, busy, [
+      "package.json",
+    ]),
+    ["ci-spot"],
+  );
 });

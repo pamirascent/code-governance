@@ -1,7 +1,8 @@
 # Picks the cheapest runner for any BuildProveShip workflow job, so a workflow outside the shared CI follows the same
 # order (RRDPLAT-114, owner decision 28 Nov 2026): the `local-runner` Mac when online, idle and not labelled
 # `<local-runner>-paused`, then the `spot-runner` AWS spot runner, then GitHub-hosted `ubuntu-24.04`; fork PRs and public
-# repos always hosted. Use it as a first job and read `needs.route.outputs.runs-on`:
+# repos always hosted. A pull request that changes a `full-suite-paths` file waits for an online Mac even when it is busy
+# (see reusable-ci.yml). Use it as a first job and read `needs.route.outputs.runs-on`:
 #   route: { uses: pamirascent/code-governance/.github/workflows/route-runner.yml@<sha>, with: { spot-runner: ci-spot }, secrets: {...} }
 #   job:   { needs: route, runs-on: "${{ fromJSON(needs.route.outputs.runs-on) }}" }
 # The `route` job below is the same script as the one in reusable-ci.yml (test/runner-routing.test.js fails if they differ);
@@ -20,6 +21,10 @@ on:
         default: rr-local
       spot-runner:
         description: Label of the ephemeral spot runner `auto` uses when the local runner is offline or busy. Empty means hosted.
+        type: string
+        default: ""
+      full-suite-paths:
+        description: Extended regex; a pull request that changes a matching file runs the whole test suite, which a 2 vCPU spot runner cannot finish in time, so `auto` sends it to the local runner whenever one is online (busy or idle) and lets it wait there. Empty (the default) turns this off.
         type: string
         default: ""
     secrets:
@@ -42,6 +47,7 @@ jobs:
     timeout-minutes: 3
     permissions:
       contents: read
+      pull-requests: read
     outputs:
       runs-on: ${{ steps.pick.outputs.runs-on }}
     steps:
@@ -73,6 +79,10 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.token.outputs.token }}
           RUNNER: ${{ inputs.runner }}
+          FULL_SUITE: ${{ inputs.full-suite-paths }}
+          PR_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
           LOCAL: ${{ inputs.local-runner }}
           SPOT: ${{ inputs.spot-runner }}
           OWNER: ${{ github.repository_owner }}
@@ -89,12 +99,22 @@ jobs:
           if [ "$RUNNER" != auto ]; then pick "$RUNNER" "fixed by the caller"; fi
           if [ "$FORK" = true ]; then pick "$hosted" "fork PR: never a machine of ours"; fi
           if [ "$PRIVATE" = false ]; then pick "$hosted" "public repo: hosted minutes are free"; fi
-          idle=0
+          # The runner list once: Macs carrying the label, online and not paused (busy or idle).
+          macs='[]'
           if [ -n "${GH_TOKEN:-}" ]; then
-            # An unreadable runner list counts as "no idle runner", never as a failed route.
-            idle=$(gh api "orgs/$OWNER/actions/runners" --paginate 2>/dev/null \
-              | jq -s --arg label "$LOCAL" '[.[].runners[] | select(.status == "online" and .busy == false and any(.labels[]; .name == $label) and all(.labels[]; .name != ($label + "-paused")))] | length' 2>/dev/null) || idle=0
+            # An unreadable runner list counts as "no Mac", never as a failed route.
+            macs=$(gh api "orgs/$OWNER/actions/runners" --paginate 2>/dev/null \
+              | jq -cs --arg label "$LOCAL" '[.[].runners[] | select(.status == "online" and any(.labels[]; .name == $label) and all(.labels[]; .name != ($label + "-paused")))]' 2>/dev/null) || macs='[]'
           fi
+          # A whole-suite pull request waits for a Mac rather than time out on a spot runner.
+          if [ -n "${FULL_SUITE:-}" ] && [ -n "${PR:-}" ] && [ "$(jq 'length' <<< "$macs" 2>/dev/null || echo 0)" -gt 0 ]; then
+            files=$(GH_TOKEN="$PR_TOKEN" gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[] | .filename, (.previous_filename // empty)' 2>/dev/null) || files=""
+            # Consume all input: grep -q could SIGPIPE printf on a long diff.
+            if printf '%s\n' "$files" | grep -E -- "$FULL_SUITE" > /dev/null; then
+              pick "$LOCAL" "the change runs the whole test suite: waits for a Mac"
+            fi
+          fi
+          idle=$(jq '[.[] | select(.busy == false)] | length' <<< "$macs" 2>/dev/null) || idle=0
           if [ "${idle:-0}" -gt 0 ]; then pick "$LOCAL" "online and idle"; fi
           if [ -n "$SPOT" ]; then pick "$SPOT" "local runner offline, busy or not checkable"; fi
           pick "$hosted" "no local or spot runner available"

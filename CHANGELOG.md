@@ -1,5 +1,14 @@
 # Changelog
 
+## 12.1.0 (2026-11-30)
+
+Whole-suite pull requests wait for a Mac (owner decision, 30 Nov 2026). No rule changes.
+
+- `reusable-ci.yml` and `route-runner.yml` take an optional `full-suite-paths` regex. When a pull request changes a
+  matching file, `auto` routes to the local runner whenever one is online and not paused, even if it is busy, because a
+  2 vCPU spot runner cannot finish a whole test suite inside the 20-minute limit. With no Mac online it routes as before.
+- The route job reads the runner list once and needs `pull-requests: read` (callers already grant it).
+
 ## 12.0.0 (2026-11-30)
 
 New error-level guardrails (RRDPLAT-136), measured against every consumer in PR 142. Fix the findings in the same PR that moves to this version.
