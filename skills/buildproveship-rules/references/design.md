@@ -198,6 +198,8 @@ ones; `npm run design:review` checks contrast and code boxes on the drawn screen
   actions is drawn as rows, never as bullets (RRDSCRUM-869).
 - 2026-11-30: A heading under a switcher names the chosen option ("Sign in"), never all of them ("Sign in or create an
   account"); the same sentence never appears twice on one screen, in a card and a side panel alike (RRDSCRUM-869).
+- 2026-11-30: On a form with one field (a code, a name, an email), the primary action stays disabled until the field
+  has a value; the page says what to enter. Owner decision on Verify email, 30 Nov 2026 (RRDSCRUM-869).
 - 2026-11-30: Every screen goes through `npm run design:review` before review: drawn-screen checks, the AI review, and
   an Expected version next to the Actual one in Dark and Light (RRDSCRUM-869).
 
