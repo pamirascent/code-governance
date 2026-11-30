@@ -1,5 +1,15 @@
 # Changelog
 
+## 11.1.0 (2026-11-30)
+
+Guards so the same mistakes are not repeated (RRDPLAT-136). No consumer-facing rule changes.
+
+- `release.yml` fails the release when the published package page is not public (a private package gives every consumer a 403).
+- Tests: retired package and repo names, `package.json` and `release-plan.json` versions must match, `node --test` must set
+  `--test-concurrency`, and every `--cache-location` must be restored by `reusable-ci.yml`.
+- `buildproveship-code-quality` skill: rows for publish visibility, names from the current `package.json`, one rules repo,
+  `terraform apply` plus a live check for `infra/` changes, `getByLabel` with `{ exact: true }`, and slow-CI settings.
+
 ## 11.0.0 (2026-11-30)
 
 Breaking: the package is renamed from `@buildproveship/config` to `@pamirascent/code-governance`, matching this repository.

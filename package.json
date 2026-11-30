@@ -1,6 +1,6 @@
 {
   "name": "@pamirascent/code-governance",
-  "version": "11.0.0",
+  "version": "11.1.0",
   "description": "Shared ESLint flat config, Prettier config, strict tsconfig base, Renovate preset, the buildproveship-guardrails checker and the buildproveship-code-quality skill for BuildProveShip repos.",
   "license": "Apache-2.0",
   "type": "module",
@@ -79,7 +79,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "tsc -p tsconfig.check.json",
-    "test": "npm run build && node --test test/*.test.js",
+    "test": "npm run build && node --test --test-concurrency=4 test/*.test.js",
     "renovate:check": "npx --yes --package renovate@44.251.0 -- sh -c 'renovate-config-validator --strict default.json renovate.json && npm run --silent renovate:policy -- --renovate-bin \"$(command -v renovate)\"'",
     "renovate:policy": "node scripts/check-renovate-policy.js",
     "check": "npm run format:check && npm run typecheck && npm run lint && npm test && npm run check:guardrails && npm run check:workflow-cost",

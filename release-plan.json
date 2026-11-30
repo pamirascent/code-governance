@@ -1,6 +1,6 @@
 {
-  "version": "11.0.0",
-  "baseCommit": "49bd975744700d8e9cc181662198dacdfcc8ff04",
+  "version": "11.1.0",
+  "baseCommit": "082cb42afe3c6d572cb69b57088efe6f83a6b61c",
   "classification": "routine",
-  "rationale": "11.0.0 renames the package from @buildproveship/config to @pamirascent/code-governance and publishes it with this repo's own token. No rule, export or behaviour changes; each consumer changes its dependency name, .npmrc scope and import paths."
+  "rationale": "11.1.0 adds guards only, so agents do not repeat the 30 Nov 2026 mistakes: the release run checks the published package is public, tests reject retired package and repo names, package.json and release-plan.json versions must match, node --test must set --test-concurrency and every cache path must be restored by CI. Skill rows cover infra apply and bare getByLabel. No consumer-facing rule changes."
 }

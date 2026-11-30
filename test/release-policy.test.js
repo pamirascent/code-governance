@@ -246,3 +246,12 @@ test("the release tarball is packed in its own directory so other .tgz files in 
   assert.doesNotMatch(text, /(?:runner\.temp \}\}|RUNNER_TEMP"?)\/\*\.tgz/);
   assert.match(text, /RUNNER_TEMP\/package/);
 });
+
+test("the release fails when the published package is not public, so consumer CI never meets a 403", () => {
+  const names = steps.map((/** @type {{name?: string}} */ step) => step.name);
+  const publish = names.indexOf("Publish to GitHub Packages");
+  const check = names.indexOf("Package is public");
+  assert.ok(check > publish);
+  assert.match(steps[check].run, /pkgs\/npm/);
+  assert.match(steps[check].run, /test "\$code" = 200/);
+});
