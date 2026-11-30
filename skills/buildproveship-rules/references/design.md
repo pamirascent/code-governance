@@ -142,6 +142,32 @@ review, Actual and Expected in Dark and Light) and the app's browser tests.
 - 2026-11-29: An uploaded image shows a thumbnail and Replace (or Upload when empty); an input that imports or fetches
   has its button beside it and says what it brings in (RRDSCRUM-857).
 
+## Account screens
+
+Sign-in, sign-up, verify, recovery and workspace steps, ours and customers'. Design Studio's agent gate refuses the
+marked ones (`authRuleFindings`) and warns customers as they edit; the app's browser tests check the rest.
+
+- 2026-11-30: An "or continue with email" divider always has sign-in providers above it, in one row; a provider that is
+  not ready yet is a disabled button that says why ("GitHub sign-in is coming soon."). Gate: `orphan-divider`
+  (RRDSCRUM-911).
+- 2026-11-30: "Forgot your password?" is right-aligned on the Password label row, never centred below the field. Gate:
+  `forgot-link-below-field` (RRDSCRUM-914).
+- 2026-11-30: A note under the main action sits in a footer with a rule above it, never pressed against the button.
+  Gate: `note-against-action` (RRDSCRUM-915).
+- 2026-11-30: A callout's icon is an outlined symbol (info, warning), never a filled dot or digit that reads as a count.
+  Gate: `numbered-callout` (RRDSCRUM-919).
+- 2026-11-30: "Back to …" is a text link with a left arrow, never a boxed button that looks disabled. Gate:
+  `back-link-as-box`; `action-as-link` allows a "Back to …" link (RRDSCRUM-918).
+- 2026-11-30: The rail, form and context panel are one elevated card whose panes have equal heights, on a soft ambient
+  background; never separate flat boxes of different heights (RRDSCRUM-913).
+- 2026-11-30: The context panel is written for its step: sign-in shows the product at work (run progress and recent
+  activity), recovery shows account and approval integrity, verify shows email verification and audit trail, workspace
+  steps show roles and isolation. No two steps share a title or illustration (RRDSCRUM-912, 916).
+- 2026-11-30: A showcase is never a bare status line: it uses ui-web `RunStatus` (progress bar and result chips) and
+  `Timeline`, with realistic sample data (RRDSCRUM-912).
+- 2026-11-30: The step rail runs the full card height and ends in a footer. "Encrypted connection" shows only on https;
+  a local page says it is not encrypted (RRDSCRUM-917).
+
 ## Real data
 
 - 2026-11-28: Every list and table holds up with 0 items, 1,000+ items and long text: the Empty, Many and Long text
