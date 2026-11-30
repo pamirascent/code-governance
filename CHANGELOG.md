@@ -1,5 +1,14 @@
 # Changelog
 
+## 12.0.0 (2026-11-30)
+
+New error-level guardrails (RRDPLAT-136), measured against every consumer in PR 142. Fix the findings in the same PR that moves to this version.
+
+- `bare-get-by-label`: `getByLabel` for Password, Email or Name needs `{ exact: true }`.
+- `test-concurrency`: a `node --test` script over several files must set `--test-concurrency`.
+- `cache-not-restored`: a `--cache-location` must be `.cache/eslint`, `.cache/tsc`, `.cache/prettier` or listed in the caller's `cache-paths`; the shared `reusable-ci.yml` now restores `.cache/prettier`.
+- `infra-drift.yml`: weekly check that the live ci-spot Lambda `INSTANCE_TYPES` matches `infra/ci-runners/variables.tf`.
+
 ## 11.1.0 (2026-11-30)
 
 Guards so the same mistakes are not repeated (RRDPLAT-136). No consumer-facing rule changes.

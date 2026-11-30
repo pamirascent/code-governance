@@ -56,7 +56,9 @@ test("CLI ignores literal comment text and retains tolerant parsing and reason s
 });
 
 test("CLI recognizes multiline skipped calls/options without increasing same-line allowlist counts", async () => {
-  const runner = JSON.stringify({ scripts: { test: "node --test" } });
+  const runner = JSON.stringify({
+    scripts: { test: "node --test --test-concurrency=2" },
+  });
   const blocked = await check({
     "package.json": runner,
     "sample.test.ts":

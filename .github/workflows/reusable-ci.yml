@@ -239,6 +239,7 @@ jobs:
           path: |
             .cache/eslint
             .cache/tsc
+            .cache/prettier
           key: lint-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.node.outputs.node-version }}-${{ hashFiles('**/package-lock.json', '**/npm-shrinkwrap.json', '**/eslint.config.*', '**/tsconfig*.json', 'buildproveship-guardrails.json', inputs.node-version-file) }}
       - name: Install dependencies
         if: ${{ steps.diff.outputs.docs_only != 'true' }}

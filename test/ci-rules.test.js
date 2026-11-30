@@ -12,6 +12,9 @@ const rules = new Set([
   "tsconfig-copies-base",
   "eslint-many-projects",
   "check-runs-twice",
+  "test-concurrency",
+  "cache-not-restored",
+  "bare-get-by-label",
 ]);
 
 /** @param {Record<string, string>} files */
@@ -169,4 +172,63 @@ test("hand-written-xml-parser tests lines up to 2,000 characters and skips longe
     found.map((f) => `${f.path}:${String(f.line)}`),
     ["src/short.ts:1"],
   );
+});
+
+describe("30 Nov 2026 slow-CI and locator guards", () => {
+  const caller = `on:\n  pull_request:\njobs:\n  ci:\n    uses: pamirascent/code-governance/.github/workflows/reusable-ci.yml@abc\n`;
+  // Built from parts so this file does not match its own rule.
+  const lookup = ["getBy", "Label"].join("");
+
+  test("a bare getByLabel for Password, Email or Name fails; exact and other labels pass", async () => {
+    assert.deepEqual(
+      await hits({
+        "e2e/a.spec.ts": `page.${lookup}("Password");\npage.${lookup}('Email', { exact: true });\npage.${lookup}("Name");\npage.${lookup}("Confirm password");\n`,
+      }),
+      [
+        "bare-get-by-label e2e/a.spec.ts:1",
+        "bare-get-by-label e2e/a.spec.ts:3",
+      ],
+    );
+  });
+
+  test("node --test needs --test-concurrency", async () => {
+    assert.deepEqual(
+      await hits({
+        "package.json": JSON.stringify({
+          scripts: {
+            a: "node --test test/*.test.js",
+            b: "node --test --test-concurrency=4 test/*.test.js",
+          },
+        }),
+      }),
+      ["test-concurrency package.json:0"],
+    );
+  });
+
+  test("a cache path the shared workflow does not restore fails, unless the caller lists it", async () => {
+    const scripts = { lint: "eslint --cache --cache-location .cache/foo ." };
+    assert.deepEqual(
+      await hits({
+        ".github/workflows/pr.yml": caller,
+        "package.json": JSON.stringify({ scripts }),
+      }),
+      ["cache-not-restored package.json:0"],
+    );
+    assert.deepEqual(
+      await hits({
+        ".github/workflows/pr.yml": `${caller}    with:\n      cache-paths: |\n        .cache/foo\n`,
+        "package.json": JSON.stringify({ scripts }),
+      }),
+      [],
+    );
+    assert.deepEqual(
+      await hits({
+        ".github/workflows/pr.yml": caller,
+        "package.json": JSON.stringify({
+          scripts: { lint: "eslint --cache --cache-location .cache/eslint ." },
+        }),
+      }),
+      [],
+    );
+  });
 });

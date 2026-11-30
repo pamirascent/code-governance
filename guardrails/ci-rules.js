@@ -215,3 +215,110 @@ export function checkRunsTwice(repo) {
   }
   return findings;
 }
+
+/**
+ * 30 Nov 2026: a bare label lookup for Password also matches "Confirm password" and similar fields, so Playwright's strict
+ * mode fails on the second match. The labels that collide are Password, Email and Name; pass `{ exact: true }`.
+ *
+ * @param {RepoFiles} repo
+ * @returns {Finding[]}
+ */
+export function bareGetByLabel(repo) {
+  /** @type {Finding[]} */
+  const findings = [];
+  const bare = /\bgetByLabel\(\s*(["'`])(Password|Email|Name)\1\s*\)/;
+  for (const path of repo.paths.filter((p) =>
+    matches(p, "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"),
+  )) {
+    repo
+      .read(path)
+      .split("\n")
+      .forEach((text, i) => {
+        if (!bare.test(text)) return;
+        findings.push({
+          rule: "bare-get-by-label",
+          path,
+          line: i + 1,
+          message:
+            'getByLabel with "Password", "Email" or "Name" matches longer labels too and fails in strict mode: pass { exact: true }',
+          text: text.trim(),
+        });
+      });
+  }
+  return findings;
+}
+
+/**
+ * True when a script runs `node --test` over several files: a glob, a directory or no file at all. A single named
+ * file has nothing to run in parallel.
+ *
+ * @param {string} script
+ * @returns {boolean}
+ */
+function runsManyTestFiles(script) {
+  return script.split(/&&|\|\||;|\|/).some((part) => {
+    const words = part.trim().split(/\s+/);
+    const at = words.findIndex((w) => w === "node");
+    if (at < 0 || !words.includes("--test")) return false;
+    const args = words
+      .slice(words.indexOf("--test") + 1)
+      .filter((w) => !w.startsWith("-"));
+    return (
+      args.length === 0 ||
+      args.some((w) => /[*]/.test(w) || !/\.[cm]?[jt]sx?$/.test(w))
+    );
+  });
+}
+
+/**
+ * 30 Nov 2026: `node --test` runs one file at a time by default, which on a 2-vCPU runner serialises the suite; and a
+ * `--cache-location` the shared reusable-ci does not restore is rebuilt from nothing on every run. The shared workflow
+ * restores `.cache/eslint`, `.cache/tsc` and `.cache/prettier`; any other cache path must be in the caller's `cache-paths` input.
+ *
+ * @param {RepoFiles} repo
+ * @returns {Finding[]}
+ */
+export function slowCiSettings(repo) {
+  /** @type {Finding[]} */
+  const findings = [];
+  const callers = repo.paths
+    .filter((p) => matches(p, ".github/workflows/*.{yml,yaml}"))
+    .map((p) => repo.read(p))
+    .filter((text) => /uses:\s*\S*reusable-ci\.yml/.test(text));
+  const restored = [
+    ".cache/eslint",
+    ".cache/tsc",
+    ".cache/prettier",
+    ...callers,
+  ];
+  for (const path of repo.paths.filter((p) => matches(p, "**/package.json"))) {
+    const manifest = readJsonc(repo.read(path));
+    const scripts =
+      isRecord(manifest) && isRecord(manifest.scripts) ? manifest.scripts : {};
+    for (const [name, value] of Object.entries(scripts)) {
+      if (typeof value !== "string") continue;
+      if (runsManyTestFiles(value) && !value.includes("--test-concurrency")) {
+        findings.push({
+          rule: "test-concurrency",
+          path,
+          line: 0,
+          message: `script "${name}" runs node --test without --test-concurrency (the default is 1 file at a time on a 2-vCPU runner)`,
+          text: value,
+        });
+      }
+      if (callers.length === 0) continue;
+      for (const m of value.matchAll(/--cache-location\s+(\S+)/g)) {
+        const cache = (m[1] ?? "").replace(/^\.\//, "");
+        if (restored.some((r) => r.includes(cache))) continue;
+        findings.push({
+          rule: "cache-not-restored",
+          path,
+          line: 0,
+          message: `script "${name}" writes ${cache}, which the shared reusable-ci does not restore: use .cache/eslint, .cache/tsc or .cache/prettier, or list it in the cache-paths input`,
+          text: value,
+        });
+      }
+    }
+  }
+  return findings;
+}
