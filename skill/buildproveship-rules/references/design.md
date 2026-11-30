@@ -171,6 +171,11 @@ marked ones (`authRuleFindings`) and warns customers as they edit; the app's bro
   `Timeline`, with realistic sample data (RRDSCRUM-912).
 - 2026-11-30: The step rail runs the full card height and ends in a footer. "Encrypted connection" shows only on https;
   a local page says it is not encrypted (RRDSCRUM-917).
+- 2026-11-30: Every step a sign-in can stop at has its own screen in the account card, built from the same parts as
+  the others: the temporary password of an account an admin created opens "Set your password" (New password, the
+  12-character rule, "Set password and sign in", "← Back to sign in") with its own context panel. A step the portal
+  cannot show is never reported as "We couldn't reach …"; a refused password keeps the step. Guard: the account
+  boundary's unit tests and the Dev mock's browser journey (RRDSCRUM-923).
 
 ## Real data
 
