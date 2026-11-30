@@ -5,7 +5,7 @@
   "rationale": "12.0.0 adds three error-level guardrails (bare-get-by-label, test-concurrency, cache-not-restored), a .cache/prettier restore in the shared CI and a weekly infra drift workflow, so the 30 Nov 2026 CI-speed, locator and infra mistakes cannot recur in any repo. Every finding is fixed in each repo's single rename PR.",
   "evidence": {
     "baseCommit": "a34f8c1f06821e1345312619c376d61c41db3fab",
-    "candidateCommit": "eb03dce58930b4cb9a9e8912d3b7bc27b6dd5c7e",
+    "candidateCommit": "ee97261188b00238eac2e11036b1c3c13fe6391f",
     "newRules": ["bare-get-by-label", "test-concurrency", "cache-not-restored"],
     "consumers": [
       {
@@ -109,7 +109,7 @@
       },
       {
         "name": "config",
-        "commit": "eb03dce58930b4cb9a9e8912d3b7bc27b6dd5c7e",
+        "commit": "ee97261188b00238eac2e11036b1c3c13fe6391f",
         "command": "node guardrails/cli.js (candidate) in a detached worktree of origin/main",
         "evidenceUrl": "https://github.com/pamirascent/code-governance/pull/142#issuecomment-7273278526",
         "counts": {
