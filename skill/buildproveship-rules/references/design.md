@@ -19,6 +19,15 @@ review, Actual and Expected in Dark and Light) and the app's browser tests.
 - 2026-11-29: Contrast in Dark and Light: text and every button label 4.5:1 against its own fill (a button never keeps
   its Dark fill in Light; white on a light accent fails), field borders and focus rings 3:1, metadata at least 12px
   (RRDSCRUM-783, 869).
+- 2026-11-30: Surfaces come in four tiers of the v8 names: `canvas` (page), `surface` (cards, side menu, top bar,
+  dialogs), `surface-sunken` (hover, segmented-control tracks, secondary inputs) and `mint` (current side-menu item,
+  selected card), outlined by 1px `rule` borders; the active card, focused input and current tab get a 2px `focus`
+  border. Light pairs the border with `shadow-sm`; Dark uses borders and no card shadow; never pure black
+  (RRDSCRUM-888).
+- 2026-11-30: Radii: `radius-sm` (6px) side-menu rows and badges, `radius-control` (8px) buttons and inputs,
+  `radius-md` (12px) cards and dialogs, `radius-pill` status pills. Type: Inter for UI, Schibsted Grotesk for
+  headings, IBM Plex Mono for IDs, environment badges and run hashes; small labels sentence case at 13px, never
+  uppercase or under 12px (RRDSCRUM-682, 888).
 - 2026-11-29: Icons everywhere a meaning needs one: every side-menu item, every callout (info, warning, error,
   success), every status (spinner Generating, dot Draft and In review, warning Changes requested and Requirement
   changed, check Approved, arrows Superseded, cross Failed). A blank or filled square is a defect (RRDSCRUM-856).
@@ -47,6 +56,30 @@ review, Actual and Expected in Dark and Light) and the app's browser tests.
 - 2026-11-29: Work pages use the available width; only reading text caps its line length. Sizes are rem/em and grow
   with browser zoom to 200%. A design preview keeps its designed width, scaled and centred (RRDSCRUM-820, 821, 825).
 
+## Shell and components
+
+- 2026-11-30: The top bar is 56px (`layout-top-bar`), sticky, `surface` with a `rule` bottom border. Left: brand mark
+  and wordmark, a slash, the workspace switcher pill; the product switcher only on product routes, never on Workspace
+  or Settings. Right: the environment pill ("Dev · Mock data") and a 32px avatar that opens the Account menu
+  (RRDSCRUM-888).
+- 2026-11-30: The side menu is 240px (`layout-side-menu`) on `surface` with a `rule` right border; rows are 36px
+  (`layout-nav-row`) with a 16px icon. Default `ink-muted`; hover `ink` on `surface-sunken`; current `teal` text and
+  icon on `mint` at weight 500 (RRDSCRUM-888).
+- 2026-11-30: Appearance offers three theme cards in a row (Light, Dark, System split diagonally), each a mini
+  wireframe of the real tokens, a title and a selection circle that fills with a check when chosen; the chosen card
+  has a 2px `focus` border on `mint` (RRDSCRUM-888).
+- 2026-11-30: Metric cards in a row show a label, the value and one action ("Link a run →"); a passive status
+  becomes an entry point. An empty state is one dashed-`rule` panel: a 40px icon badge, a heading, one short
+  description of at most 420px and one primary action (RRDSCRUM-782, 888).
+
+## Words
+
+- 2026-11-30: Active voice. Headings are 3 to 6 words; descriptions say what the person gets, never system internals.
+  Sign up and Sign in have their own heading and side panel, and the primary button matches the chosen tab. Counts
+  include the owner ("1 member · 0 invitations pending") (RRDSCRUM-888).
+- 2026-11-30: A page has one primary action, never repeated in a table footer. A recovery action sits where the event
+  is shown ("Tour skipped. Replay tour"), never only in Account settings (RRDSCRUM-888).
+
 ## Say it once
 
 - 2026-11-30: The logo appears once per screen (the top bar); value panels and cards never repeat it. No developer
@@ -66,7 +99,9 @@ review, Actual and Expected in Dark and Light) and the app's browser tests.
   generation"), a note about an action directly under it (RRDSCRUM-797, 856, 857, 869).
 - 2026-11-29: A primary action is never enabled when it would act on nothing: on a one-field form it stays disabled
   until the field has a value; a count-based action names the count and is disabled at 0 with the reason; every
-  choice shows how many items it covers (RRDSCRUM-834; owner decision 30 Nov 2026 on Verify email, RRDSCRUM-869).
+  choice shows how many items it covers. A disabled or locked control says why on hover and focus ("Create a design
+  project first", "Complete steps 1 and 2 first") (RRDSCRUM-834, 888; owner decision 30 Nov 2026 on Verify email,
+  RRDSCRUM-869).
 - 2026-11-29: A confirm offers only choices that do something; a required reason is a textarea with a placeholder and
   a required marker; inline choices keep their fieldset and legend (RRDSCRUM-834).
 - 2026-11-29: Confirmations ("Unlink LinkedIn?") and sign-in checks ("Confirm it is you") are modal dialogs centred
@@ -124,6 +159,12 @@ review, Actual and Expected in Dark and Light) and the app's browser tests.
 - 2026-11-29: Every preview toolbar offers Light and Dark next to the device sizes; a brand preview uses every token
   set (logo, colours, fonts) in both; a token table shows swatches with contrast chips and samples, with search and
   category chips (RRDSCRUM-857).
+
+- 2026-11-30: Design and UI code follows the official practice of its platform: CSS custom properties hold every
+  token and are read with `var()` (no Sass copies, no colour in a component); theme switching changes variables on
+  one root attribute; React components are function components with typed props, semantic elements before ARIA,
+  keys from data ids, effects only for syncing with the outside world, and no component defined inside another.
+  Anything else is a refactor ticket (RRDSCRUM-888).
 
 ## Navigation
 

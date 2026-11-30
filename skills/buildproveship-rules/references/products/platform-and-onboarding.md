@@ -18,6 +18,12 @@ Sign-up, sign-in, account recovery, the five onboarding steps, the Products swit
   temporary password from us.
 - 2026-11-28: The owner reviews every onboarding test case in Dev Test Management before the Dev E2E check.
 - 2026-11-28: No tutorials work until the final screens are in Production.
+- 2026-11-30: Copy (RRDSCRUM-888): Sign up heading "Create your BuildProveShip account", button "Create account",
+  side panel "Ship with verified evidence" / "Turn requirements into traceable test runs, design reviews, and release
+  approvals in one workspace." Appearance subtitle "Choose how BuildProveShip looks for you. Synced across all your
+  devices."; System card "Matches your device's Light or Dark appearance automatically." Workspace Overview users
+  card "1 member · 0 invitations pending". Workspace Users subtitle "Manage workspace members and their default
+  product access." with one top-right "Invite member".
 
 ## Where things are
 

@@ -27,6 +27,10 @@ or Wix without Jira or technical knowledge.
 - 2026-11-29: Screens made by agents or by AI pass the design gate (`agentGateFindings`) before they reach In review;
   `studio:put` is the only way agents save screens, and it needs `<name>.dark.png`, `.light.png` and `.stress.png`
   self-review screenshots beside the page (RRDSCRUM-804).
+- 2026-11-30: Copy (RRDSCRUM-888): Overview heading "Welcome to Design Studio"; step 1 "1. Connect Jira data
+  source"; step 3 shows Locked with "Complete steps 1 and 2 first". Project access subtitle "Manage who can open each
+  design project and their permissions."; with no project the selector is disabled with "Create a design project
+  first".
 
 ## Where things are
 
