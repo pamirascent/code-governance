@@ -1,114 +1,213 @@
 {
-  "version": "8.0.0",
-  "baseCommit": "fbb4c91dadcf7dbbd914be123c712fc1c8a5ba80",
+  "version": "10.0.0",
+  "baseCommit": "235802b172dbd0878f60fec8d023c49a9a1d6c82",
   "classification": "stricter-rules",
-  "rationale": "8.0.0 adds the buildproveship-rules skill (RRDPLAT-141): skill-drift now also requires its synced copy and the AGENTS.md and CLAUDE.md pointers, and the shared commit-msg hook requires a Rules: line on commits that change a decision record. Measured on origin/main of every inventory repo: each consumer has 15 skill-drift findings until it syncs (config is this repo and already has the skill); the decision-record counts are files whose next change needs the Rules: line.",
+  "rationale": "10.0.0 adds three error-level guardrails (tsconfig-copies-base, eslint-many-projects, check-runs-twice; RRDPLAT-169, RRDPLAT-173), the cached changed-files lint and affected-tests commands and the lint/type-check cache in the shared CI (RRDPLAT-170 to 172), and includes the eight rules of 9.0.0 (RRDPLAT-165), which was tagged but never released because its release plan was not updated. Measured on origin/main of every inventory repo; the remaining hits are real instances: universal-playwright-framework has two starter tsconfigs and one multi-project ESLint list, universal-api-framework one multi-project ESLint list.",
   "evidence": {
-    "baseCommit": "fbb4c91dadcf7dbbd914be123c712fc1c8a5ba80",
-    "candidateCommit": "5c286e6e2be932c6de3c63a1c934c079ca884b53",
+    "baseCommit": "235802b172dbd0878f60fec8d023c49a9a1d6c82",
+    "candidateCommit": "9338e2a35c61ff9341fc531e213a493019a3f319",
     "newRules": [
-      "skill-drift (buildproveship-rules)",
-      "commit-msg Rules line (decision records in repo)"
+      "check-mode-untested",
+      "unrun-test-file",
+      "build-prerequisite",
+      "duplicated-long-literal",
+      "broken-markdown-link",
+      "doc-version-mismatch",
+      "eslint no-restricted-syntax: key in object",
+      "eslint no-restricted-syntax: fixed prop after spread (React)",
+      "tsconfig-copies-base",
+      "eslint-many-projects",
+      "check-runs-twice"
     ],
     "consumers": [
       {
         "name": "buildproveship",
-        "commit": "8582ff228b7b5c5815e8afeb3e4ee781a677b88c",
-        "command": "Ran the candidate's guardrails/skill.js skillDrift over `git ls-tree -r origin/main` of the repo at this commit and counted the findings for the buildproveship-rules skill (13 missing copy files plus the AGENTS.md and CLAUDE.md pointers); counted tracked decision-record files the commit-msg Rules line applies to. Raw counts; `npx buildproveship-guardrails sync` plus the AGENTS.md/CLAUDE.md block clears the first.",
-        "evidenceUrl": "https://noisegatemusicstudios.atlassian.net/browse/RRDPLAT-141",
+        "commit": "60152ae7fbc888e3aa0660150765581935e012f7",
+        "command": "The 3 CI-cost rules (RRDPLAT-169, RRDPLAT-173) were run with the candidate's guardrails on a fresh shallow clone of origin/main at this commit (config: raw findings before its own allowlist). The 8 rules of the unreleased 9.0.0 are the counts in pamirascent/code-governance PR 128, measured on origin/main on 29 Nov 2026 (config: 0, fixed in that PR).",
+        "evidenceUrl": "https://noisegatemusicstudios.atlassian.net/browse/RRDPLAT-169",
         "counts": {
-          "skill-drift (buildproveship-rules)": 15,
-          "commit-msg Rules line (decision records in repo)": 6
+          "check-mode-untested": 3,
+          "unrun-test-file": 0,
+          "build-prerequisite": 3,
+          "duplicated-long-literal": 83,
+          "broken-markdown-link": 36,
+          "doc-version-mismatch": 0,
+          "eslint no-restricted-syntax: key in object": 20,
+          "eslint no-restricted-syntax: fixed prop after spread (React)": 1,
+          "tsconfig-copies-base": 0,
+          "eslint-many-projects": 0,
+          "check-runs-twice": 0
         }
       },
       {
         "name": "frontend-ui",
-        "commit": "3be6c62a0925a36b7ecd74309d4bf31a8cb63fb7",
-        "command": "Ran the candidate's guardrails/skill.js skillDrift over `git ls-tree -r origin/main` of the repo at this commit and counted the findings for the buildproveship-rules skill (13 missing copy files plus the AGENTS.md and CLAUDE.md pointers); counted tracked decision-record files the commit-msg Rules line applies to. Raw counts; `npx buildproveship-guardrails sync` plus the AGENTS.md/CLAUDE.md block clears the first.",
-        "evidenceUrl": "https://noisegatemusicstudios.atlassian.net/browse/RRDPLAT-141",
+        "commit": "3a07ff63fb6a9a2da2ba6a949d5922698a547691",
+        "command": "The 3 CI-cost rules (RRDPLAT-169, RRDPLAT-173) were run with the candidate's guardrails on a fresh shallow clone of origin/main at this commit (config: raw findings before its own allowlist). The 8 rules of the unreleased 9.0.0 are the counts in pamirascent/code-governance PR 128, measured on origin/main on 29 Nov 2026 (config: 0, fixed in that PR).",
+        "evidenceUrl": "https://noisegatemusicstudios.atlassian.net/browse/RRDPLAT-169",
         "counts": {
-          "skill-drift (buildproveship-rules)": 15,
-          "commit-msg Rules line (decision records in repo)": 5
+          "check-mode-untested": 1,
+          "unrun-test-file": 0,
+          "build-prerequisite": 0,
+          "duplicated-long-literal": 4,
+          "broken-markdown-link": 0,
+          "doc-version-mismatch": 0,
+          "eslint no-restricted-syntax: key in object": 3,
+          "eslint no-restricted-syntax: fixed prop after spread (React)": 1,
+          "tsconfig-copies-base": 0,
+          "eslint-many-projects": 0,
+          "check-runs-twice": 0
         }
       },
       {
         "name": "buildproveship-product-tests",
-        "commit": "341b9059d810dd0eaf6f1e7aaa57bb5f8b775b6f",
-        "command": "Ran the candidate's guardrails/skill.js skillDrift over `git ls-tree -r origin/main` of the repo at this commit and counted the findings for the buildproveship-rules skill (13 missing copy files plus the AGENTS.md and CLAUDE.md pointers); counted tracked decision-record files the commit-msg Rules line applies to. Raw counts; `npx buildproveship-guardrails sync` plus the AGENTS.md/CLAUDE.md block clears the first.",
-        "evidenceUrl": "https://noisegatemusicstudios.atlassian.net/browse/RRDPLAT-141",
+        "commit": "dbc518ff44fc447fc3f88ab8bc81519a02d32844",
+        "command": "The 3 CI-cost rules (RRDPLAT-169, RRDPLAT-173) were run with the candidate's guardrails on a fresh shallow clone of origin/main at this commit (config: raw findings before its own allowlist). The 8 rules of the unreleased 9.0.0 are the counts in pamirascent/code-governance PR 128, measured on origin/main on 29 Nov 2026 (config: 0, fixed in that PR).",
+        "evidenceUrl": "https://noisegatemusicstudios.atlassian.net/browse/RRDPLAT-169",
         "counts": {
-          "skill-drift (buildproveship-rules)": 15,
-          "commit-msg Rules line (decision records in repo)": 1
+          "check-mode-untested": 1,
+          "unrun-test-file": 0,
+          "build-prerequisite": 0,
+          "duplicated-long-literal": 6,
+          "broken-markdown-link": 0,
+          "doc-version-mismatch": 0,
+          "eslint no-restricted-syntax: key in object": 0,
+          "eslint no-restricted-syntax: fixed prop after spread (React)": 0,
+          "tsconfig-copies-base": 0,
+          "eslint-many-projects": 0,
+          "check-runs-twice": 0
         }
       },
       {
         "name": "test-management",
-        "commit": "d759a50c5499dfe23b19aeaa7c2ae58bd1445f2a",
-        "command": "Ran the candidate's guardrails/skill.js skillDrift over `git ls-tree -r origin/main` of the repo at this commit and counted the findings for the buildproveship-rules skill (13 missing copy files plus the AGENTS.md and CLAUDE.md pointers); counted tracked decision-record files the commit-msg Rules line applies to. Raw counts; `npx buildproveship-guardrails sync` plus the AGENTS.md/CLAUDE.md block clears the first.",
-        "evidenceUrl": "https://noisegatemusicstudios.atlassian.net/browse/RRDPLAT-141",
+        "commit": "6cb4d0bde0d914b02b0c5fbb7aa1f15613754f72",
+        "command": "The 3 CI-cost rules (RRDPLAT-169, RRDPLAT-173) were run with the candidate's guardrails on a fresh shallow clone of origin/main at this commit (config: raw findings before its own allowlist). The 8 rules of the unreleased 9.0.0 are the counts in pamirascent/code-governance PR 128, measured on origin/main on 29 Nov 2026 (config: 0, fixed in that PR).",
+        "evidenceUrl": "https://noisegatemusicstudios.atlassian.net/browse/RRDPLAT-169",
         "counts": {
-          "skill-drift (buildproveship-rules)": 15,
-          "commit-msg Rules line (decision records in repo)": 1
+          "check-mode-untested": 0,
+          "unrun-test-file": 0,
+          "build-prerequisite": 1,
+          "duplicated-long-literal": 3,
+          "broken-markdown-link": 0,
+          "doc-version-mismatch": 1,
+          "eslint no-restricted-syntax: key in object": 4,
+          "eslint no-restricted-syntax: fixed prop after spread (React)": 0,
+          "tsconfig-copies-base": 0,
+          "eslint-many-projects": 0,
+          "check-runs-twice": 0
         }
       },
       {
         "name": "test-data-management",
-        "commit": "2fcc2a3ee7defcc830007b422395f9dc80a86490",
-        "command": "Ran the candidate's guardrails/skill.js skillDrift over `git ls-tree -r origin/main` of the repo at this commit and counted the findings for the buildproveship-rules skill (13 missing copy files plus the AGENTS.md and CLAUDE.md pointers); counted tracked decision-record files the commit-msg Rules line applies to. Raw counts; `npx buildproveship-guardrails sync` plus the AGENTS.md/CLAUDE.md block clears the first.",
-        "evidenceUrl": "https://noisegatemusicstudios.atlassian.net/browse/RRDPLAT-141",
+        "commit": "2c03061031d87456332e0710f25e4952474548dc",
+        "command": "The 3 CI-cost rules (RRDPLAT-169, RRDPLAT-173) were run with the candidate's guardrails on a fresh shallow clone of origin/main at this commit (config: raw findings before its own allowlist). The 8 rules of the unreleased 9.0.0 are the counts in pamirascent/code-governance PR 128, measured on origin/main on 29 Nov 2026 (config: 0, fixed in that PR).",
+        "evidenceUrl": "https://noisegatemusicstudios.atlassian.net/browse/RRDPLAT-169",
         "counts": {
-          "skill-drift (buildproveship-rules)": 15,
-          "commit-msg Rules line (decision records in repo)": 1
-        }
-      },
-      {
-        "name": "universal-api-framework",
-        "commit": "be706d4c1046151319468b6b1e26ea751e64785e",
-        "command": "Ran the candidate's guardrails/skill.js skillDrift over `git ls-tree -r origin/main` of the repo at this commit and counted the findings for the buildproveship-rules skill (13 missing copy files plus the AGENTS.md and CLAUDE.md pointers); counted tracked decision-record files the commit-msg Rules line applies to. Raw counts; `npx buildproveship-guardrails sync` plus the AGENTS.md/CLAUDE.md block clears the first.",
-        "evidenceUrl": "https://noisegatemusicstudios.atlassian.net/browse/RRDPLAT-141",
-        "counts": {
-          "skill-drift (buildproveship-rules)": 15,
-          "commit-msg Rules line (decision records in repo)": 1
-        }
-      },
-      {
-        "name": "universal-appium-framework",
-        "commit": "602813035311b650b7ea5cef1a660da107f2f8af",
-        "command": "Ran the candidate's guardrails/skill.js skillDrift over `git ls-tree -r origin/main` of the repo at this commit and counted the findings for the buildproveship-rules skill (13 missing copy files plus the AGENTS.md and CLAUDE.md pointers); counted tracked decision-record files the commit-msg Rules line applies to. Raw counts; `npx buildproveship-guardrails sync` plus the AGENTS.md/CLAUDE.md block clears the first.",
-        "evidenceUrl": "https://noisegatemusicstudios.atlassian.net/browse/RRDPLAT-141",
-        "counts": {
-          "skill-drift (buildproveship-rules)": 15,
-          "commit-msg Rules line (decision records in repo)": 1
+          "check-mode-untested": 0,
+          "unrun-test-file": 0,
+          "build-prerequisite": 2,
+          "duplicated-long-literal": 1,
+          "broken-markdown-link": 0,
+          "doc-version-mismatch": 0,
+          "eslint no-restricted-syntax: key in object": 0,
+          "eslint no-restricted-syntax: fixed prop after spread (React)": 0,
+          "tsconfig-copies-base": 0,
+          "eslint-many-projects": 0,
+          "check-runs-twice": 0
         }
       },
       {
         "name": "universal-playwright-framework",
-        "commit": "67dc6e649ccf56cbb5c27eca34e89220b38b872b",
-        "command": "Ran the candidate's guardrails/skill.js skillDrift over `git ls-tree -r origin/main` of the repo at this commit and counted the findings for the buildproveship-rules skill (13 missing copy files plus the AGENTS.md and CLAUDE.md pointers); counted tracked decision-record files the commit-msg Rules line applies to. Raw counts; `npx buildproveship-guardrails sync` plus the AGENTS.md/CLAUDE.md block clears the first.",
-        "evidenceUrl": "https://noisegatemusicstudios.atlassian.net/browse/RRDPLAT-141",
+        "commit": "a755fd881193fbe05ed69abb8c617bcc6810f59d",
+        "command": "The 3 CI-cost rules (RRDPLAT-169, RRDPLAT-173) were run with the candidate's guardrails on a fresh shallow clone of origin/main at this commit (config: raw findings before its own allowlist). The 8 rules of the unreleased 9.0.0 are the counts in pamirascent/code-governance PR 128, measured on origin/main on 29 Nov 2026 (config: 0, fixed in that PR).",
+        "evidenceUrl": "https://noisegatemusicstudios.atlassian.net/browse/RRDPLAT-169",
         "counts": {
-          "skill-drift (buildproveship-rules)": 15,
-          "commit-msg Rules line (decision records in repo)": 1
+          "check-mode-untested": 0,
+          "unrun-test-file": 4,
+          "build-prerequisite": 0,
+          "duplicated-long-literal": 1,
+          "broken-markdown-link": 0,
+          "doc-version-mismatch": 1,
+          "eslint no-restricted-syntax: key in object": 2,
+          "eslint no-restricted-syntax: fixed prop after spread (React)": 0,
+          "tsconfig-copies-base": 2,
+          "eslint-many-projects": 1,
+          "check-runs-twice": 0
+        }
+      },
+      {
+        "name": "universal-api-framework",
+        "commit": "199ffea765f9db642ba2d9ecf1309d8ac433859c",
+        "command": "The 3 CI-cost rules (RRDPLAT-169, RRDPLAT-173) were run with the candidate's guardrails on a fresh shallow clone of origin/main at this commit (config: raw findings before its own allowlist). The 8 rules of the unreleased 9.0.0 are the counts in pamirascent/code-governance PR 128, measured on origin/main on 29 Nov 2026 (config: 0, fixed in that PR).",
+        "evidenceUrl": "https://noisegatemusicstudios.atlassian.net/browse/RRDPLAT-169",
+        "counts": {
+          "check-mode-untested": 0,
+          "unrun-test-file": 0,
+          "build-prerequisite": 0,
+          "duplicated-long-literal": 0,
+          "broken-markdown-link": 0,
+          "doc-version-mismatch": 0,
+          "eslint no-restricted-syntax: key in object": 0,
+          "eslint no-restricted-syntax: fixed prop after spread (React)": 0,
+          "tsconfig-copies-base": 0,
+          "eslint-many-projects": 1,
+          "check-runs-twice": 0
+        }
+      },
+      {
+        "name": "universal-appium-framework",
+        "commit": "477072d0e8472c313b06848e03ce58c04663acb7",
+        "command": "The 3 CI-cost rules (RRDPLAT-169, RRDPLAT-173) were run with the candidate's guardrails on a fresh shallow clone of origin/main at this commit (config: raw findings before its own allowlist). The 8 rules of the unreleased 9.0.0 are the counts in pamirascent/code-governance PR 128, measured on origin/main on 29 Nov 2026 (config: 0, fixed in that PR).",
+        "evidenceUrl": "https://noisegatemusicstudios.atlassian.net/browse/RRDPLAT-169",
+        "counts": {
+          "check-mode-untested": 0,
+          "unrun-test-file": 0,
+          "build-prerequisite": 0,
+          "duplicated-long-literal": 0,
+          "broken-markdown-link": 0,
+          "doc-version-mismatch": 0,
+          "eslint no-restricted-syntax: key in object": 0,
+          "eslint no-restricted-syntax: fixed prop after spread (React)": 0,
+          "tsconfig-copies-base": 0,
+          "eslint-many-projects": 0,
+          "check-runs-twice": 0
         }
       },
       {
         "name": "observability",
-        "commit": "20f3e88cb1d57e094d4641d32ca2a2538bd8086d",
-        "command": "Ran the candidate's guardrails/skill.js skillDrift over `git ls-tree -r origin/main` of the repo at this commit and counted the findings for the buildproveship-rules skill (13 missing copy files plus the AGENTS.md and CLAUDE.md pointers); counted tracked decision-record files the commit-msg Rules line applies to. Raw counts; `npx buildproveship-guardrails sync` plus the AGENTS.md/CLAUDE.md block clears the first.",
-        "evidenceUrl": "https://noisegatemusicstudios.atlassian.net/browse/RRDPLAT-141",
+        "commit": "9e9f8aa113f406d9355c5b5b080ea6f66c32bd58",
+        "command": "The 3 CI-cost rules (RRDPLAT-169, RRDPLAT-173) were run with the candidate's guardrails on a fresh shallow clone of origin/main at this commit (config: raw findings before its own allowlist). The 8 rules of the unreleased 9.0.0 are the counts in pamirascent/code-governance PR 128, measured on origin/main on 29 Nov 2026 (config: 0, fixed in that PR).",
+        "evidenceUrl": "https://noisegatemusicstudios.atlassian.net/browse/RRDPLAT-169",
         "counts": {
-          "skill-drift (buildproveship-rules)": 15,
-          "commit-msg Rules line (decision records in repo)": 1
+          "check-mode-untested": 0,
+          "unrun-test-file": 0,
+          "build-prerequisite": 0,
+          "duplicated-long-literal": 0,
+          "broken-markdown-link": 0,
+          "doc-version-mismatch": 0,
+          "eslint no-restricted-syntax: key in object": 0,
+          "eslint no-restricted-syntax: fixed prop after spread (React)": 0,
+          "tsconfig-copies-base": 0,
+          "eslint-many-projects": 0,
+          "check-runs-twice": 0
         }
       },
       {
         "name": "config",
-        "commit": "764c7fcfa54deef7fa069d3d8faae5e6255664d8",
-        "command": "Ran the candidate's guardrails/skill.js skillDrift over `git ls-tree -r origin/main` of the repo at this commit and counted the findings for the buildproveship-rules skill (13 missing copy files plus the AGENTS.md and CLAUDE.md pointers); counted tracked decision-record files the commit-msg Rules line applies to. Raw counts; `npx buildproveship-guardrails sync` plus the AGENTS.md/CLAUDE.md block clears the first.",
-        "evidenceUrl": "https://noisegatemusicstudios.atlassian.net/browse/RRDPLAT-141",
+        "commit": "9338e2a35c61ff9341fc531e213a493019a3f319",
+        "command": "The 3 CI-cost rules (RRDPLAT-169, RRDPLAT-173) were run with the candidate's guardrails on a fresh shallow clone of origin/main at this commit (config: raw findings before its own allowlist). The 8 rules of the unreleased 9.0.0 are the counts in pamirascent/code-governance PR 128, measured on origin/main on 29 Nov 2026 (config: 0, fixed in that PR).",
+        "evidenceUrl": "https://noisegatemusicstudios.atlassian.net/browse/RRDPLAT-169",
         "counts": {
-          "skill-drift (buildproveship-rules)": 0,
-          "commit-msg Rules line (decision records in repo)": 0
+          "check-mode-untested": 0,
+          "unrun-test-file": 0,
+          "build-prerequisite": 0,
+          "duplicated-long-literal": 0,
+          "broken-markdown-link": 0,
+          "doc-version-mismatch": 0,
+          "eslint no-restricted-syntax: key in object": 0,
+          "eslint no-restricted-syntax: fixed prop after spread (React)": 0,
+          "tsconfig-copies-base": 5,
+          "eslint-many-projects": 0,
+          "check-runs-twice": 0
         }
       }
     ]
