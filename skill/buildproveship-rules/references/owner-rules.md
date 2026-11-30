@@ -20,6 +20,9 @@ These apply to every product and every agent. Product files add to them.
   missing capability; it is designed first and built after the layout fixes (RRDSCRUM-856).
 - 2026-11-28: Every Bug ships with a guard (a test or a shared guardrail) that fails if the fix is removed, so it never
   comes back for the owner or a customer. Tell the owner how it is avoided next time, including by the Bedrock agents.
+- 2026-11-30: A store or file with permission requirements (a private data folder, a 0600 secret) must fix itself at
+  startup, or fail loudly with the path and the reason, and exit non-zero. Never a silent exit or a generic message.
+  Dev, UAT and Production starts run the same preflight and print what it changed (RRDSCRUM-897).
 - 2026-11-29: A UI fix is done only when the deployed-build check passes on the running environment at real window
   sizes (including the owner's), browser zoom 100-200% and both themes. Never report a fix as fixed or live from CI
   alone. The same check gates every UAT and Production release; a failure blocks or rolls back (RRDSCRUM-832).
