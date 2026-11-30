@@ -1,5 +1,21 @@
 # Changelog
 
+## 13.3.0 (2026-11-30)
+
+Main always builds: branches are named after their Jira ticket (owner rule, 30 Nov 2026, RRDPLAT-181). No new ESLint or
+guardrails rule.
+
+- `pre-push` refuses a new branch not named `feature|bugfix|hotfix/<KEY>-<number>[-<slug>]`, for example
+  `feature/RRDSCRUM-99-demo`. A branch already on the remote is not checked, so existing work keeps pushing.
+- `reusable-ci.yml` checks the pull request's branch name as the first step of `ci`; new `reusable-branch-name.yml`
+  runs the same step for repos without the Node CI (make the repo's `ci` job need it); this repo's `pr.yml` runs it in `ci`. Pull requests opened before
+  2026-11-30T16:00:00Z (midnight 1 Dec, Hong Kong) keep their names with a warning; `renovate/` and `dependabot/` are
+  exempt; merge-queue and push runs are not checked.
+- `rollout` opens its pull requests from `feature/RRDPLAT-105-…` and `feature/RRDPLAT-103-…`.
+- Skill rule 7 and the AGENTS template: Jira branch names, merge through the merge queue with no bypass, and a new check
+  fixes every existing violation in the same PR.
+- Removed two empty files committed by accident under `"/Users/mishrarahul/.nvm"`.
+
 ## 13.2.0 (2026-11-30)
 
 E2E runs only by hand, during testing cycles and for E2E tickets (owner rule, 30 Nov 2026). No new consumer rule.

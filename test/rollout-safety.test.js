@@ -100,7 +100,7 @@ if(kind==='git' && a[0]==='-c'){
 if(kind==='gh' && a[0]==='api'){console.log(JSON.stringify({object:{type:'commit',sha:'a'.repeat(40)}}));}
 else if(kind==='gh' && a[0]==='pr' && a[1]==='list'){
  const s=process.env.ROLLOUT_TEST_SCENARIO;
- if(s==='fresh' && ['RRDPLAT-105-shared-hooks-and-ci','RRDPLAT-103-delivery-rules'].includes(a[a.indexOf('--head')+1])){console.log(JSON.stringify(a[a.indexOf('--state')+1]==='open'?[]:[{state:'CLOSED',url:'https://example.invalid/pr/old'}]));process.exit(0);}
+ if(s==='fresh' && ['feature/RRDPLAT-105-shared-hooks-and-ci','feature/RRDPLAT-103-delivery-rules'].includes(a[a.indexOf('--head')+1])){console.log(JSON.stringify(a[a.indexOf('--state')+1]==='open'?[]:[{state:'CLOSED',url:'https://example.invalid/pr/old'}]));process.exit(0);}
  if(s==='query-error')process.exit(19);
  console.log(JSON.stringify(s==='open'?[{state:'OPEN',url:'https://example.invalid/pr/1'}]:s==='closed'?[{state:'CLOSED',url:'https://example.invalid/pr/1'}]:[]));
 }else if(kind==='git' && a[0]==='check-ref-format'){
@@ -369,7 +369,7 @@ test("a fresh branch request reuses active work on the default task branch", (t)
   assert.match(result.stdout, /existing PR \(not updated\)/);
   assert.match(
     result.calls,
-    /"--head","RRDPLAT-105-shared-hooks-and-ci","--state","open"/,
+    /"--head","feature\/RRDPLAT-105-shared-hooks-and-ci","--state","open"/,
   );
   assert.doesNotMatch(result.calls, /"clone"|"push"|"create"/);
 });

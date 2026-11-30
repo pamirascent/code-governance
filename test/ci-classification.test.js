@@ -104,10 +104,12 @@ test("the single ci job runs the same classifier script as the shared classify w
   assert.deepEqual(step.env, classifier.jobs.classify.steps[0].env);
 });
 
-test("ci follows one short route job: classification first, then every check step is skipped for docs-only changes", () => {
+test("ci follows one short route job: the branch name and classification first, then every check step is skipped for docs-only changes", () => {
   assert.deepEqual(Object.keys(ci.jobs), ["route", "ci"]);
   const steps = ci.jobs.ci.steps;
-  assert.equal(steps[0].id, "diff");
+  // The branch-name check needs no checkout, so docs-only pull requests are checked too (RRDPLAT-181).
+  assert.equal(steps[0].name, "Branch name follows Jira");
+  assert.equal(steps[1].id, "diff");
   const notDocs = "${{ steps.diff.outputs.docs_only != 'true' }}";
   for (const name of [
     "checkout",
