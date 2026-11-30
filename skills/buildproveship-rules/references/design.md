@@ -135,6 +135,10 @@ review, Actual and Expected in Dark and Light) and the app's browser tests.
 - 2026-11-29: Never stack two full-width callouts; a second message is a quiet one-line note with its icon
   (RRDSCRUM-856).
 - 2026-11-29: An inline error says what went wrong, never a format rule the value already meets (RRDSCRUM-869).
+- 2026-11-30: An error keeps the person on the step where it happened, with that step's form, so they can fix it and
+  try again (a refused new password stays on Set a new password). An error notice is red with the error icon, never
+  the teal or blue info callout. Every such flow has a browser journey test end to end, on Dev's mock and on UAT's
+  Cognito (owner, "ensure that these kind of issues dont happen for customers or me in the future"; RRDSCRUM-920).
 - 2026-11-29: A one-time code is one field (`autocomplete="one-time-code"`, numeric keyboard), never one-digit boxes
   (RRDSCRUM-869).
 - 2026-11-29: Labels sit above fields. A list the person chooses from has a checkbox per row (key and title on one
