@@ -58,11 +58,15 @@ jobs:
           persist-credentials: false
       - name: gitleaks, trivy, semgrep and zizmor
         uses: ./.github/actions/security-scan
+  # Branch names follow the Jira ticket (RRDPLAT-181); the same reusable workflow other repos call.
+  branch-name:
+    if: ${{ !github.event.pull_request.draft }}
+    uses: ./.github/workflows/reusable-branch-name.yml
   # The one required status check in branch protection (RRDPLAT-105), the same name every other repo reports.
   # Config keeps its own two jobs because its check needs gitleaks and the security scan; it stays on hosted
   # ubuntu-24.04 as a public repo (the org runner group keeps public repos off rr-local).
   ci:
-    needs: [checks, security]
+    needs: [checks, security, branch-name]
     if: ${{ !cancelled() && !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5

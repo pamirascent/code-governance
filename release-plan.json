@@ -1,6 +1,6 @@
 {
-  "version": "13.2.0",
-  "baseCommit": "f105b4bf6386ea794ae3349dd9bad779bf246b14",
+  "version": "13.3.0",
+  "baseCommit": "e300a5ca33e2a9d5854fb36070303070802c7c8d",
   "classification": "routine",
-  "rationale": "13.2.0 applies the owner rule that E2E runs only by hand: reusable-nightly.yml and its caller template take workflow_dispatch only, and this repo's own cost check refuses a schedule that is not on its allowlist and an E2E workflow on push or pull_request. No guardrails rule for consumer repos changes; callers that still schedule the reusable workflow simply skip the job."
+  "rationale": "13.3.0 adds the branch-name check (owner rule, 30 Nov 2026, RRDPLAT-181): pre-push refuses a new branch not named after its Jira ticket, and reusable-ci.yml and the new reusable-branch-name.yml fail a pull request opened after the cut-off from such a branch. Branches already on the remote and pull requests opened before the cut-off are grandfathered, so no existing branch or consumer goes red. No ESLint or guardrails rule changes."
 }
