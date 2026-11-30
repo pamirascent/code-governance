@@ -1,4 +1,4 @@
-# Copy to .github/workflows/pr.yml. Replace <sha> with the full commit sha of the @buildproveship/config release tag.
+# Copy to .github/workflows/pr.yml. Replace <sha> with the full commit sha of the @pamirascent/code-governance release tag.
 # No `push` trigger: `main` requires an up-to-date branch, so the PR run already checked what merges (RRDPLAT-114).
 # No `paths-ignore` here: a required check that never starts stays pending, so docs-only PRs are skipped inside the
 # workflow, where the required job `ci` still reports.
@@ -16,7 +16,7 @@ permissions:
   packages: read
 jobs:
   ci:
-    uses: buildproveship/config/.github/workflows/reusable-ci.yml@<sha>
+    uses: pamirascent/code-governance/.github/workflows/reusable-ci.yml@<sha>
     # Lets the routing job see whether the local runner is idle. Without them CI skips the local runner. Org-level
     # secrets from a read-only GitHub App; the token it mints lives for one job.
     secrets:

@@ -40,7 +40,7 @@ test("packed lint-staged export preserves root and nested ownership through real
         const forwarding = mode === "forwarding";
         const root = join(base, `consumer ${mode} root`);
         mkdirSync(root);
-        const pkg = join(root, "node_modules/@buildproveship/config");
+        const pkg = join(root, "node_modules/@pamirascent/code-governance");
         mkdirSync(pkg, { recursive: true });
         const unpack = spawnSync(
           "tar",
@@ -90,7 +90,7 @@ test("packed lint-staged export preserves root and nested ownership through real
         if (forwarding)
           put(
             "lint-staged.config.mjs",
-            "export { default } from '@buildproveship/config/lint-staged';\n",
+            "export { default } from '@pamirascent/code-governance/lint-staged';\n",
           );
         if (mode === "owned")
           put(

@@ -5,8 +5,8 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { allureReporter } from "@buildproveship/config/allure";
-import { loadEnv } from "@buildproveship/config/dotenv";
+import { allureReporter } from "@pamirascent/code-governance/allure";
+import { loadEnv } from "@pamirascent/code-governance/dotenv";
 
 const fixtureRoot = mkdtempSync(join(tmpdir(), "config-shared-setup-"));
 after(() => rmSync(fixtureRoot, { recursive: true, force: true }));
@@ -61,20 +61,20 @@ test("allureReporter returns the wdio reporter tuple with one output directory",
 test("the rule-file templates resolve through the package export", () => {
   for (const name of ["AGENTS.md", "CLAUDE.md", "copilot-instructions.md"]) {
     const text = readFileSync(
-      require.resolve(`@buildproveship/config/templates/${name}`),
+      require.resolve(`@pamirascent/code-governance/templates/${name}`),
       "utf8",
     );
     assert.ok(text.length > 0, name);
   }
   const rules = readFileSync(
-    require.resolve("@buildproveship/config/templates/copilot-instructions.md"),
+    require.resolve("@pamirascent/code-governance/templates/copilot-instructions.md"),
     "utf8",
   );
   assert.match(rules, /## Tests and classification/);
   assert.match(rules, /## Design before implementation/);
   for (const name of ["AGENTS.md", "CLAUDE.md"]) {
     const text = readFileSync(
-      require.resolve(`@buildproveship/config/templates/${name}`),
+      require.resolve(`@pamirascent/code-governance/templates/${name}`),
       "utf8",
     );
     assert.ok(

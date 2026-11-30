@@ -5,7 +5,7 @@ import { capture } from "./run.js";
 const JIRA_KEY_PATTERN = /^[A-Z][A-Z0-9]+-\d+: \S/;
 
 // Files where an owner decision is recorded. A commit that changes one must say whether the shared rules
-// (skills/buildproveship-rules, from @buildproveship/config) were updated too (owner request, 29 Nov 2026).
+// (skills/buildproveship-rules, from @pamirascent/code-governance) were updated too (owner request, 29 Nov 2026).
 const DECISION_RECORD =
   /(^|\/)(approvals\.(md|json)|decisions\.(md|json)|design-standard\.md)$|(^|\/)docs\/decisions\//;
 // The published rules themselves: changing them is the update.

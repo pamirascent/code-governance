@@ -1,4 +1,4 @@
-# AGENTS.md — @buildproveship/config
+# AGENTS.md — @pamirascent/code-governance
 
 This repo is the one source of the shared ESLint, Prettier, tsconfig and Renovate settings, the
 `buildproveship-guardrails` checker and the `buildproveship-code-quality` skill. Every BuildProveShip repo consumes it.
@@ -15,7 +15,7 @@ Copilot, local models and the product's Bedrock agents.
 
 Follow `skills/buildproveship-code-quality/SKILL.md` before writing code and before saying a change is done: no legacy
 or compatibility code without a named consumer; search npm, the SDK, the framework or the CLI before writing a
-helper; import shared code from `@buildproveship/test-management`, TDM `dev-fixtures`, `@buildproveship/config`,
+helper; import shared code from `@buildproveship/test-management`, TDM `dev-fixtures`, `@pamirascent/code-governance`,
 `@buildproveship/ui-web` or `@buildproveship/tokens`, never copy it; depend on published `^` versions only; never weaken
 a lint rule, test or guard to go green, and give every disable comment a reason; READMEs describe today's code.
 An app takes its colours and components only from `@buildproveship/tokens` and `@buildproveship/ui-web`: no literal colour, no re-declared palette variable and no local copy of a ui-web component. List the app's source globs in `designSystem.paths` in `buildproveship-guardrails.json` and `check:guardrails` fails on any of them. Renovate opens ui-web and tokens updates at once and merges them when `ci` is green, so keep up with them.

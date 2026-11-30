@@ -45,7 +45,7 @@ function repoDir(files) {
 
 const PACKAGE = JSON.stringify({
   scripts: { check: "true" },
-  devDependencies: { zod: "^4.0.0", "@buildproveship/config": "^4.0.0" },
+  devDependencies: { zod: "^4.0.0", "@pamirascent/code-governance": "^4.0.0" },
 });
 const HOSTED_WORKFLOW = "jobs:\n  a:\n    runs-on: ubuntu-24.04\n";
 
@@ -96,7 +96,7 @@ test("the plan sets the dependency and prepare script, and reports hook generati
   const pkg = JSON.parse(
     changes.find((change) => change.path === "package.json")?.after ?? "",
   );
-  assert.equal(pkg.devDependencies["@buildproveship/config"], "^5.2.0");
+  assert.equal(pkg.devDependencies["@pamirascent/code-governance"], "^5.2.0");
   assert.equal(pkg.devDependencies.zod, "^4.0.0");
   assert.equal(pkg.scripts.prepare, "buildproveship-hooks install");
   assert.deepEqual(actions, ["npx --no-install buildproveship-hooks install"]);
@@ -141,7 +141,9 @@ test("the Copilot setup steps call the released install-gitleaks action, which e
   const text = renderCopilotSetup(SHA);
   assert.match(
     text,
-    new RegExp(`buildproveship/config/.github/actions/install-gitleaks@${SHA}`),
+    new RegExp(
+      `pamirascent/code-governance/.github/actions/install-gitleaks@${SHA}`,
+    ),
   );
   assert.ok(existsSync(join(ROOT, ".github/actions/install-gitleaks")));
   assert.doesNotMatch(text, /uses: \.\//);
@@ -255,7 +257,7 @@ test("the rollout accepts consumers already on the published governance release"
   const dir = repoDir({
     "package.json": JSON.stringify({
       scripts: { check: "true" },
-      devDependencies: { "@buildproveship/config": "^5.2.0" },
+      devDependencies: { "@pamirascent/code-governance": "^5.2.0" },
     }),
   });
   const plan = planRepo(dir, { name: "synthetic", private: false }, SHA);
@@ -264,5 +266,5 @@ test("the rollout accepts consumers already on the published governance release"
     plan.changes.find((change) => change.path === "package.json")?.after ??
       "{}",
   );
-  assert.equal(pkg.devDependencies["@buildproveship/config"], "^5.2.0");
+  assert.equal(pkg.devDependencies["@pamirascent/code-governance"], "^5.2.0");
 });

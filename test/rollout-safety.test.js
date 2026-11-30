@@ -39,7 +39,7 @@ test("planner refuses newer or unsupported dependency ranges without proposing a
     "file:../config",
   ]) {
     const before = JSON.stringify({
-      devDependencies: { "@buildproveship/config": range },
+      devDependencies: { "@pamirascent/code-governance": range },
     });
     writeFileSync(join(root, "package.json"), before);
     const plan = planRepo(
@@ -221,7 +221,7 @@ test("rollout CLI refuses custom checks, setup, permissions and runners before a
     },
     {
       ".github/workflows/pr.yml": managedPr.replace(
-        /buildproveship\/config\/\.github\/workflows\/reusable-ci.yml@[a-f\d]{40}/,
+        /pamirascent\/code-governance\/\.github\/workflows\/reusable-ci.yml@[a-f\d]{40}/,
         "shared-release-reference",
       ),
     },

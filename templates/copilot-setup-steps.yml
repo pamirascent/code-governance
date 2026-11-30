@@ -22,7 +22,7 @@ jobs:
           cache: npm
           registry-url: https://npm.pkg.github.com
           scope: "@buildproveship"
-      - uses: buildproveship/config/.github/actions/install-gitleaks@8c60fd8e1bedfa53f8f5e6ffd3edbab546514d17
+      - uses: pamirascent/code-governance/.github/actions/install-gitleaks@8c60fd8e1bedfa53f8f5e6ffd3edbab546514d17
       - run: npm ci
         env:
           NODE_AUTH_TOKEN: ${{ github.token }}

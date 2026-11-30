@@ -18,7 +18,7 @@
 #     (for example `rr-local-paused`) is skipped, so a machine with a bad network or disk is taken out of rotation by
 #     adding that label in the org's runner settings, with no change to any repo.
 # Callers grant: permissions: { contents: read, pull-requests: read, packages: read } (packages: npm ci installs
-# @buildproveship/config from GitHub Packages, which needs a token even for a public package).
+# @pamirascent/code-governance from GitHub Packages, which needs a token even for a public package).
 name: Reusable CI
 on:
   workflow_call:

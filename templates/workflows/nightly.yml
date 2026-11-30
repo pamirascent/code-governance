@@ -1,4 +1,4 @@
-# Copy to .github/workflows/nightly.yml. Replace <sha> with the full commit sha of the @buildproveship/config release tag.
+# Copy to .github/workflows/nightly.yml. Replace <sha> with the full commit sha of the @pamirascent/code-governance release tag.
 name: Nightly E2E
 on:
   schedule:
@@ -9,4 +9,4 @@ permissions:
   packages: read
 jobs:
   e2e:
-    uses: buildproveship/config/.github/workflows/reusable-nightly.yml@<sha>
+    uses: pamirascent/code-governance/.github/workflows/reusable-nightly.yml@<sha>

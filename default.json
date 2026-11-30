@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "buildproveship shared Renovate preset. Use it with: { \"extends\": [\"github>buildproveship/config\"] }",
+  "description": "buildproveship shared Renovate preset. Use it with: { \"extends\": [\"github>pamirascent/code-governance\"] }",
   "extends": [
     "config:recommended",
     ":semanticCommitsDisabled",
@@ -15,7 +15,7 @@
   "prHourlyLimit": 2,
   "rangeStrategy": "pin",
   "labels": ["dependencies"],
-  "npmrc": "@buildproveship:registry=https://npm.pkg.github.com/",
+  "npmrc": "@buildproveship:registry=https://npm.pkg.github.com/\n@pamirascent:registry=https://npm.pkg.github.com/",
   "hostRules": [
     {
       "matchHost": "npm.pkg.github.com",
@@ -60,7 +60,7 @@
     {
       "description": "Lint, format and type-check tooling moves together.",
       "matchPackageNames": [
-        "@buildproveship/config",
+        "@pamirascent/code-governance",
         "eslint",
         "@eslint/js",
         "typescript-eslint",

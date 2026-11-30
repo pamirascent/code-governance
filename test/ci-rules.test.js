@@ -21,13 +21,13 @@ async function hits(files) {
     .map((f) => `${f.rule} ${f.path}:${String(f.line)}`);
 }
 
-const shared = '{ "extends": "@buildproveship/config/tsconfig.json" }';
+const shared = '{ "extends": "@pamirascent/code-governance/tsconfig.json" }';
 
 describe("tsconfig-copies-base", () => {
   test("extending the shared base, directly or through a local file, is clean", async () => {
     assert.deepEqual(
       await hits({
-        "tsconfig.base.json": `{ "extends": "@buildproveship/config/tsconfig.json", "compilerOptions": { "lib": ["ES2023", "DOM"] } }`,
+        "tsconfig.base.json": `{ "extends": "@pamirascent/code-governance/tsconfig.json", "compilerOptions": { "lib": ["ES2023", "DOM"] } }`,
         "tsconfig.json": `{ "extends": "./tsconfig.base.json", "compilerOptions": { "outDir": "out" } }`,
         "apps/web/tsconfig.json": `{ "extends": "../../tsconfig.base.json", "compilerOptions": { "noEmit": true } }`,
       }),
@@ -60,7 +60,7 @@ describe("tsconfig-copies-base", () => {
   test("restating the shared options while extending it fails", async () => {
     assert.deepEqual(
       await hits({
-        "tsconfig.json": `{ "extends": "@buildproveship/config/tsconfig.json", "compilerOptions": { "strict": true, "noUnusedLocals": true, "isolatedModules": true } }`,
+        "tsconfig.json": `{ "extends": "@pamirascent/code-governance/tsconfig.json", "compilerOptions": { "strict": true, "noUnusedLocals": true, "isolatedModules": true } }`,
       }),
       ["tsconfig-copies-base tsconfig.json:0"],
     );
@@ -90,7 +90,7 @@ describe("eslint-many-projects", () => {
 });
 
 describe("check-runs-twice", () => {
-  const caller = `name: Pull request\non:\n  pull_request:\njobs:\n  ci:\n    uses: buildproveship/config/.github/workflows/reusable-ci.yml@abc\n`;
+  const caller = `name: Pull request\non:\n  pull_request:\njobs:\n  ci:\n    uses: pamirascent/code-governance/.github/workflows/reusable-ci.yml@abc\n`;
 
   test("a repo workflow that re-runs a shared check fails", async () => {
     assert.deepEqual(

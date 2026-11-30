@@ -7,7 +7,7 @@ import { matches } from "./rules.js";
 /** @typedef {import("./rules.js").Finding} Finding */
 /** @typedef {import("./rules.js").RepoFiles} RepoFiles */
 
-const sharedBase = "@buildproveship/config/";
+const sharedBase = "@pamirascent/code-governance/";
 /** The strictness options the shared base sets; a tsconfig that restates several is a copy of the base. */
 const sharedBaseOptions = [
   "strict",
@@ -65,7 +65,7 @@ function chainRoot(repo, path, seen = new Set()) {
 }
 
 /**
- * RRDPLAT-169: every tsconfig reaches `@buildproveship/config/tsconfig.json` through its `extends` chain; a repo that
+ * RRDPLAT-169: every tsconfig reaches `@pamirascent/code-governance/tsconfig.json` through its `extends` chain; a repo that
  * keeps its own copy of the strict base drifts from the shared one.
  *
  * @param {RepoFiles} repo
@@ -89,7 +89,7 @@ export function tsconfigCopiesBase(repo) {
       continue;
     const why = root?.startsWith(sharedBase)
       ? `restates ${String(restated.length)} options the shared base already sets (${restated.join(", ")})`
-      : "does not extend @buildproveship/config/tsconfig.json";
+      : "does not extend @pamirascent/code-governance/tsconfig.json";
     findings.push({
       rule: "tsconfig-copies-base",
       path,

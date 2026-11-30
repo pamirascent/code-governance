@@ -8,7 +8,7 @@ description: Code-quality rules for every change in any BuildProveShip repo (bui
 The 18 Nov 2026 review of nine repos found 191 defects ([findings record](https://github.com/pamirascent/code-governance/tree/main/docs/findings), IDs such as `RR-05` or `TM-06`).
 Most came from four habits: **keeping old code "just in case", writing a helper instead of using a library, copying
 code from another repo instead of importing it, and turning a check off to go green.** Each rule below names the
-findings it prevents. `buildproveship-guardrails` (from `@buildproveship/config`) enforces the mechanical part in every
+findings it prevents. `buildproveship-guardrails` (from `@pamirascent/code-governance`) enforces the mechanical part in every
 repo's `pr.yml`; the rest is on you.
 
 ## The rules
@@ -41,7 +41,7 @@ repo's `pr.yml`; the rest is on you.
      `canonical/v1` (canonical JSON + digest), `identity/v1` (JWT/OIDC verifier, incl. Cognito), `sqlite/v1` (open
      helper), `contract-comparator/v1`, `gherkin-cases/v1` (case-ID derivation), and the contract types;
    - `@buildproveship/test-data-management` `dev-fixtures/v1`: seeded Dev accounts, codes and invitations;
-   - `@buildproveship/config`: ESLint, Prettier, tsconfig base, Renovate preset, these guardrails;
+   - `@pamirascent/code-governance`: ESLint, Prettier, tsconfig base, Renovate preset, these guardrails;
    - `@buildproveship/ui-web` (`/v8`) and `@buildproveship/tokens`: components, CSS and design tokens.
      Two copies of the same thing inside one repo are also a finding: extract one module. _(TM-06, TM-07, TM-13,
      TM-14, TM-15, TM-16, TM-17, TM-18, TM-20, TM-23, TDM-05, TDM-06, TDM-07, TDM-13, TDM-14, TDM-21, TDM-22, RPT-01,
@@ -75,7 +75,7 @@ repo's `pr.yml`; the rest is on you.
 9. **Every finding gets a permanent guard.** When a review, scanner (semgrep, ruff, ESLint, a former SonarCloud run),
    CI run or person finds a defect, fixing the one instance is not done. In the same PR add the cheapest guard that
    makes the whole class fail next time, in this order: a lint or guardrail rule (`guardrails/rules.js` in
-   `@buildproveship/config`, ruff or ESLint config), a test that fails without the fix, then a row in the table below.
+   `@pamirascent/code-governance`, ruff or ESLint config), a test that fails without the fix, then a row in the table below.
    Say which guard you added in the PR. Never dismiss a finding without a reason in the scanner or an allowlist entry.
    Patterns already known: no `assert` for runtime checks (raise); no literal `/tmp` or `/` as a temp or working
    directory (`mkdtemp`, `/var/empty`); no regex whose lazy or nested quantifiers can backtrack on tool or user
@@ -185,7 +185,7 @@ repo's `pr.yml`; the rest is on you.
 | read `process.argv[2]` by index                                                                                           | `node:util` `parseArgs` (or commander / yargs)                                                                                                                                                                                               | Nov 2026 audit, RRDSCRUM-436 |
 | move CI to a bigger runner, or raise `--max-old-space-size`, because a step ran out of memory                             | measure peak memory per step, then remove the repeated work (rule 10); keep a per-step memory budget that fails CI                                                                                                                           | RRDPLAT-143, RRDPLAT-149     |
 | list several tsconfigs in ESLint `parserOptions.project`, or `include` a folder another tsconfig has                      | one tsconfig per file; lint each tsconfig in its own process                                                                                                                                                                                 | RRDPLAT-144                  |
-| copy the strict tsconfig base into the repo, or run lint, type check or `npm run check` in a second pull-request workflow | extend `@buildproveship/config/tsconfig.json`; the shared `reusable-ci.yml` runs each check once (guardrails `tsconfig-copies-base`, `check-runs-twice`)                                                                                     | RRDPLAT-169, RRDPLAT-173     |
+| copy the strict tsconfig base into the repo, or run lint, type check or `npm run check` in a second pull-request workflow | extend `@pamirascent/code-governance/tsconfig.json`; the shared `reusable-ci.yml` runs each check once (guardrails `tsconfig-copies-base`, `check-runs-twice`)                                                                               | RRDPLAT-169, RRDPLAT-173     |
 | lint every file on every pull request, or re-run lint and type checks from nothing                                        | `buildproveship-hooks lint` (cached, changed files on a pull request) and `buildproveship-hooks affected`                                                                                                                                    | RRDPLAT-170, RRDPLAT-171     |
 | run `tsc --noEmit` on a tsconfig that the same run also compiles, or start a script with `tsc -p` again                   | type-check each program once per run; later scripts read the build output                                                                                                                                                                    | RRDPLAT-145, RRDPLAT-146     |
 | give one test its own tsconfig that pulls in half the app through wide imports                                            | put it in an existing tsconfig, or import the narrow module it needs                                                                                                                                                                         | RRDPLAT-147                  |
