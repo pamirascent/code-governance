@@ -101,10 +101,11 @@ export function prePush(root, refs) {
     return 1;
   }
 
-  // -z keeps file names exact (no quoting of non-ASCII names); --no-renames lists both ends of a move.
+  // -z keeps file names exact (no quoting of non-ASCII names); --no-renames lists both ends of a move. Three dots: the
+  // merge base, so main's newer commits never count as this branch's (RRDPLAT-180).
   const diff = capture(
     "git",
-    ["diff", "--name-only", "--no-renames", "-z", "origin/main", head],
+    ["diff", "--name-only", "--no-renames", "-z", `origin/main...${head}`],
     { cwd: root },
   );
   if (diff.status !== 0) {

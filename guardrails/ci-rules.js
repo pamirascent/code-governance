@@ -337,7 +337,9 @@ export function diffWithoutMergeBase(repo) {
   const findings = [];
   const diff = /\bgit\s+diff\b|["'`]diff["'`]/;
   const twoDots = /(?<!\.)\.\.(?!\.)["'`]?HEAD\b/;
-  const twoRefs = /(?:main|base|BASE)\w*\}?["'`]?\s*,?\s+["'`]?HEAD\b/;
+  const twoRefs =
+    /(?:\bmain\b|\$\{?\w*base\w*\}?|\bbase\b)["'`]?\s*,?\s+["'`]?HEAD\b/i;
+  const comment = /^\s*(?:\/\/|\*|\/\*|#)/;
   for (const path of repo.paths.filter((p) =>
     matches(p, "**/*.{sh,bash,ts,mts,cts,js,mjs,cjs,yml,yaml}"),
   )) {
@@ -345,8 +347,8 @@ export function diffWithoutMergeBase(repo) {
       .read(path)
       .split("\n")
       .forEach((text, i) => {
-        if (!diff.test(text) || !(twoDots.test(text) || twoRefs.test(text)))
-          return;
+        if (comment.test(text) || !diff.test(text)) return;
+        if (!twoDots.test(text) && !twoRefs.test(text)) return;
         findings.push({
           rule: "diff-without-merge-base",
           path,

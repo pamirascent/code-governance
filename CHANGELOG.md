@@ -1,5 +1,19 @@
 # Changelog
 
+## 13.0.0 (2026-11-30)
+
+Lint and guard failures are caught at commit time, not in CI (RRDPLAT-180, the 30 Nov 2026 repeat failures).
+
+- New error-level guardrail `diff-without-merge-base`: a `git diff` of main against `HEAD` with two dots or as two
+  refs counts main's newer commits as the branch's changes (on 30 Nov most buildproveship pull requests ran all 665
+  tests because of it). Use `main...HEAD`. `git log A..B` is not flagged.
+- `buildproveship-hooks pre-commit` now runs `buildproveship-guardrails --static` after lint-staged and fails on
+  findings about the staged files (a long literal written twice, an old brand name, a merge-base-less diff), so they
+  are fixed before the commit exists. Findings already on main in untouched files do not block.
+- `buildproveship-guardrails --only <file>` (repeatable) reports only findings about those files.
+- `buildproveship-hooks pre-push` lists changed files from the merge base.
+- `buildproveship-code-quality` skill rule 12, "Pass lint and the guards the first time", and a done-checkbox for it.
+
 ## 12.1.0 (2026-11-30)
 
 Whole-suite pull requests wait for a Mac (owner decision, 30 Nov 2026). No rule changes.
