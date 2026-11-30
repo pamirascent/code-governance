@@ -200,6 +200,9 @@ ones; `npm run design:review` checks contrast and code boxes on the drawn screen
   account"); the same sentence never appears twice on one screen, in a card and a side panel alike (RRDSCRUM-869).
 - 2026-11-30: On a form with one field (a code, a name, an email), the primary action stays disabled until the field
   has a value; the page says what to enter. Owner decision on Verify email, 30 Nov 2026 (RRDSCRUM-869).
+- 2026-11-30: Customers' designs are right the first time. Every lesson from our own reviews becomes a rule here and a
+  check, and Design Studio runs all of them (gate, drawn checks in Dark and Light, AI review) on every screen it
+  generates and fixes what they find before the customer sees it (RRDSCRUM-808).
 - 2026-11-30: Every screen goes through `npm run design:review` before review: drawn-screen checks, the AI review, and
   an Expected version next to the Actual one in Dark and Light (RRDSCRUM-869).
 
