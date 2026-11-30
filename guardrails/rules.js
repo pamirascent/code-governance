@@ -8,8 +8,10 @@ import {
 import { minimatch } from "minimatch";
 import { posix } from "node:path";
 import {
+  bareGetByLabel,
   checkRunsTwice,
   eslintManyProjects,
+  slowCiSettings,
   tsconfigCopiesBase,
 } from "./ci-rules.js";
 import { designSystemBypass } from "./design-system.js";
@@ -966,6 +968,8 @@ export const rules = [
   tsconfigCopiesBase,
   eslintManyProjects,
   checkRunsTwice,
+  slowCiSettings,
+  bareGetByLabel,
   buildInDependency,
   copiedCode,
   scannerPatterns,

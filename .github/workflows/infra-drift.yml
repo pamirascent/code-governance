@@ -1,0 +1,37 @@
+# Weekly, free: fails when the live ci-spot scale-up Lambda's INSTANCE_TYPES differs from infra/ci-runners/variables.tf,
+# i.e. an infra change merged without `terraform apply`. Needs the repository variables CI_RUNNERS_DRIFT_ROLE_ARN (a
+# read-only role for lambda:GetFunctionConfiguration, trusted for this repo's OIDC) and CI_RUNNERS_SCALE_UP_LAMBDA.
+name: Infra drift
+on:
+  schedule:
+    - cron: "41 4 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  drift:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      ROLE: ${{ vars.CI_RUNNERS_DRIFT_ROLE_ARN }}
+      LAMBDA: ${{ vars.CI_RUNNERS_SCALE_UP_LAMBDA }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Require the drift role
+        run: |
+          test -n "$ROLE" && test -n "$LAMBDA" || { echo "::error::set CI_RUNNERS_DRIFT_ROLE_ARN and CI_RUNNERS_SCALE_UP_LAMBDA (RRDPLAT-136)"; exit 1; }
+      - uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
+        with:
+          role-to-assume: ${{ vars.CI_RUNNERS_DRIFT_ROLE_ARN }}
+          aws-region: ap-south-1
+      - name: Compare the live Lambda with variables.tf
+        run: |
+          aws lambda get-function-configuration --function-name "$LAMBDA" > "$RUNNER_TEMP/lambda.json"
+          node scripts/check-runner-drift.js "$RUNNER_TEMP/lambda.json"
