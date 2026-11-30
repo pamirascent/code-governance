@@ -190,6 +190,16 @@ ones; `npm run design:review` checks contrast and code boxes on the drawn screen
   label (RRDSCRUM-869).
 - 2026-11-29: A confirmation ("Unlink LinkedIn?") and a request to sign in again ("Confirm it is you") are modal
   dialogs centred over the page with a backdrop; they never replace the page or sit below it (RRDSCRUM-869).
+- 2026-11-30: Never show notes about the design on the screen: no Jira keys, "Placeholder:" labels, approval dates or
+  remarks about the copy. They live in Jira and the design notes (RRDSCRUM-869).
+- 2026-11-30: Diagrams and cards use solid token fills and labels, never hatched or dotted wireframe fills; a loading
+  state shows a spinner and what is happening, never grey bars alone (RRDSCRUM-869).
+- 2026-11-30: Any cards side by side in a row are the same height, not only summary cards; a list of items with
+  actions is drawn as rows, never as bullets (RRDSCRUM-869).
+- 2026-11-30: A heading under a switcher names the chosen option ("Sign in"), never all of them ("Sign in or create an
+  account"); the same sentence never appears twice on one screen, in a card and a side panel alike (RRDSCRUM-869).
+- 2026-11-30: Every screen goes through `npm run design:review` before review: drawn-screen checks, the AI review, and
+  an Expected version next to the Actual one in Dark and Light (RRDSCRUM-869).
 
 ## Themes
 
