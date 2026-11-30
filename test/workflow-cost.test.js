@@ -69,3 +69,15 @@ test("this repository's own workflows pass", () => {
     [],
   );
 });
+
+test("a timeout taken from a numeric workflow_call input passes; one without a numeric default fails", () => {
+  const wf = (/** @type {string} */ input) =>
+    `on:\n  workflow_call:\n    inputs:\n      timeout-minutes:\n${input}\njobs:\n  ci:\n    runs-on: ubuntu-24.04\n    timeout-minutes: \${{ inputs.timeout-minutes }}\n    steps:\n      - run: echo hi\n`;
+  assert.deepEqual(
+    findCostProblems("w.yml", wf("        type: number\n        default: 20")),
+    [],
+  );
+  assert.deepEqual(findCostProblems("w.yml", wf("        type: string")), [
+    "w.yml: job ci needs timeout-minutes",
+  ]);
+});

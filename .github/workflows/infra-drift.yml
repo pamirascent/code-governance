@@ -1,4 +1,4 @@
-# Weekly, free: fails when the live ci-spot scale-up Lambda's INSTANCE_TYPES differs from infra/ci-runners/variables.tf,
+# Weekly, free: fails when the live ci-spot scale-up Lambda's INSTANCE_TYPES or RUNNERS_MAXIMUM_COUNT differs from infra/ci-runners/variables.tf,
 # i.e. an infra change merged without `terraform apply`. Needs the repository variables CI_RUNNERS_DRIFT_ROLE_ARN (a
 # read-only role for lambda:GetFunctionConfiguration, trusted for this repo's OIDC) and CI_RUNNERS_SCALE_UP_LAMBDA.
 name: Infra drift

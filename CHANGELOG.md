@@ -1,5 +1,15 @@
 # Changelog
 
+## 13.1.0 (2026-11-30)
+
+CI audit items (RRDPLAT-136); no new error-level rules.
+
+- `reusable-ci.yml`: `timeout-minutes` input (default 20); lint, tsc and Prettier caches saved under a run-scoped key and restored from the newest.
+- Renovate preset: `rebaseWhen: conflicted`; digest pins grouped into one weekly PR.
+- `infra/ci-runners`: `max_runners` may be up to 4 (owner approved; default stays 2); `infra-drift.yml` also compares `RUNNERS_MAXIMUM_COUNT`.
+- `pr.yml`: a pull request that changes the version runs `release:check`.
+- Skill rows for one push after `verify:local`, runner limits, cache freshness.
+
 ## 13.0.0 (2026-11-30)
 
 Lint and guard failures are caught at commit time, not in CI (RRDPLAT-180, the 30 Nov 2026 repeat failures).

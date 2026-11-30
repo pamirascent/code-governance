@@ -6,8 +6,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
+  declaredMax,
   declaredTypes,
   drift,
+  liveMax,
   liveTypes,
 } from "../scripts/check-runner-drift.js";
 
@@ -43,4 +45,33 @@ test("the scheduled workflow runs the drift script on a schedule", () => {
   const workflow = readFileSync(".github/workflows/infra-drift.yml", "utf8");
   assert.match(workflow, /schedule:/);
   assert.match(workflow, /check-runner-drift\.js/);
+});
+
+test("the declared runner cap is compared with RUNNERS_MAXIMUM_COUNT", () => {
+  const tf = readFileSync("infra/ci-runners/variables.tf", "utf8");
+  const config = (/** @type {string} */ n) =>
+    JSON.stringify({
+      Environment: { Variables: { RUNNERS_MAXIMUM_COUNT: n } },
+    });
+  assert.equal(declaredMax(tf), liveMax(config(declaredMax(tf))));
+  assert.notEqual(declaredMax(tf), liveMax(config("99")));
+  assert.throws(() => liveMax("{}"), /RUNNERS_MAXIMUM_COUNT not set/);
+});
+
+test("reusable-ci takes a timeout input and refreshes its caches", () => {
+  const ci = readFileSync(".github/workflows/reusable-ci.yml", "utf8");
+  assert.match(ci, /timeout-minutes: \$\{\{ inputs\.timeout-minutes \}\}/);
+  assert.match(ci, /restore-keys:/);
+  assert.match(ci, /-\$\{\{ github\.run_id \}\}/);
+});
+
+test("the Renovate preset rebases only on conflict and groups digest pins weekly", () => {
+  const preset = JSON.parse(readFileSync("default.json", "utf8"));
+  assert.equal(preset.rebaseWhen, "conflicted");
+  assert.ok(
+    preset.packageRules.some(
+      (/** @type {{groupName?: string, schedule?: string[]}} */ r) =>
+        r.groupName === "digest pins" && r.schedule?.length,
+    ),
+  );
 });

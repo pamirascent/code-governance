@@ -22,8 +22,8 @@ variable "max_runners" {
   default     = 2
 
   validation {
-    condition     = var.max_runners >= 1 && var.max_runners <= 2
-    error_message = "max_runners must stay between 1 and 2; raise the cap only with the owner's approval."
+    condition     = var.max_runners >= 1 && var.max_runners <= 4
+    error_message = "max_runners must stay between 1 and 4 (the owner approved up to 4 on 30 Nov 2026); raise it further only with the owner's approval."
   }
 }
 
