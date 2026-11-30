@@ -1,0 +1,155 @@
+// Test classification: integration
+// Review status: Not Reviewed
+// Evidence: synthetic
+// Scope: the CI-cost guardrails (RRDPLAT-169, RRDPLAT-173) on throwaway git repos.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { describe, test } from "node:test";
+import { findAll } from "../guardrails/index.js";
+import { repo } from "./guardrails-repo.js";
+
+const rules = new Set([
+  "tsconfig-copies-base",
+  "eslint-many-projects",
+  "check-runs-twice",
+]);
+
+/** @param {Record<string, string>} files */
+async function hits(files) {
+  return (await findAll(await repo(files)))
+    .filter((f) => rules.has(f.rule))
+    .map((f) => `${f.rule} ${f.path}:${String(f.line)}`);
+}
+
+const shared = '{ "extends": "@buildproveship/config/tsconfig.json" }';
+
+describe("tsconfig-copies-base", () => {
+  test("extending the shared base, directly or through a local file, is clean", async () => {
+    assert.deepEqual(
+      await hits({
+        "tsconfig.base.json": `{ "extends": "@buildproveship/config/tsconfig.json", "compilerOptions": { "lib": ["ES2023", "DOM"] } }`,
+        "tsconfig.json": `{ "extends": "./tsconfig.base.json", "compilerOptions": { "outDir": "out" } }`,
+        "apps/web/tsconfig.json": `{ "extends": "../../tsconfig.base.json", "compilerOptions": { "noEmit": true } }`,
+      }),
+      [],
+    );
+  });
+
+  test("a tsconfig with its own strict base fails", async () => {
+    assert.deepEqual(
+      await hits({
+        "tsconfig.json": `{ "compilerOptions": { "target": "ES2022", "strict": true } }`,
+      }),
+      ["tsconfig-copies-base tsconfig.json:0"],
+    );
+  });
+
+  test("a local chain that never reaches the shared base fails", async () => {
+    assert.deepEqual(
+      await hits({
+        "tsconfig.base.json": `{ "compilerOptions": { "strict": true } }`,
+        "tsconfig.json": `{ "extends": "./tsconfig.base.json", "compilerOptions": { "outDir": "out" } }`,
+      }),
+      [
+        "tsconfig-copies-base tsconfig.base.json:0",
+        "tsconfig-copies-base tsconfig.json:0",
+      ],
+    );
+  });
+
+  test("restating the shared options while extending it fails", async () => {
+    assert.deepEqual(
+      await hits({
+        "tsconfig.json": `{ "extends": "@buildproveship/config/tsconfig.json", "compilerOptions": { "strict": true, "noUnusedLocals": true, "isolatedModules": true } }`,
+      }),
+      ["tsconfig-copies-base tsconfig.json:0"],
+    );
+  });
+});
+
+describe("eslint-many-projects", () => {
+  test("one project or the project service is clean", async () => {
+    assert.deepEqual(
+      await hits({
+        "tsconfig.json": shared,
+        "eslint.config.mts": `export default [buildproveship({ project: ["./tsconfig.json"] })];`,
+      }),
+      [],
+    );
+  });
+
+  test("several projects fail, on the line that lists them", async () => {
+    assert.deepEqual(
+      await hits({
+        "tsconfig.json": shared,
+        "eslint.config.mts": `import x from "x";\nexport default [x({\n  project: [\n    "./tsconfig.web.json",\n    "./tsconfig.json",\n  ],\n})];`,
+      }),
+      ["eslint-many-projects eslint.config.mts:3"],
+    );
+  });
+});
+
+describe("check-runs-twice", () => {
+  const caller = `name: Pull request\non:\n  pull_request:\njobs:\n  ci:\n    uses: buildproveship/config/.github/workflows/reusable-ci.yml@abc\n`;
+
+  test("a repo workflow that re-runs a shared check fails", async () => {
+    assert.deepEqual(
+      await hits({
+        ".github/workflows/pr.yml": caller,
+        ".github/workflows/lint.yml": `name: Lint\non:\n  pull_request:\njobs:\n  lint:\n    runs-on: ubuntu-24.04\n    steps:\n      - run: npm ci\n      - run: npm run lint\n      - run: |\n          npx tsc --noEmit\n`,
+      }),
+      [
+        "check-runs-twice .github/workflows/lint.yml:9",
+        "check-runs-twice .github/workflows/lint.yml:11",
+      ],
+    );
+  });
+
+  test("other pull-request work and non-PR workflows are fine", async () => {
+    assert.deepEqual(
+      await hits({
+        ".github/workflows/pr.yml": caller,
+        ".github/workflows/labels.yml": `on:\n  pull_request:\njobs:\n  l:\n    runs-on: ubuntu-24.04\n    steps:\n      - run: echo hi\n`,
+        ".github/workflows/nightly.yml": `on:\n  schedule:\n    - cron: "0 3 * * 1"\njobs:\n  n:\n    runs-on: ubuntu-24.04\n    steps:\n      - run: npm run lint\n`,
+      }),
+      [],
+    );
+  });
+
+  test("a repo without the shared caller may run its own checks", async () => {
+    assert.deepEqual(
+      await hits({
+        ".github/workflows/lint.yml": `on:\n  pull_request:\njobs:\n  l:\n    runs-on: ubuntu-24.04\n    steps:\n      - run: npm run lint\n`,
+      }),
+      [],
+    );
+  });
+
+  test("a script that lists the same npm step twice fails", async () => {
+    assert.deepEqual(
+      await hits({
+        "package.json": JSON.stringify({
+          scripts: {
+            check: "npm run typecheck && npm run lint && npm run typecheck",
+            ok: "npm run a && npm run b",
+          },
+        }),
+      }),
+      ["check-runs-twice package.json:0"],
+    );
+  });
+});
+
+test("every rule ci-rules.js emits can be allowlisted", () => {
+  const source = readFileSync(
+    new URL("../guardrails/ci-rules.js", import.meta.url),
+    "utf8",
+  );
+  const schema = readFileSync(
+    new URL("../guardrails/config.schema.json", import.meta.url),
+    "utf8",
+  );
+  const emitted = [...source.matchAll(/\brule: "([a-z-]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(new Set(emitted), rules);
+  for (const rule of emitted) assert.ok(schema.includes(`"${rule}"`), rule);
+});

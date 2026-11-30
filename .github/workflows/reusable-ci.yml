@@ -7,7 +7,8 @@
 #   - one job, not three: every hosted job bills at least one minute, so classify, check and report run as steps of `ci`
 #   - one run per PR (cancel-in-progress): a new push cancels the superseded run. Merge-queue runs (`merge_group`) are
 #     never cancelled, because a cancelled queue run ejects the PR from the queue.
-#   - dependencies and build output cached
+#   - dependencies (npm cache keyed on the lockfile), build output and the ESLint/tsc caches are cached; a pull request
+#     lints only the files it changes (RRDPLAT-170, RRDPLAT-172)
 #   - runner routing (owner decision, 28 Nov 2026): `runner: auto` (the default) picks the cheapest runner that can take
 #     the job now, in this order: (1) GitHub-hosted `ubuntu-24.04` for public repos and fork PRs (free, and a stranger's
 #     code never reaches a machine of ours); (2) the self-hosted `rr-local` Mac when it is online and idle; (3) the
@@ -226,6 +227,19 @@ jobs:
           # Invalidate on build configuration/dependency changes as well as caller-selected sources.
           # Keep project-specific assets/generators in cache-key-files; there is no universal build-input list.
           key: build-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.node.outputs.node-version }}-${{ hashFiles(inputs.cache-key-files, '**/package.json', '**/package-lock.json', '**/npm-shrinkwrap.json', '**/tsconfig*.json', '**/*config.*', inputs.node-version-file) }}
+      # ESLint and tsc keep per-file results (content hashes, .tsbuildinfo), so a run only re-checks what changed since
+      # the cached run (RRDPLAT-170, RRDPLAT-172). The key follows the lockfile, the lint and type-check configs and the
+      # Node version, so an upgrade of any of them starts from nothing; stale entries inside a restored cache are
+      # ignored by the tools themselves (content strategy). Pull requests lint only changed files (buildproveship-hooks
+      # lint); main, merge-queue and nightly runs lint everything.
+      - name: Restore lint and type-check caches
+        if: ${{ steps.diff.outputs.docs_only != 'true' }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .cache/eslint
+            .cache/tsc
+          key: lint-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.node.outputs.node-version }}-${{ hashFiles('**/package-lock.json', '**/npm-shrinkwrap.json', '**/eslint.config.*', '**/tsconfig*.json', 'buildproveship-guardrails.json', inputs.node-version-file) }}
       - name: Install dependencies
         if: ${{ steps.diff.outputs.docs_only != 'true' }}
         env:

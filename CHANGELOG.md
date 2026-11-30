@@ -1,6 +1,17 @@
 # Changelog
 
-## Unreleased
+## 10.0.0 (2026-11-30)
+
+Breaking: three new error-level guardrails rules. Adopting repos fix the findings or allowlist them with a reason;
+counts per repo are in the release PR (RRDPLAT-169 to 173, CI time and memory).
+
+- Guardrails `tsconfig-copies-base` (every tsconfig extends `@buildproveship/config/tsconfig.json`), `eslint-many-projects`
+  (one TypeScript program for lint) and `check-runs-twice` (each check runs once per pull request).
+- `buildproveship-hooks lint`: cached ESLint; a pull request lints only changed files, main, merge queue and nightly
+  lint everything. `buildproveship-hooks affected` and the `@buildproveship/config/affected` export: tests and tsconfig
+  projects a change can reach through imports.
+- The shared `ci` job restores `.cache/eslint` and `.cache/tsc`, keyed on the lockfile, the lint and tsconfig files and
+  the Node version.
 
 - knip runs with `KNIP_DISABLE_RAW_TRANSFER=1` (set by `buildproveship-guardrails` and by the shared `ci` job): its
   raw-transfer buffer needs about 6 GiB of virtual memory and a 4 GB runner refused it ("Array buffer allocation

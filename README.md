@@ -119,6 +119,20 @@ A change that touches only `*.md`, `docs/` or `LICENSE` skips type-check and tes
 
 `npx buildproveship-hooks verify` runs `npm run check`, the same command CI runs.
 
+Cheaper CI checks (RRDPLAT-169 to 173):
+
+- `npx buildproveship-hooks lint [eslint args]` is the repo's `lint` script. It keeps ESLint's cache in `.cache/eslint/`
+  (add `.cache/` to `.gitignore`; the shared `ci` job restores it between runs). On a pull request
+  (`GITHUB_EVENT_NAME=pull_request`) it lints only the files the PR changes against `origin/<base>`, and everything when
+  a config, lockfile or tsconfig changed; on `main`, in the merge queue, nightly and locally it lints everything.
+  `BPS_LINT_SCOPE=full|changed` overrides the default.
+- `npx buildproveship-hooks affected tests` prints the test files, and `affected projects <tsconfig…>` the tsconfig
+  projects, that a PR's changes can reach through the import graph (TypeScript's own resolver, so `paths` and workspace
+  packages count). Import `@buildproveship/config/affected` to build a repo's own `test:affected`.
+- Keep `.cache/tsc/` for `tsc --incremental --tsBuildInfoFile .cache/tsc/<name>.tsbuildinfo`; the `ci` job caches it too.
+- Guardrails `tsconfig-copies-base`, `eslint-many-projects` and `check-runs-twice` fail a repo that copies the strict base,
+  builds several lint programs, or runs a check the shared workflow already runs.
+
 `npx buildproveship-hooks verify-clean` checks committed `HEAD` in a disposable local clone: normal `npm ci`
 (including lifecycle scripts), then `npm run check`. It requires a committed npm lockfile. Dependencies and generated
 outputs must be produced by those ordinary commands; it does not borrow the caller's `node_modules`, ignored output

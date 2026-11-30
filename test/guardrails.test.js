@@ -216,7 +216,7 @@ describe("buildproveship-guardrails rules", () => {
     const hits = await rulesHit({
       "tsconfig.json": `{
   // comments are allowed
-  "compilerOptions": {
+  "extends": "@buildproveship/config/tsconfig.json", "compilerOptions": {
     "strict": false,
     "paths": { "@x/y": ["node_modules/@x/y/dist/src/index.d.ts"], "@ok/*": ["src/*"] },
   },
