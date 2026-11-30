@@ -2,7 +2,8 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { run, reportTime } from "./run.js";
+import { check } from "../guardrails/index.js";
+import { capture, run, reportTime } from "./run.js";
 
 const require = createRequire(import.meta.url);
 const SHARED_CONFIG = fileURLToPath(
@@ -22,11 +23,30 @@ function hasOwnLintStagedConfig(root) {
   );
 }
 
+/** The staged files, deleted ones left out. @param {string} root */
+function stagedFiles(root) {
+  const diff = capture(
+    "git",
+    [
+      "diff",
+      "--cached",
+      "--name-only",
+      "--no-renames",
+      "--diff-filter=d",
+      "-z",
+    ],
+    { cwd: root },
+  );
+  return diff.stdout.split("\0").filter(Boolean);
+}
+
 /**
- * lint-staged (lint and format the staged files), then gitleaks on the staged diff.
+ * lint-staged (lint, auto-fix and format the staged files), then the static guardrails on the staged files, then
+ * gitleaks on the staged diff. The guardrails step catches, before the commit exists, what ESLint cannot fix: a long
+ * string written twice, an old brand name in any file type, a diff without the merge base (RRDPLAT-180).
  * @param {string} root the repo root
  */
-export function preCommit(root) {
+export async function preCommit(root) {
   const startedAt = Date.now();
   const configArgs =
     existsSync(join(root, "package.json")) && hasOwnLintStagedConfig(root)
@@ -38,6 +58,12 @@ export function preCommit(root) {
     { cwd: root },
   );
   if (lintStaged !== 0) return lintStaged;
+  const staged = stagedFiles(root);
+  if (staged.length > 0) {
+    console.log("▷ buildproveship-guardrails --static (staged files)");
+    const guards = await check(root, { staticOnly: true, only: staged });
+    if (guards !== 0) return guards;
+  }
   // `gitleaks git --staged` replaces the deprecated `gitleaks protect --staged`.
   const leaks = run(
     "gitleaks",

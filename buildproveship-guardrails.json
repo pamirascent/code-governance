@@ -80,6 +80,18 @@
       "path": "test/ci-rules.test.js",
       "max": 1,
       "reason": "The test feeds a deliberate XML-shaped regex to the hand-written-xml-parser rule to prove it is tested up to 2,000 characters"
+    },
+    {
+      "rule": "diff-without-merge-base",
+      "path": "test/ci-rules.test.js",
+      "max": 4,
+      "reason": "The tests feed deliberate two-tip diffs to the diff-without-merge-base rule"
+    },
+    {
+      "rule": "diff-without-merge-base",
+      "path": "test/hooks.test.js",
+      "max": 1,
+      "reason": "The pre-commit test stages around a deliberate two-tip diff already on main to prove it does not block"
     }
   ]
 }

@@ -32,7 +32,7 @@ switch (command) {
     process.exitCode = install(process.cwd());
     break;
   case "pre-commit":
-    process.exitCode = preCommit(root);
+    process.exitCode = await preCommit(root);
     break;
   case "commit-msg":
     process.exitCode = commitMsg(rest[0] ?? ".git/COMMIT_EDITMSG");

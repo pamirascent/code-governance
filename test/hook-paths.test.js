@@ -21,7 +21,9 @@ test("installed hooks run through Git with spaces and shell characters in packag
   mkdirSync(root);
   mkdirSync(pkg);
   const repo = join(import.meta.dirname, "..");
-  cpSync(join(repo, "hooks"), join(pkg, "hooks"), { recursive: true });
+  // The pre-commit hook runs the guardrails, which read the published skill (RRDPLAT-180); the package ships all three.
+  for (const dir of ["hooks", "guardrails", "skill"])
+    cpSync(join(repo, dir), join(pkg, dir), { recursive: true });
   writeFileSync(join(pkg, "package.json"), '{"type":"module"}');
   symlinkSync(join(repo, "node_modules"), join(pkg, "node_modules"));
   writeFileSync(

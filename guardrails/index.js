@@ -285,14 +285,27 @@ export async function findAll(root, config = loadConfig(root)) {
 
 /**
  * Run every check against `root`. Returns the process exit code.
+ * `only` limits the report to findings about those files (the pre-commit hook passes the staged files): a finding in
+ * one of them, or one whose message names one of them (the first copy of a duplicated literal).
  *
  * @param {string} root
- * @param {{ staticOnly?: boolean }} [options]
+ * @param {{ staticOnly?: boolean; only?: string[] }} [options]
  */
 export async function check(root, options = {}) {
   const config = loadConfig(root);
   const findings = await findAll(root, config);
-  const { reported, allowed } = applyAllowlist(findings, config.allow ?? []);
+  const { only } = options;
+  const { reported: all, allowed } = applyAllowlist(
+    findings,
+    config.allow ?? [],
+  );
+  const reported = only
+    ? all.filter(
+        (f) =>
+          only.includes(f.path) ||
+          only.some((path) => f.message.includes(`${path}:`)),
+      )
+    : all;
   for (const f of reported) {
     console.log(
       `${f.path}${f.line > 0 ? `:${String(f.line)}` : ""}  ${f.rule}  ${f.message}`,
