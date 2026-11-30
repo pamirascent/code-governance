@@ -1,5 +1,11 @@
 # Changelog
 
+## 10.1.0 (2026-11-30)
+
+- `@buildproveship/config/lint` exports `filesToLint(root, env, files)`, `lintScope`, `lintTargets` and `CACHE_LOCATION`,
+  so a repo that runs ESLint itself (one process per TypeScript program) gets the same cached, changed-files-on-a-pull-request
+  scope as `buildproveship-hooks lint` without copying it (RRDPLAT-170).
+
 ## 10.0.0 (2026-11-30)
 
 Breaking: three new error-level guardrails rules. Adopting repos fix the findings or allowlist them with a reason;

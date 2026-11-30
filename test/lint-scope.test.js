@@ -9,7 +9,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { CACHE_LOCATION, lintScope, lintTargets } from "../hooks/lint.js";
+import {
+  CACHE_LOCATION,
+  filesToLint,
+  lintScope,
+  lintTargets,
+} from "../hooks/lint.js";
 
 const cli = fileURLToPath(new URL("../hooks/cli.js", import.meta.url));
 const fixtureRoot = mkdtempSync(join(tmpdir(), "config-lint-"));
@@ -110,5 +115,38 @@ describe("buildproveship-hooks lint", () => {
       assert.match(output(result), /old\.js/);
     }
     assert.ok(existsSync(join(root, CACHE_LOCATION)));
+  });
+});
+
+describe("filesToLint", () => {
+  const all = ["new.js", "old.js", "other/a.ts"];
+  const pr = { GITHUB_EVENT_NAME: "pull_request" };
+
+  test("a pull request keeps only the files it changed", () => {
+    assert.deepEqual(filesToLint(repoWithBranch("new.js"), pr, all), [
+      "new.js",
+    ]);
+  });
+
+  test("a pull request that changes nothing lintable keeps nothing", () => {
+    assert.deepEqual(filesToLint(repoWithBranch("README.md"), pr, all), []);
+  });
+
+  test("a changed config keeps every file", () => {
+    assert.deepEqual(
+      filesToLint(repoWithBranch("tsconfig.web.json"), pr, all),
+      all,
+    );
+  });
+
+  test("main, nightly and a repo without origin/main keep every file", () => {
+    assert.deepEqual(
+      filesToLint(repoWithBranch("new.js"), { GITHUB_EVENT_NAME: "push" }, all),
+      all,
+    );
+    assert.deepEqual(
+      filesToLint(mkdtempSync(join(fixtureRoot, "x-")), pr, all),
+      all,
+    );
   });
 });

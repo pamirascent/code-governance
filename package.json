@@ -1,6 +1,6 @@
 {
   "name": "@buildproveship/config",
-  "version": "10.0.0",
+  "version": "10.1.0",
   "description": "Shared ESLint flat config, Prettier config, strict tsconfig base, Renovate preset, the buildproveship-guardrails checker and the buildproveship-code-quality skill for BuildProveShip repos.",
   "license": "Apache-2.0",
   "type": "module",
@@ -58,6 +58,10 @@
       "default": "./guardrails/index.js"
     },
     "./guardrails/config.schema.json": "./guardrails/config.schema.json",
+    "./lint": {
+      "types": "./types/hooks/lint.d.ts",
+      "default": "./hooks/lint.js"
+    },
     "./affected": {
       "types": "./types/hooks/affected.d.ts",
       "default": "./hooks/affected.js"

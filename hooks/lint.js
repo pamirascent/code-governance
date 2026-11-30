@@ -44,6 +44,26 @@ export function lintTargets(scope, changed) {
 }
 
 /**
+ * Narrow a repo's own list of lintable files to what this run must lint. For repos that run ESLint themselves (for
+ * example one process per TypeScript program) instead of `buildproveship-hooks lint`: a pull request keeps only the
+ * files it changed, and everything stays when a config, lockfile or tsconfig changed or the changes cannot be listed.
+ * @param {string} root the repo root
+ * @param {NodeJS.ProcessEnv} env
+ * @param {string[]} files repo-relative files the repo would lint in a full run
+ * @returns {string[]}
+ */
+export function filesToLint(root, env, files) {
+  if (lintScope(env) === "full") return files;
+  const result = changedFiles(root, env);
+  if ("error" in result) return files;
+  const targets = lintTargets("changed", result.files);
+  if (targets === undefined) return [];
+  if (targets[0] === ".") return files;
+  const changed = new Set(targets);
+  return files.filter((file) => changed.has(file));
+}
+
+/**
  * Lint with a persistent cache. The cache folder is restored between CI runs by reusable-ci.yml.
  * @param {string} root the repo root
  * @param {NodeJS.ProcessEnv} env
