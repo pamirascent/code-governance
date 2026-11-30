@@ -527,9 +527,10 @@ test("the reusable CI workflow keeps fork PRs off the self-hosted runner and ski
   );
 });
 
-test("the nightly workflow never runs for pull requests", () => {
+test("the manual E2E workflow runs only by hand, never for pull requests, pushes or a schedule", () => {
   const nightly = workflow(".github/workflows/reusable-nightly.yml");
-  assert.match(nightly.jobs["e2e"]?.if ?? "", /schedule/);
+  assert.match(nightly.jobs["e2e"]?.if ?? "", /workflow_dispatch/);
+  assert.doesNotMatch(nightly.jobs["e2e"]?.if ?? "", /schedule|push/);
   assert.doesNotMatch(nightly.jobs["e2e"]?.if ?? "", /pull_request/);
   assert.equal(nightly.jobs["e2e"]?.["runs-on"], "${{ inputs.runner }}");
 });

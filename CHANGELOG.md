@@ -1,5 +1,15 @@
 # Changelog
 
+## 13.2.0 (2026-11-30)
+
+E2E runs only by hand, during testing cycles and for E2E tickets (owner rule, 30 Nov 2026). No new consumer rule.
+
+- `reusable-nightly.yml` and `templates/workflows/nightly.yml` take `workflow_dispatch` only; a caller that still schedules
+  it gets a skipped job. Remove the `schedule` from your copy.
+- `check-workflow-cost` (this repo's own workflows) fails a `schedule` trigger that is not on its allowlist with a reason
+  (`secret-expiry.yml`, `infra-drift.yml`) and an E2E workflow on `push` or `pull_request`.
+- Owner rule text and a code-quality skill row; README updated.
+
 ## 13.1.0 (2026-11-30)
 
 CI audit items (RRDPLAT-136); no new error-level rules.
