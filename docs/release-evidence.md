@@ -29,6 +29,11 @@ JSON. It does not run consumers, fetch logs, publish, create tags, or change CI.
 check; the required release gate described below reuses it for stricter releases. Recollect evidence if the candidate changes; never backfill
 missing historical measurements with guessed counts. Consumer fixes and adoption remain separate work.
 
+**The merge queue squashes the release PR**, so a candidate commit from the PR branch no longer exists on `main`
+and the release fails at `git rev-parse`. After the PR merges, set `candidateCommit` (and the `config` row's `commit`)
+to the squash commit on `main`, whose rule code and version are the measured ones, in a follow-up PR that changes only
+`release-plan.json`, then tag the merge commit of that PR (12.0.0 failed this way on 30 Nov 2026).
+
 ## Required future release declaration
 
 The release workflow runs `npm run release:check` before its existing checks and publish step.
