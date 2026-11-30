@@ -50,6 +50,9 @@ function handWrittenXmlParser(repo) {
     {
       rule: "hand-written-xml-parser",
       pattern: xmlRegexPattern,
+      // A hand-written parser regex is short; the pattern backtracks cubically on the 35,000-character lines of
+      // generated validators (buildproveship's guardrails run hung for minutes on them, RRDPLAT-169).
+      maxLineLength: 2000,
       message:
         "regex-built XML parsing: use a maintained parser such as fast-xml-parser or sax",
     },

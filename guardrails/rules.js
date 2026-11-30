@@ -75,7 +75,8 @@ export function matches(path, globs) {
  *
  * @param {RepoFiles} repo
  * @param {string | string[]} globs
- * @param {{ rule: string; pattern: RegExp; message: string }[]} patterns
+ * @param {{ rule: string; pattern: RegExp; message: string; maxLineLength?: number }[]} patterns `maxLineLength`: lines
+ *   longer than this are not tested (a pattern with several `[^\n]*` backtracks cubically on a generated 35,000-character line)
  * @returns {Finding[]}
  */
 export function scanLines(repo, globs, patterns) {
@@ -86,7 +87,9 @@ export function scanLines(repo, globs, patterns) {
   )) {
     const lines = repo.read(path).split("\n");
     lines.forEach((text, index) => {
-      for (const { rule, pattern, message } of patterns) {
+      for (const { rule, pattern, message, maxLineLength } of patterns) {
+        if (maxLineLength !== undefined && text.length > maxLineLength)
+          continue;
         if (pattern.test(text)) {
           findings.push({ rule, path, line: index + 1, message, text });
         }

@@ -74,6 +74,12 @@
       "rule": "tsconfig-copies-base",
       "path": "test/fixtures/**",
       "reason": "Fixture projects for the ESLint tests; they stand in for a consumer's tsconfig"
+    },
+    {
+      "rule": "hand-written-xml-parser",
+      "path": "test/ci-rules.test.js",
+      "max": 1,
+      "reason": "The test feeds a deliberate XML-shaped regex to the hand-written-xml-parser rule to prove it is tested up to 2,000 characters"
     }
   ]
 }

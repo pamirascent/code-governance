@@ -126,6 +126,9 @@ Cheaper CI checks (RRDPLAT-169 to 173):
   (`GITHUB_EVENT_NAME=pull_request`) it lints only the files the PR changes against `origin/<base>`, and everything when
   a config, lockfile or tsconfig changed; on `main`, in the merge queue, nightly and locally it lints everything.
   `BPS_LINT_SCOPE=full|changed` overrides the default.
+- A repo that runs ESLint itself (for example one process per TypeScript program) imports `filesToLint(root, process.env, files)`
+  from `@buildproveship/config/lint` to apply the same scope, and passes `--cache --cache-location .cache/eslint/
+--cache-strategy content`.
 - `npx buildproveship-hooks affected tests` prints the test files, and `affected projects <tsconfig…>` the tsconfig
   projects, that a PR's changes can reach through the import graph (TypeScript's own resolver, so `paths` and workspace
   packages count). Import `@buildproveship/config/affected` to build a repo's own `test:affected`.
