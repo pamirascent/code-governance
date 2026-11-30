@@ -5,7 +5,7 @@
   "rationale": "13.0.0 adds the error-level guardrail diff-without-merge-base and runs the static guardrails in the shared pre-commit hook on staged files, so the 30 Nov 2026 repeat failures (duplicated long literals, brand literals, diffs that count main's commits as the PR's) are caught before a commit exists. The one consumer finding, buildproveship scripts/verify-local.sh:34, is fixed by buildproveship PR 825.",
   "evidence": {
     "baseCommit": "f7e6c9859dc95f0732214d508d8f0ef14d060016",
-    "candidateCommit": "81b51c5096c91e56810cee692cb00f42d31cb228",
+    "candidateCommit": "373732c05517a212d0dbff22782125dc8bd7cd80",
     "newRules": ["diff-without-merge-base"],
     "consumers": [
       {
@@ -91,8 +91,8 @@
       },
       {
         "name": "config",
-        "commit": "81b51c5096c91e56810cee692cb00f42d31cb228",
-        "command": "node guardrails/cli.js --static (candidate) in a checkout of origin/main",
+        "commit": "373732c05517a212d0dbff22782125dc8bd7cd80",
+        "command": "node guardrails/cli.js --static on main at the squash commit",
         "evidenceUrl": "https://github.com/pamirascent/code-governance/pull/146",
         "counts": {
           "diff-without-merge-base": 0
