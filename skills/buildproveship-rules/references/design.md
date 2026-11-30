@@ -49,6 +49,10 @@ review, Actual and Expected in Dark and Light) and the app's browser tests.
 
 ## Say it once
 
+- 2026-11-30: The logo appears once per screen (the top bar); value panels and cards never repeat it. No developer
+  notes in user copy ("illustration, not live results") (RRDSCRUM-900).
+- 2026-11-30: An environment or mode state ("Preview · Execution disabled") is a pill in the top bar beside the
+  theme choice, never a loose sentence above the page (RRDSCRUM-902).
 - 2026-11-29: Each piece of context appears once on a screen: no title or product repeated in the eyebrow, no group
   label repeated in its rows, no list shown twice (pills, then the same words in a table), no sentence repeated in a
   card and a side panel. A heading under a switcher names the chosen option only (RRDSCRUM-785, 794, 856, 869).
@@ -78,6 +82,8 @@ review, Actual and Expected in Dark and Light) and the app's browser tests.
 - 2026-11-29: A wizard step shows a stepper in its header (done steps checked, the current one highlighted, later
   ones plain), with no numbered subheading repeating the title. Any sequence is numbered, joined by one centred
   connector and an ordered list for screen readers (RRDSCRUM-791, 856).
+- 2026-11-30: A one-step flow (sign in) shows no stepper or progress rail; account screens are one card (the form,
+  one value panel) under the top bar (RRDSCRUM-898).
 - 2026-11-29: Every "X of Y" has a progress bar with the same numbers; a staged job shows its step ("step 3 of 5")
   (RRDSCRUM-856).
 - 2026-11-29: A busy button shows a spinner inside it and says what is happening once; a loading state shows a
@@ -85,6 +91,9 @@ review, Actual and Expected in Dark and Light) and the app's browser tests.
 
 ## States and forms
 
+- 2026-11-30: Every sign-in offers a way to get an account (a Sign in / Create account switch; where sign-up is off it
+  says how to request access). A sign-in field says what it accepts ("Email or username", placeholder
+  name@company.com) and "Forgot password?" sits at the right of the Password label (RRDSCRUM-899, 901).
 - 2026-11-29: Every state keeps the screen's frame: heading, mode switcher, field labels and placeholders. Only the
   message and the part it is about change (RRDSCRUM-869).
 - 2026-11-29: A failed load hides what it could not load and offers Try again (RRDSCRUM-869).
