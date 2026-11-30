@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { branchNameError, isAllowedBranch } from "./branch-name.js";
 import { isDocsOnly } from "./paths.js";
 import { capture, reportTime, run, withoutGitEnv } from "./run.js";
 
@@ -27,8 +28,8 @@ export function prePush(root, refs) {
     .split("\n")
     .filter(Boolean)
     .map((line) => {
-      const [, localSha = "", remoteRef = ""] = line.split(" ");
-      return { localSha, remoteRef };
+      const [, localSha = "", remoteRef = "", remoteSha = ""] = line.split(" ");
+      return { localSha, remoteRef, remoteSha };
     });
 
   if (pushes.some((push) => push.remoteRef === "refs/heads/main")) {
@@ -40,6 +41,20 @@ export function prePush(root, refs) {
 
   const toCheck = pushes.filter((push) => !ZERO_SHA.test(push.localSha)); // all-zero sha = branch deletion
   if (toCheck.length === 0) return 0;
+
+  // Only a branch new to the remote (all-zero remote sha) must follow the Jira naming, so branches pushed before the
+  // rule keep working (RRDPLAT-181).
+  for (const { remoteRef, remoteSha } of toCheck) {
+    const branch = remoteRef.replace(/^refs\/heads\//, "");
+    if (
+      remoteRef.startsWith("refs/heads/") &&
+      ZERO_SHA.test(remoteSha) &&
+      !isAllowedBranch(branch)
+    ) {
+      console.error(`pre-push: ${branchNameError(branch)}`);
+      return 1;
+    }
+  }
 
   // Fetch first: the rebase check is only true against the latest main.
   const fetched = run("git", ["fetch", "--quiet", "origin", "main"], {

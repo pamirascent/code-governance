@@ -226,7 +226,7 @@ test("commit-msg blocks a subject with no Jira key", () => {
 
 test("pre-push blocks a branch that is behind the latest origin/main, then passes once rebased", () => {
   const { work, clone } = makeRepo();
-  git(work, "checkout", "--quiet", "-b", "feature");
+  git(work, "checkout", "--quiet", "-b", "feature/RRDPLAT-1-feature");
   write(work, "feature.js", "export const a = 1;\n");
   git(work, "add", ".");
   git(work, "commit", "--quiet", "-m", "RRDPLAT-104: feature");
@@ -237,13 +237,17 @@ test("pre-push blocks a branch that is behind the latest origin/main, then passe
   git(other, "commit", "--quiet", "-m", "RRDPLAT-1: other");
   git(other, "push", "--quiet", "origin", "main");
 
-  const stale = runHook(work, "pre-push", { input: pushLine(work, "feature") });
+  const stale = runHook(work, "pre-push", {
+    input: pushLine(work, "feature/RRDPLAT-1-feature"),
+  });
   assert.notEqual(stale.status, 0);
   assert.match(stale.output, /not rebased on the latest origin\/main/);
 
   git(work, "rebase", "--quiet", "origin/main");
   assert.equal(
-    runHook(work, "pre-push", { input: pushLine(work, "feature") }).status,
+    runHook(work, "pre-push", {
+      input: pushLine(work, "feature/RRDPLAT-1-feature"),
+    }).status,
     0,
   );
 });
@@ -303,26 +307,26 @@ test("pre-push blocks a failing affected test and a failing type-check, and skip
     );
 
   const failing = runHook(work, "pre-push", {
-    input: branchWith("broken", "src/broken.js"),
+    input: branchWith("feature/RRDPLAT-1-broken", "src/broken.js"),
   });
   assert.notEqual(failing.status, 0);
   assert.match(failing.output, /test:affected/);
 
   // Git gives hooks GIT_DIR; the repo's test script must not see it (it would point temporary repos at this one).
   const fine = runHook(work, "pre-push", {
-    input: branchWith("fine", "src/ok.js"),
+    input: branchWith("feature/RRDPLAT-1-fine", "src/ok.js"),
     env: { ...cleanEnv(), GIT_DIR: join(work, ".git") },
   });
   assert.equal(fine.status, 0, fine.output);
 
   const typeError = runHook(work, "pre-push", {
-    input: pushLine(work, "fine"),
+    input: pushLine(work, "feature/RRDPLAT-1-fine"),
     env: { ...cleanEnv(), FAIL_TYPECHECK: "1" },
   });
   assert.notEqual(typeError.status, 0);
   assert.match(typeError.output, /typecheck/);
 
-  const docs = branchWith("docs", "README.md");
+  const docs = branchWith("feature/RRDPLAT-1-docs", "README.md");
   assert.equal(
     runHook(work, "pre-push", {
       input: docs,
@@ -336,7 +340,7 @@ test("pre-push treats a rename out of source as a source change", () => {
   const { work } = makeScriptedRepo({
     "src/broken.js": "export const a = 1;\n",
   });
-  const input = branchWithChange(work, "move", () => {
+  const input = branchWithChange(work, "feature/RRDPLAT-1-move", () => {
     mkdirSync(join(work, "docs"));
     git(work, "mv", "src/broken.js", "docs/broken.js");
   });
@@ -350,7 +354,7 @@ test("pre-push treats a rename out of source as a source change", () => {
 
 test("pre-push passes file names exactly, including non-ASCII ones", () => {
   const { work } = makeScriptedRepo();
-  const input = branchWithChange(work, "accent", () =>
+  const input = branchWithChange(work, "feature/RRDPLAT-1-accent", () =>
     write(work, "src/café.js", "export const a = 1;\n"),
   );
   const result = runHook(work, "pre-push", { input });
@@ -359,10 +363,10 @@ test("pre-push passes file names exactly, including non-ASCII ones", () => {
 
 test("pre-push only vouches for the checked-out commit", () => {
   const { work } = makeScriptedRepo();
-  const first = branchWithChange(work, "first", () =>
+  const first = branchWithChange(work, "feature/RRDPLAT-1-first", () =>
     write(work, "src/a.js", "export const a = 1;\n"),
   );
-  branchWithChange(work, "second", () =>
+  branchWithChange(work, "feature/RRDPLAT-1-second", () =>
     write(work, "src/b.js", "export const b = 1;\n"),
   );
   // `first` is pushed while `second` is checked out: the scripts would test the wrong code.
@@ -375,14 +379,16 @@ test("pre-push only vouches for the checked-out commit", () => {
     "package.json",
     `${readFileSync(join(work, "package.json"), "utf8")}\n`,
   );
-  const dirty = runHook(work, "pre-push", { input: pushLine(work, "second") });
+  const dirty = runHook(work, "pre-push", {
+    input: pushLine(work, "feature/RRDPLAT-1-second"),
+  });
   assert.notEqual(dirty.status, 0);
   assert.match(dirty.output, /uncommitted changes/);
 });
 
 test("pre-push fails when Git cannot inspect status or changed files", () => {
   const { work } = makeScriptedRepo();
-  const input = branchWithChange(work, "inspection", () =>
+  const input = branchWithChange(work, "feature/RRDPLAT-1-inspection", () =>
     write(work, "src/a.js", "export const a = 1;\n"),
   );
   const bin = join(work, "fake-bin");
@@ -663,4 +669,23 @@ test("the reusable CI workflow checks out full history so origin/main exists for
   );
   assert.equal(checkout?.with?.["fetch-depth"], 0);
   assert.equal(checkout?.with?.["persist-credentials"], false);
+});
+
+test("pre-push blocks a new branch not named after its Jira ticket, and lets existing and bot branches through", () => {
+  const { work } = makeRepo();
+  const head = git(work, "rev-parse", "HEAD");
+  /** @param {string} branch @param {string} remoteSha */
+  const push = (branch, remoteSha) =>
+    runHook(work, "pre-push", {
+      input: `refs/heads/${branch} ${head} refs/heads/${branch} ${remoteSha}\n`,
+    });
+
+  const unnamed = push("claude/fix-things", ZERO);
+  assert.notEqual(unnamed.status, 0);
+  assert.match(unnamed.output, /not named after its Jira ticket/);
+
+  // A branch already on the remote was pushed before the rule (RRDPLAT-181), so it keeps working.
+  assert.equal(push("claude/fix-things", head).status, 0);
+  assert.equal(push("renovate/node-24.x", ZERO).status, 0);
+  assert.equal(push("feature/RRDSCRUM-99-demo", ZERO).status, 0);
 });

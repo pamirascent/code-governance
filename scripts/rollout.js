@@ -30,8 +30,8 @@ import {
 } from "./managed-workflow.js";
 
 const CONFIG_ROOT = fileURLToPath(new URL("../", import.meta.url));
-const BRANCH = "RRDPLAT-105-shared-hooks-and-ci";
-const DELIVERY_BRANCH = "RRDPLAT-103-delivery-rules";
+const BRANCH = "feature/RRDPLAT-105-shared-hooks-and-ci";
+const DELIVERY_BRANCH = "feature/RRDPLAT-103-delivery-rules";
 const AGENTS_MARKER = "## Local hooks and CI";
 const INSTALL_HOOKS = ["--no-install", "buildproveship-hooks", "install"];
 
@@ -98,7 +98,7 @@ function agentsNote(repo, ignoreScripts) {
       : "- `npm install` installs the hooks through the `prepare` script.",
     `- CI is one required check, \`ci\`, from the reusable workflow in \`pamirascent/code-governance\`; it runs \`${repo.checkCommand ?? "npm run check"}\`. Run the same command locally before you push.`,
     "- Workflows run on the self-hosted `rr-local` runner, the reusable workflow's default.",
-    "- An org ruleset requires `ci` on a branch up to date with `main`. Agents may merge their own PR once `ci` is green.",
+    "- Work on a branch named after its Jira ticket, for example `feature/RRDSCRUM-99-demo` (`ci` and pre-push check it). `main` takes only pull requests through the merge queue, which runs `ci` on the result, with no bypass. Agents may merge their own PR once `ci` is green.",
   ];
   return `${lines.join("\n")}\n`;
 }
