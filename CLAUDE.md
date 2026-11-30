@@ -23,7 +23,7 @@ The check command is `npm run check`; it runs `npm run check:guardrails`, which 
 
 ## Working here
 
-- Branches are named after their Jira ticket (`feature/RRDPLAT-181-protect-main`); `ci` and pre-push check it (`hooks/branch-name.js`, the same patterns as the step in `reusable-ci.yml` and `reusable-branch-name.yml`).
+- Branches are named after their Jira ticket (`feature/RRDPLAT-181-protect-main`); `ci` and pre-push check it (`hooks/branch-name.js`, the same patterns as the step in `reusable-ci.yml`, `reusable-branch-name.yml` and `pr.yml`).
 - Git hooks (`.husky/`, from `hooks/`) run on every commit and push. Never use `--no-verify`, never edit a hook to get past it, never push to `main`.
 - The skill's source is `skill/buildproveship-code-quality/`. Edit it there, then run `node guardrails/cli.js sync` so
   this repo's own copy under `skills/` matches; consumers get it with `npx buildproveship-guardrails sync` after

@@ -25,12 +25,16 @@ const ciStep = workflow("reusable-ci.yml").jobs.ci.steps.find(isBranchStep);
 const sharedStep = workflow("reusable-branch-name.yml").jobs[
   "branch-name"
 ].steps.find(isBranchStep);
+const ownStep = workflow("pr.yml").jobs.ci.steps.find(isBranchStep);
 
-test("both workflows run the same branch-name script, with the hook's patterns and cut-off", () => {
+test("all three workflows run the same branch-name script, with the hook's patterns and cut-off", () => {
   assert.ok(ciStep, "reusable-ci.yml has the branch-name step");
   assert.ok(sharedStep, "reusable-branch-name.yml has the branch-name step");
-  assert.equal(ciStep.run, sharedStep.run);
-  assert.deepEqual(ciStep.env, sharedStep.env);
+  assert.ok(ownStep, "this repo's pr.yml has the branch-name step");
+  for (const step of [sharedStep, ownStep]) {
+    assert.equal(step.run, ciStep.run);
+    assert.deepEqual(step.env, ciStep.env);
+  }
   assert.ok(ciStep.run.includes(`pattern='${BRANCH_PATTERN}'`));
   assert.ok(ciStep.run.includes(`exempt='${EXEMPT_PATTERN}'`));
   assert.ok(ciStep.run.includes(`cutoff='${GRANDFATHER_CUTOFF}'`));

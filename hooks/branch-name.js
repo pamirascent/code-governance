@@ -1,7 +1,7 @@
 /**
  * Branch names follow the Jira ticket (owner rule, 30 Nov 2026, RRDPLAT-181): `feature/RRDSCRUM-99-demo`, with
  * `bugfix/` and `hotfix/` for the other branch types Jira offers. The same three values are written into the shell
- * step of reusable-ci.yml and reusable-branch-name.yml; test/branch-name.test.js fails if any copy differs.
+ * step of reusable-ci.yml, reusable-branch-name.yml and pr.yml; test/branch-name.test.js fails if any copy differs.
  */
 
 /** A Jira branch: type, ticket key, then an optional slug. */

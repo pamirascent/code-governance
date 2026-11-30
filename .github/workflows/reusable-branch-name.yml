@@ -11,9 +11,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
-      # Branch names follow the Jira ticket (owner rule, 30 Nov 2026, RRDPLAT-181). The same step is in
-      # reusable-ci.yml and reusable-branch-name.yml, with the patterns of hooks/branch-name.js (test/branch-name.test.js
-      # fails if they differ). Only pull requests are checked: the merge queue and main reuse the PR's branch.
+      # Branch names follow the Jira ticket (owner rule, 30 Nov 2026, RRDPLAT-181). The same step is in reusable-ci.yml,
+      # reusable-branch-name.yml and pr.yml, with the patterns of hooks/branch-name.js (test/branch-name.test.js fails if
+      # they differ). Only pull requests are checked: the merge queue and main reuse the PR's branch.
       - name: Branch name follows Jira
         shell: bash
         env:
