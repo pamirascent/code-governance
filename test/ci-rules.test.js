@@ -153,3 +153,20 @@ test("every rule ci-rules.js emits can be allowlisted", () => {
   assert.deepEqual(new Set(emitted), rules);
   for (const rule of emitted) assert.ok(schema.includes(`"${rule}"`), rule);
 });
+
+test("hand-written-xml-parser tests lines up to 2,000 characters and skips longer generated ones (RRDPLAT-169)", async () => {
+  // buildproveship's generated validators hold a 1.5 MB line; the rule's pattern backtracks on lines like it, so a
+  // scan of that repo hung for minutes. A hand-written parser regex is short, so long lines are not tested.
+  const hit = "const re = /<item[^>]*>(.*?)<\\/item>/g;";
+  const root = await repo({
+    "src/short.ts": `${hit}\n`,
+    "src/long.ts": `${hit}${" ".repeat(2000)}\n`,
+  });
+  const found = (await findAll(root)).filter(
+    (f) => f.rule === "hand-written-xml-parser",
+  );
+  assert.deepEqual(
+    found.map((f) => `${f.path}:${String(f.line)}`),
+    ["src/short.ts:1"],
+  );
+});
