@@ -1,5 +1,14 @@
 # Changelog
 
+## 14.4.0 (2026-12-02)
+
+The `releaseready-code-quality` alias is gone (RRDSCRUM-944, Design Studio audit items 3 and 4). Routine release: no ESLint rule and no new
+error-level guardrails rule.
+
+- `buildproveship-guardrails sync` no longer writes `.claude/skills/releaseready-code-quality/SKILL.md`; it removes it with the old `skills/` copy.
+- `skill-drift` reports either leftover path. Run `npx buildproveship-guardrails sync` after upgrading.
+- Guard: `test/guardrails.test.js` "skill rename" proves sync removes both and skill-drift reports each one left over.
+
 ## 14.3.0 (2026-12-01)
 
 The deploy workflows move here, so continuous-deployment keeps only thin callers (owner ruling, 1 Dec 2026, RRDPLAT-187; stacked on 14.2.0).

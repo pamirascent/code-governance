@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { describe, test } from "node:test";
 import {
   applyAllowlist,
@@ -585,33 +585,26 @@ describe("buildproveship-guardrails rules", () => {
     );
   });
 
-  test("skill rename: sync removes the old copy and writes an alias stub; a leftover old copy is skill-drift", async () => {
+  test("skill rename: sync removes the old copy and its alias stub; either one left over is skill-drift", async () => {
     const root = await repo({
       "skills/releaseready-code-quality/SKILL.md": "old copy\n",
+      ".claude/skills/releaseready-code-quality/SKILL.md": "old stub\n",
     });
-    assert.equal(
-      existsSync(join(root, "skills/releaseready-code-quality")),
-      false,
+    const old = [".claude/skills", "skills"].map(
+      (d) => `${d}/releaseready-code-quality/SKILL.md`,
     );
-    assert.match(
-      readFileSync(
-        join(root, ".claude/skills/releaseready-code-quality/SKILL.md"),
-        "utf8",
-      ),
-      /renamed `buildproveship-code-quality`/,
-    );
-    assert.deepEqual(
-      (await findAll(root)).filter((f) => f.rule === "skill-drift"),
-      [],
-    );
-    mkdirSync(join(root, "skills/releaseready-code-quality"));
-    writeFileSync(join(root, "skills/releaseready-code-quality/SKILL.md"), "x");
-    assert.deepEqual(
+    for (const path of old) assert.equal(existsSync(join(root, path)), false);
+    const drift = async () =>
       (await findAll(root))
         .filter((f) => f.rule === "skill-drift")
-        .map((f) => f.path),
-      ["skills/releaseready-code-quality/SKILL.md"],
-    );
+        .map((f) => f.path)
+        .sort();
+    assert.deepEqual(await drift(), []);
+    for (const path of old) {
+      mkdirSync(dirname(join(root, path)), { recursive: true });
+      writeFileSync(join(root, path), "x");
+    }
+    assert.deepEqual(await drift(), old);
   });
 
   test("tracked-ds-store: fails on a tracked .DS_Store at any depth, not on an untracked or ignored one", async () => {
