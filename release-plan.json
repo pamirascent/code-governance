@@ -1,6 +1,6 @@
 {
-  "version": "13.4.0",
-  "baseCommit": "dff028db9590de5b41762e6cf80b6466d1b8ae89",
+  "version": "13.4.1",
+  "baseCommit": "b37294eff67ba4dad7708b6ad006ec1b97a0676c",
   "classification": "routine",
-  "rationale": "13.4.0 adds the owner's five guiding principles (1 Dec 2026, RRDSCRUM-929) to the top of the buildproveship-code-quality skill and a one-line pointer to them in the CLAUDE.md and AGENTS.md templates. Text only: no ESLint, guardrails, hook or workflow change, so no consumer goes red."
+  "rationale": "13.4.1 makes the suppression-without-reason / argv-index guardrail linear (RRDSCRUM-948): it parses only files that can hold a directive and finds line numbers once per file. Same findings on every input, so no consumer goes red; buildproveship's guardrails peak falls from 456-1500 MB to about 335 MB."
 }

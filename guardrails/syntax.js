@@ -15,6 +15,34 @@ function walk(node, visit) {
   ts.forEachChild(node, (child) => walk(child, visit));
 }
 
+/**
+ * Offset to 1-based line number for a text read many times: the line starts are found once and each lookup is a binary
+ * search, so a rule never copies the text up to every match (RRDSCRUM-948: that peaked guardrails at 1.5 GB).
+ *
+ * @param {string} text
+ * @returns {(offset: number) => number}
+ */
+export function lineLocator(text) {
+  const starts = [0];
+  for (
+    let at = text.indexOf("\n");
+    at !== -1;
+    at = text.indexOf("\n", at + 1)
+  ) {
+    starts.push(at + 1);
+  }
+  return (offset) => {
+    let low = 0;
+    let high = starts.length - 1;
+    while (low < high) {
+      const middle = (low + high + 1) >> 1;
+      if ((starts[middle] ?? 0) <= offset) low = middle;
+      else high = middle - 1;
+    }
+    return low + 1;
+  };
+}
+
 /** @param {string} source @param {string} path */
 export function commentsOf(source, path) {
   return Array.from(iterateComments(parse(source, path)), (comment) => ({
