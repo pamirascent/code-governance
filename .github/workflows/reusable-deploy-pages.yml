@@ -1,0 +1,105 @@
+# Builds a static site and deploys it to a Cloudflare Pages project, called from a repo's thin deploy workflow
+# (templates/workflows/deploy-pages.yml). Owner CI decision (1 Dec 2026, RRDPLAT-187): the coming-soon site deploy is one of the
+# few workflows a repo keeps, and it calls this one instead of keeping steps of its own. The caller passes
+# `secrets: inherit` (CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID) and sets its own triggers, `if` and concurrency.
+name: Reusable Cloudflare Pages deploy
+on:
+  workflow_call:
+    inputs:
+      project-name:
+        description: The Cloudflare Pages project.
+        type: string
+        required: true
+      directory:
+        description: The built site, relative to the repo root.
+        type: string
+        required: true
+      ref:
+        description: Commit to deploy; empty for the triggering commit.
+        type: string
+        default: ""
+      branch:
+        description: The Pages branch (main is the production branch of the project).
+        type: string
+        default: main
+      create-project:
+        description: Creates the Pages project first when it does not exist.
+        type: boolean
+        default: false
+      noindex:
+        description: Adds X-Robots-Tag noindex to the site's _headers (a staging site stays off search engines).
+        type: boolean
+        default: false
+      runner:
+        type: string
+        default: ubuntu-24.04
+      timeout-minutes:
+        type: number
+        default: 15
+      node-version-file:
+        type: string
+        default: .nvmrc
+      registry-scope:
+        type: string
+        default: "@buildproveship"
+      install-command:
+        type: string
+        default: npm ci --no-audit --no-fund
+      build-command:
+        type: string
+        default: npm run build
+      check-command:
+        description: Runs after the build, before the deploy (for example `npm run check:marketing`). Empty to skip.
+        type: string
+        default: ""
+    secrets:
+      CLOUDFLARE_API_TOKEN:
+        description: API token with Account > Cloudflare Pages > Edit.
+        required: true
+      CLOUDFLARE_ACCOUNT_ID:
+        required: true
+permissions:
+  contents: read
+  packages: read # the scope's packages are installed from GitHub Packages
+jobs:
+  deploy:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      PROJECT: ${{ inputs.project-name }}
+      SITE: ${{ inputs.directory }}
+      PAGES_BRANCH: ${{ inputs.branch }}
+      INSTALL: ${{ inputs.install-command }}
+      BUILD: ${{ inputs.build-command }}
+      CHECK: ${{ inputs.check-command }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: ${{ inputs.node-version-file }}
+          cache: npm
+          registry-url: https://npm.pkg.github.com
+          scope: ${{ inputs.registry-scope }}
+      - name: Install dependencies
+        env:
+          NODE_AUTH_TOKEN: ${{ github.token }}
+        run: eval "$INSTALL"
+      - name: Build
+        run: eval "$BUILD"
+      - name: Check the site
+        if: ${{ inputs.check-command != '' }}
+        run: eval "$CHECK"
+      - name: Keep the site off search engines
+        if: ${{ inputs.noindex }}
+        run: |
+          printf '  X-Robots-Tag: noindex, nofollow\n' >> "$SITE/_headers"
+      - name: Create the Pages project if it does not exist
+        if: ${{ inputs.create-project }}
+        run: npx --yes wrangler@4 pages project create "$PROJECT" --production-branch="$PAGES_BRANCH" || npx --yes wrangler@4 pages project list | grep -q "$PROJECT"
+      - name: Deploy to the Pages project
+        run: npx --yes wrangler@4 pages deploy "$SITE" --project-name="$PROJECT" --branch="$PAGES_BRANCH" --commit-dirty=true

@@ -16,13 +16,17 @@ const rules = new Set([
   "cache-not-restored",
   "bare-get-by-label",
   "diff-without-merge-base",
+  "thin-workflows",
 ]);
 
 /** @param {Record<string, string>} files */
 async function hits(files) {
-  return (await findAll(await repo(files)))
-    .filter((f) => rules.has(f.rule))
-    .map((f) => `${f.rule} ${f.path}:${String(f.line)}`);
+  return (
+    (await findAll(await repo(files)))
+      // thin-workflows has its own tests (thin-workflows.test.js); these fixtures use stepped workflows on purpose.
+      .filter((f) => rules.has(f.rule) && f.rule !== "thin-workflows")
+      .map((f) => `${f.rule} ${f.path}:${String(f.line)}`)
+  );
 }
 
 const shared = '{ "extends": "@pamirascent/code-governance/tsconfig.json" }';

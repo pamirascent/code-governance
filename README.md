@@ -168,12 +168,17 @@ or edit a hook, and never push to `main`; a failing hook is fixed at its cause. 
 the full commit sha of a release tag:
 
 - [`reusable-nightly.yml`](.github/workflows/reusable-nightly.yml): the full E2E (`npm run check:full`), by hand only (`workflow_dispatch`): E2E runs only during testing cycles and for E2E tickets, never per pull request, on `main` or on a schedule.
+- [`reusable-release-npm.yml`](.github/workflows/reusable-release-npm.yml): publishes npm packages to GitHub Packages from the `release` environment (the owner approves), after `npm run check` and an optional packed-consumer e2e. Caller: `templates/workflows/release-npm.yml`.
+- [`reusable-deploy-pages.yml`](.github/workflows/reusable-deploy-pages.yml): builds a static site and deploys it to Cloudflare Pages (the coming-soon site). Caller: `templates/workflows/deploy-pages.yml`, with `secrets: inherit`.
+- `secret-expiry.yml` and `infra-drift.yml` are this repo's own weekly alerts; no other repo needs them, so they are not reusable.
 - [`templates/copilot-setup-steps.yml`](templates/copilot-setup-steps.yml): the Copilot coding agent's environment
   installs Node, dependencies and the pinned, checksum-verified `gitleaks` prerequisite through the [shared action](.github/actions/install-gitleaks).
   The copied workflow includes an immutable installer reference; the rollout renderer substitutes the already-selected Config release SHA.
   Both paths install the scanner once. The agent rules tell it to run `npx buildproveship-hooks verify` before it opens a pull request.
 
 There is no shared pull-request CI (owner CI decision, 1 Dec 2026, RRDPLAT-187): `reusable-ci.yml`, `route-runner.yml`, `reusable-branch-name.yml`, `classify-changes.yml` and the `templates/workflows/pr.yml` caller were removed in 14.0.0, with the runner router, its GitHub App secrets and the `-paused` label convention. The pre-push hook on the owner's Mac is the gate; merge once it has passed. Callers pinned the removed workflow by SHA, so they keep working until they delete their own `pr.yml`. The E2E workflow never runs for pull requests, on `main` or on a schedule.
+
+Owner ruling (1 Dec 2026): every repo keeps only thin callers (`uses: pamirascent/code-governance/.github/workflows/<name>.yml@<sha>`, `secrets: inherit` where needed, no `steps:`); a real difference becomes an input of the reusable workflow. The `thin-workflows` guardrail warns about a consumer job with its own steps (`copilot-setup-steps.yml`, which GitHub requires to have steps, and this repo are exempt). `rollout.js` does not rewrite a repo's existing workflows (they need review): copy the template and pin the sha by hand.
 
 ## Guardrails and the code-quality skill
 

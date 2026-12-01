@@ -1,0 +1,26 @@
+# Copy to .github/workflows/deploy-pages.yml. Replace <sha> with the full commit sha of the @pamirascent/code-governance release tag.
+# Needs the repository secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID. For a promote workflow, add a workflow_dispatch input
+# `commit`, an `if:` on the job, and `ref: ${{ inputs.commit }}` under `with:`.
+name: Deploy site
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["sites/<site>/**", "package-lock.json"]
+permissions:
+  contents: read
+  packages: read
+concurrency:
+  group: deploy-site
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    uses: pamirascent/code-governance/.github/workflows/reusable-deploy-pages.yml@<sha>
+    with:
+      project-name: <pages-project>
+      directory: sites/<site>/public
+      check-command: npm run check:marketing
+      create-project: true
+      noindex: true
+    secrets: inherit

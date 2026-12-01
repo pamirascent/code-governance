@@ -45,6 +45,7 @@
               "cache-not-restored",
               "bare-get-by-label",
               "diff-without-merge-base",
+              "thin-workflows",
               "build-in-node-modules",
               "copied-schema-primitive",
               "copied-canonical-digest",
