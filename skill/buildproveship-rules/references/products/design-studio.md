@@ -39,6 +39,10 @@ or Wix without Jira or technical knowledge.
   (RRDSCRUM-926). Never pick one version per area, and never order Library versions by label (`put-signin-6`,
   `portal-pa-home-dark-1.4.0` name how a version was made, not when): it hid Sign in and Create account from
   `design:drift`. Only Design System versions order by their semver label.
+- 2026-12-01: Class and token names use the `bps-` prefix (ui-web and tokens 2.0): the leading `rr` of `rr-ui-v8`,
+  `rr8-`, `--rr-v8-` and the app's `rr-` classes becomes `bps`. Saved screens are migrated once to new versions noted
+  "rename only, approved version vN" that carry the source version's approval over; it is not a new approval
+  (RRDSCRUM-934).
 
 ## Where things are
 
