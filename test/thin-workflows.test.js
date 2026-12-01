@@ -99,6 +99,7 @@ describe("shared callers and reusable workflows", () => {
     "buildproveship-deploy",
     "terraform",
     "production-users",
+    "attested-publish",
   ]) {
     test(`templates/workflows/${template}.yml is a thin caller`, async () => {
       const text = readFileSync(
@@ -170,6 +171,23 @@ describe("shared callers and reusable workflows", () => {
       assert.equal(wf.permissions.contents, "read");
     });
   }
+
+  test("the attested publish verifies the attestation and the version before it publishes", () => {
+    const wf = workflow("reusable-attested-publish");
+    assert.ok(wf.on.workflow_call.inputs["source-repo"].required);
+    assert.equal(wf.permissions.packages, "write");
+    const names = wf.jobs.publish.steps.map(
+      (/** @type {{ name?: string }} */ s) => s.name,
+    );
+    const publish = names.indexOf("Publish");
+    assert.ok(
+      names.indexOf("Verify it was built by the source release workflow") <
+        publish,
+    );
+    assert.ok(
+      names.indexOf("Package name and version match the tag") < publish,
+    );
+  });
 
   test("the deploy workflows keep owner approval, OIDC and concurrency", () => {
     assert.equal(
