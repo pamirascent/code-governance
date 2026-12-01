@@ -28,6 +28,7 @@ import {
  * @property {string} rule
  * @property {string} path repo-relative, forward slashes
  * @property {number} line 1-based; 0 when the finding is about the whole file
+ * @property {"warning"} [severity] printed but never fails the check; for a rule in its warn-only first release
  * @property {string} message
  * @property {string} [text] the offending line, used by allowlist `match`
  */
@@ -66,6 +67,7 @@ export const skillCopies = [
   ".claude/skills/releaseready-code-quality/**",
   "skills/buildproveship-code-quality/**",
   ".claude/skills/buildproveship-code-quality/**",
+  ".claude/hooks/no-bypass.js",
 ];
 
 /**

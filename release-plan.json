@@ -1,6 +1,6 @@
 {
-  "version": "13.4.1",
-  "baseCommit": "b37294eff67ba4dad7708b6ad006ec1b97a0676c",
+  "version": "14.1.0",
+  "baseCommit": "e0c5870d98fd502c28b69b8a143465e11a43c113",
   "classification": "routine",
-  "rationale": "13.4.1 makes the suppression-without-reason / argv-index guardrail linear (RRDSCRUM-948): it parses only files that can hold a directive and finds line numbers once per file. Same findings on every input, so no consumer goes red; buildproveship's guardrails peak falls from 456-1500 MB to about 335 MB."
+  "rationale": "14.1.0 makes the husky hooks the gate (pre-push runs the repo's npm run check), adds the Claude Code no-bypass hook and its sync, the hook extension point, the merge rule and a monthly never-automerge Renovate preset (RRDPLAT-187). It adds no ESLint rule and no error-level guardrails rule: the only new check is skill-drift for the missing no-bypass hook, its settings.json entry and the rule section, which is warn-only in this release (printed, never fails check:guardrails) and becomes an error in a later stricter-rules release with consumer counts. No consumer's check goes red from the rules, so it is routine, a minor release. A repo whose pre-push relied on typecheck plus affected tests now runs its full npm run check, and a repo with no check script fails its push: both are the owner's stated gate."
 }

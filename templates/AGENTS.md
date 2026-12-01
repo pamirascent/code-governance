@@ -18,14 +18,21 @@ or compatibility code without a named consumer; search npm, the SDK, the framewo
 helper; import shared code from `@buildproveship/test-management`, TDM `dev-fixtures`, `@pamirascent/code-governance`,
 `@buildproveship/ui-web` or `@buildproveship/tokens`, never copy it; depend on published `^` versions only; never weaken
 a lint rule, test or guard to go green, and give every disable comment a reason; READMEs describe today's code.
-An app takes its colours and components only from `@buildproveship/tokens` and `@buildproveship/ui-web`: no literal colour, no re-declared palette variable and no local copy of a ui-web component. List the app's source globs in `designSystem.paths` in `buildproveship-guardrails.json` and `check:guardrails` fails on any of them. Renovate opens ui-web and tokens updates at once and merges them when `ci` is green, so keep up with them.
-The check command is `<command>`; it runs `npm run check:guardrails`, which `pr.yml` enforces on every PR.
+An app takes its colours and components only from `@buildproveship/tokens` and `@buildproveship/ui-web`: no literal colour, no re-declared palette variable and no local copy of a ui-web component. List the app's source globs in `designSystem.paths` in `buildproveship-guardrails.json` and `check:guardrails` fails on any of them. Renovate opens ui-web and tokens updates at once and never automerges them: check each PR out on the Mac, run `npm run check`, then merge, so keep up with them.
+The check command is `<command>`; it runs `npm run check:guardrails`, which the pre-push check enforces.
+
+## Git hooks are the gate (all agents)
+
+- There is no pull-request CI. The husky hooks are the gate: pre-commit runs lint-staged (cached Prettier and ESLint on the staged files) and gitleaks; pre-push runs `npm run check`.
+- Never bypass a hook: no `--no-verify`, no `git commit -n`, no `HUSKY=0`, no `core.hooksPath` override. Claude Code refuses these commands through `.claude/settings.json`; every other agent (Codex, Copilot, local models) follows the same rule. If a hook fails, fix the cause; if the hook itself looks wrong, stop and say so.
+- Merge your own PR only after pre-push `npm run check` passed on the branch head you are merging. Hold it with the `do-not-merge` label until then. A history-preserving move uses a merge commit (`needs-merge-commit`).
+- Renovate runs once a month. Check its PR out on the Mac and run `npm run check` before merging; it never automerges.
 
 ## Delivery rules
 
 - Rules for people and agents: [How we work](https://noisegatemusicstudios.atlassian.net/wiki/spaces/RRDOCS/pages/27328513) and [Reuse first](https://noisegatemusicstudios.atlassian.net/wiki/spaces/RRDOCS/pages/27230233).
 - Read only the ticket's **Agent brief** first ([template](https://noisegatemusicstudios.atlassian.net/wiki/spaces/RRDOCS/pages/26411190): Goal, Files, Done when, Blocked by/Reuses, Model); history and background are in the comments.
 - Before you create a ticket, a branch or a helper, search Jira and the Reuse first list, then extend or link what exists.
-- Work on a branch named after its Jira ticket, for example `feature/RRDSCRUM-99-demo`; `main` takes only pull requests through the merge queue, and a new check or lint rule fixes every existing violation in the same PR.
-- Fetch and rebase on `origin/main` before every push, open draft pull requests, and run the checks locally before CI.
-- Push once: keep the pull request a draft until the full local check passes, then push and mark it ready in the same turn. Every push to a ready pull request starts CI, and CI minutes are capped (US$10/month across the org); do not push fixes one at a time to a ready pull request. Run `npm run check:workflow-cost` on `.github/workflows` before adding or changing a workflow.
+- Work on a branch named after its Jira ticket, for example `feature/RRDSCRUM-99-demo`; `main` takes only pull requests, and a new check or lint rule fixes every existing violation in the same PR.
+- Fetch and rebase on `origin/main` before every push, open draft pull requests, and run the checks locally.
+- Push once, after the full local check passes. There is no pull-request CI check: the pre-push hook is the gate (owner CI decision, 1 Dec 2026), so merge once it has passed. Run `npm run check:workflow-cost` on `.github/workflows` before adding or changing a workflow.

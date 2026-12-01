@@ -14,13 +14,14 @@ import { capture } from "./run.js";
 const USAGE = `buildproveship-hooks <command>
 
   install               set up Husky and the three shared hooks (use as the "prepare" script)
-  pre-commit            lint-staged, then gitleaks on the staged diff
+  pre-commit            lint-staged (cached Prettier and ESLint on staged files), guardrails, then gitleaks
   commit-msg <file>     require a Jira key, and a Rules: line when a decision record changes
-  pre-push              Jira branch name, rebased on origin/main, not main, type-check and affected tests
+  pre-push              not main, Jira branch name, rebased on origin/main, then the repo's npm run check (the gate)
   lint [eslint args]    ESLint with a persistent cache: changed files on a pull request, everything elsewhere
   affected tests|projects <tsconfig…>  print the test files, or the tsconfig projects, the PR's changes can affect
-  verify                the same check the CI workflow runs: npm run check
-  verify-clean          install and check committed HEAD in a disposable clone`;
+  verify                npm run check, the same check pre-push runs
+  verify-clean          install and check committed HEAD in a disposable clone
+  claude-no-bypass      Claude Code PreToolUse hook: refuse commands that bypass the git hooks (reads the hook JSON on stdin)`;
 
 const [command, ...rest] = process.argv.slice(2);
 const root =

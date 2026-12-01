@@ -1,0 +1,205 @@
+// Test classification: unit
+// Review status: Not Reviewed
+// Evidence: synthetic
+// Scope: the Claude Code no-bypass hook matcher, the hook process (exit code 2 on a bypass), the shipped settings template, and sync/skill-drift of the hook files in a throwaway repo; not Claude Code itself.
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { findAll } from "../guardrails/index.js";
+import { syncSkill } from "../guardrails/skill.js";
+import { bypassReason } from "../hooks/no-bypass.js";
+
+const HOOK = join(import.meta.dirname, "../hooks/no-bypass.js");
+const TEMPLATE = join(import.meta.dirname, "../templates/claude-settings.json");
+
+const BLOCKED = [
+  "git commit --no-verify -m 'x'",
+  "git push --no-verify",
+  "git commit -m x --no-verify",
+  "git commit -n -m x",
+  "git commit -m x -n",
+  "git commit -an -m x",
+  "git commit -nm x",
+  "git -C repo commit -n",
+  "cd repo && git add . && git commit -n -m x",
+  "/usr/bin/git commit -n",
+  'bash -c "git commit -n -m x"',
+  "HUSKY=0 git commit -m x",
+  "export HUSKY=0; git push",
+  "env HUSKY=0 git push",
+  'HUSKY="0" git push',
+  "git -c core.hooksPath=/dev/null commit -m x",
+  "git config core.hooksPath /dev/null",
+  "git config --local core.hookspath .git/hooks",
+  "git -c core.hooksPath=.git/hooks push",
+];
+
+const ALLOWED = [
+  "git commit -m 'RRDPLAT-1: x'",
+  "git commit -am 'RRDPLAT-1: x'",
+  "git commit -m 'RRDPLAT-1: not -n here'",
+  "git commit -m RRDPLAT-1:x -- -n",
+  "git push -n",
+  "git push --dry-run",
+  "git log -n 5",
+  "git diff -n",
+  "npm run check",
+  "HUSKY=1 git commit -m x",
+  "HUSKY=00 git commit -m x",
+  "git merge --no-ff feature",
+  "git worktree add -b feature/RRDPLAT-1-x ../wt origin/main",
+  "ls -n",
+  "echo commit -n",
+];
+
+test("the matcher refuses every way to skip the git hooks", () => {
+  for (const command of BLOCKED)
+    assert.ok(bypassReason(command), `should block: ${command}`);
+});
+
+test("the matcher lets ordinary git and shell commands through", () => {
+  for (const command of ALLOWED)
+    assert.equal(bypassReason(command), undefined, `should allow: ${command}`);
+});
+
+/** @param {unknown} payload */
+function runHook(payload) {
+  return spawnSync(process.execPath, [HOOK], {
+    input: JSON.stringify(payload),
+    encoding: "utf8",
+  });
+}
+
+test("the hook process exits 2 with a reason for a bypass and 0 for everything else", () => {
+  const blocked = runHook({
+    tool_name: "Bash",
+    tool_input: { command: "git commit --no-verify -m x" },
+  });
+  assert.equal(blocked.status, 2);
+  assert.match(blocked.stderr, /bypasses the git hooks/);
+  for (const payload of [
+    { tool_name: "Bash", tool_input: { command: "npm run check" } },
+    // Only the Bash tool is inspected.
+    { tool_name: "Write", tool_input: { command: "git commit -n" } },
+  ])
+    assert.equal(runHook(payload).status, 0);
+  const garbage = spawnSync(process.execPath, [HOOK], {
+    input: "not json",
+    encoding: "utf8",
+  });
+  assert.equal(garbage.status, 0);
+});
+
+test("the settings template keeps the no-bypass PreToolUse hook on Bash", () => {
+  const settings = JSON.parse(readFileSync(TEMPLATE, "utf8"));
+  const entry = settings.hooks?.PreToolUse?.find(
+    (/** @type {{ matcher?: string }} */ e) => e.matcher === "Bash",
+  );
+  assert.ok(
+    entry,
+    "templates/claude-settings.json lost its Bash PreToolUse hook",
+  );
+  assert.ok(
+    entry.hooks.some(
+      (/** @type {{ type: string; command: string }} */ h) =>
+        h.type === "command" &&
+        h.command.includes(".claude/hooks/no-bypass.js"),
+    ),
+    "the hook must run .claude/hooks/no-bypass.js",
+  );
+});
+
+test("this repo's own copies match what sync writes, so the hook really is active here", () => {
+  const root = join(import.meta.dirname, "..");
+  assert.equal(
+    readFileSync(join(root, ".claude/hooks/no-bypass.js"), "utf8"),
+    readFileSync(HOOK, "utf8"),
+  );
+  const own = JSON.parse(
+    readFileSync(join(root, ".claude/settings.json"), "utf8"),
+  );
+  assert.deepEqual(
+    own.hooks.PreToolUse,
+    JSON.parse(readFileSync(TEMPLATE, "utf8")).hooks.PreToolUse,
+  );
+});
+
+test("sync writes the hook, merges settings.json and adds the rule text; skill-drift warns until then", async () => {
+  const root = mkdtempSync(join(tmpdir(), "no-bypass-sync "));
+  try {
+    spawnSync("git", ["init", "-q"], { cwd: root });
+    writeFileSync(
+      join(root, "package.json"),
+      JSON.stringify({ name: "fixture" }),
+    );
+    writeFileSync(
+      join(root, "AGENTS.md"),
+      "# Agents\n\nskills/buildproveship-code-quality/SKILL.md skills/buildproveship-rules/SKILL.md\n",
+    );
+    writeFileSync(
+      join(root, "CLAUDE.md"),
+      "skills/buildproveship-code-quality/SKILL.md skills/buildproveship-rules/SKILL.md\n",
+    );
+    mkdirSync(join(root, ".claude"));
+    writeFileSync(
+      join(root, ".claude/settings.json"),
+      JSON.stringify({ permissions: { allow: ["Bash(ls)"] } }),
+    );
+    spawnSync("git", ["add", "-A"], { cwd: root });
+
+    const before = (await findAll(root)).filter(
+      (f) => f.rule === "skill-drift" && f.severity === "warning",
+    );
+    const paths = new Set(before.map((f) => f.path));
+    for (const path of [
+      ".claude/hooks/no-bypass.js",
+      ".claude/settings.json",
+      "AGENTS.md",
+      "CLAUDE.md",
+    ])
+      assert.ok(paths.has(path), `no warning for ${path}`);
+
+    await syncSkill(root);
+    spawnSync("git", ["add", "-A"], { cwd: root });
+    const settings = JSON.parse(
+      readFileSync(join(root, ".claude/settings.json"), "utf8"),
+    );
+    assert.deepEqual(settings.permissions, { allow: ["Bash(ls)"] });
+    assert.equal(settings.hooks.PreToolUse.length, 1);
+    assert.match(
+      readFileSync(join(root, "AGENTS.md"), "utf8"),
+      /## Git hooks are the gate \(all agents\)/,
+    );
+    const after = (await findAll(root)).filter(
+      (f) => f.severity === "warning" || f.rule === "skill-drift",
+    );
+    assert.deepEqual(after, []);
+
+    // A second sync changes nothing (no duplicate hook entry).
+    await syncSkill(root);
+    assert.equal(
+      JSON.parse(readFileSync(join(root, ".claude/settings.json"), "utf8"))
+        .hooks.PreToolUse.length,
+      1,
+    );
+
+    // Dropping the hook from settings.json is reported again.
+    writeFileSync(join(root, ".claude/settings.json"), "{}\n");
+    spawnSync("git", ["add", "-A"], { cwd: root });
+    const dropped = (await findAll(root)).filter(
+      (f) => f.path === ".claude/settings.json",
+    );
+    assert.equal(dropped.length, 1);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

@@ -4,7 +4,6 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
-  readFileSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -12,14 +11,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { after, test } from "node:test";
-import { parse } from "yaml";
 import {
   loadRepos,
   planDeliveryRules,
   planRepo,
-  prBody,
   renderCopilotSetup,
-  renderPr,
 } from "../scripts/rollout.js";
 import { additionalWorkflowReview } from "../scripts/managed-workflow.js";
 
@@ -55,10 +51,6 @@ function consumer(isPrivate) {
     repoDir({
       "package.json": PACKAGE,
       "AGENTS.md": "# Agents\n",
-      ".github/workflows/pr.yml": renderPr(
-        { name: "synthetic", private: isPrivate },
-        "b".repeat(40),
-      ),
       ".github/workflows/weekly.yml": isPrivate
         ? HOSTED_WORKFLOW.replace("ubuntu-24.04", "[self-hosted, rr-local]")
         : HOSTED_WORKFLOW,
@@ -99,7 +91,10 @@ test("the plan sets the dependency and prepare script, and reports hook generati
   assert.equal(pkg.devDependencies["@pamirascent/code-governance"], "^5.2.0");
   assert.equal(pkg.devDependencies.zod, "^4.0.0");
   assert.equal(pkg.scripts.prepare, "buildproveship-hooks install");
-  assert.deepEqual(actions, ["npx --no-install buildproveship-hooks install"]);
+  assert.deepEqual(actions, [
+    "npx --no-install buildproveship-hooks install",
+    "npx --no-install buildproveship-guardrails sync",
+  ]);
   assert.ok(!changes.some((change) => change.path.startsWith(".husky/")));
 });
 
@@ -112,12 +107,6 @@ test("other workflows retain their runner choices", () => {
     );
 });
 
-test("the caller pr.yml is the template and passes no runner: `auto` routing is the reusable default", () => {
-  const pr = renderPr({ name: "x", private: true }, SHA);
-  assert.match(pr, new RegExp(`reusable-ci.yml@${SHA}`));
-  assert.doesNotMatch(pr, /runner:|<sha>|Copy to/);
-});
-
 test("a GitHub-hosted job in any repo is flagged as a runner migration", () => {
   const hostedJob = "jobs:\n  a:\n    runs-on: ubuntu-24.04\n";
   assert.equal(additionalWorkflowReview(hostedJob), "runner migration");
@@ -127,13 +116,6 @@ test("no repo carries a per-repo runner rule (RRDPLAT-114)", () => {
   assert.deepEqual(
     repos.filter((repo) => "selfHosted" in repo),
     [],
-  );
-});
-
-test("a repo with its own check command passes it as the workflow input", () => {
-  assert.match(
-    renderPr({ name: "x", private: true, checkCommand: "npm run a && b" }, SHA),
-    /check-command: "npm run a && b"/,
   );
 });
 
@@ -154,10 +136,6 @@ test("a repo with no check script, or its own prepare script, is a warning, not 
     repoDir({
       "package.json": JSON.stringify({ scripts: { prepare: "tsc" } }),
       "AGENTS.md": "# Agents\n",
-      ".github/workflows/pr.yml": renderPr(
-        { name: "synthetic", private: true },
-        "b".repeat(40),
-      ),
     }),
     { name: "synthetic", private: true },
     SHA,
@@ -174,10 +152,6 @@ test("the AGENTS.md note is added once and names ignore-scripts when the repo's 
     "package.json": PACKAGE,
     "AGENTS.md": "# Agents\n",
     ".npmrc": "ignore-scripts=true\n",
-    ".github/workflows/pr.yml": renderPr(
-      { name: "synthetic", private: true },
-      "b".repeat(40),
-    ),
   };
   const repo = { name: "synthetic", private: true };
   const first = planRepo(repoDir(files), repo, SHA).changes.find(
@@ -192,10 +166,6 @@ test("the AGENTS.md note is added once and names ignore-scripts when the repo's 
   assert.ok(!again.changes.some((change) => change.path === "AGENTS.md"));
 });
 
-test("the PR body names the runner routing and the fork exception", () => {
-  assert.match(prBody([]), /`rr-local`.*spot runner.*forks.*ubuntu-24.04/);
-});
-
 test("a repo's extra scripts are added without replacing one it already has", () => {
   const repo = {
     name: "synthetic",
@@ -208,10 +178,6 @@ test("a repo's extra scripts are added without replacing one it already has", ()
         scripts: { check: "true", lint: "eslint ." },
       }),
       "AGENTS.md": "# Agents\n",
-      ".github/workflows/pr.yml": renderPr(
-        { name: "synthetic", private: true },
-        "b".repeat(40),
-      ),
     }),
     repo,
     SHA,
@@ -221,20 +187,6 @@ test("a repo's extra scripts are added without replacing one it already has", ()
   );
   assert.equal(pkg.scripts["test:affected"], "npm run unit");
   assert.equal(pkg.scripts.lint, "eslint .");
-});
-
-test("this repo's pr.yml reports the one required `ci` check after every other job, and skips drafts", () => {
-  const { jobs } = parse(
-    readFileSync(join(ROOT, ".github/workflows/pr.yml"), "utf8"),
-  );
-  assert.deepEqual(
-    [...jobs.ci.needs].sort(),
-    Object.keys(jobs)
-      .filter((id) => id !== "ci")
-      .sort(),
-  );
-  for (const job of Object.values(jobs))
-    assert.match(job.if, /pull_request\.draft/);
 });
 
 test("the delivery rules section comes from templates/AGENTS.md, links both pages, and is added once", () => {

@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "buildproveship shared Renovate preset. Use it with: { \"extends\": [\"github>pamirascent/code-governance\"] }",
+  "description": "buildproveship shared Renovate preset: monthly, grouped, never automerged (there is no pull-request CI). Check each PR out on the Mac and run `npm run check` before merging. Use it with: { \"extends\": [\"github>pamirascent/code-governance\"] }",
   "extends": [
     "config:recommended",
     ":semanticCommitsDisabled",
@@ -9,7 +9,7 @@
     ":maintainLockFilesMonthly"
   ],
   "timezone": "Asia/Hong_Kong",
-  "schedule": ["before 6am on monday"],
+  "schedule": ["before 6am on the first day of the month"],
   "minimumReleaseAge": "3 days",
   "prConcurrentLimit": 2,
   "prHourlyLimit": 2,
@@ -32,7 +32,12 @@
   },
   "packageRules": [
     {
-      "description": "Cost: one PR a week per repo for every non-major update (all dependency types).",
+      "description": "Never automerge: no pull-request CI check exists, so every Renovate PR is checked out on the Mac and run through `npm run check` before it is merged (owner CI decision, 1 Dec 2026, RRDPLAT-187).",
+      "matchPackageNames": ["*"],
+      "automerge": false
+    },
+    {
+      "description": "Cost: one PR a month per repo for every non-major update (all dependency types).",
       "matchUpdateTypes": ["minor", "patch", "digest", "pin", "pinDigest"],
       "groupName": "all non-major dependencies"
     },
@@ -49,13 +54,12 @@
       "automerge": false
     },
     {
-      "description": "Design system: ui-web and tokens updates open at once, not on the weekly schedule, in their own PR, and merge when `ci` is green, so an app never sits behind the latest palette or components (RRDSCRUM-682).",
+      "description": "Design system: ui-web and tokens updates in their own PR, never automerged (no pull-request CI exists): check the PR out on the Mac and run `npm run check` before merging (RRDSCRUM-682, RRDPLAT-187).",
       "matchPackageNames": ["@buildproveship/ui-web", "@buildproveship/tokens"],
       "groupName": "design system",
-      "schedule": ["at any time"],
       "minimumReleaseAge": null,
       "rangeStrategy": "bump",
-      "automerge": true,
+      "automerge": false,
       "labels": ["dependencies", "design-system"]
     },
     {
@@ -77,10 +81,10 @@
       "groupName": "Python dependencies (non-major)"
     },
     {
-      "description": "Digest pins (Docker, GitHub Actions) and the Node.js runtime update in one weekly PR each, not a PR per digest.",
+      "description": "Digest pins (Docker, GitHub Actions) and the Node.js runtime update in one monthly PR each, not a PR per digest.",
       "matchUpdateTypes": ["digest", "pinDigest"],
       "groupName": "digest pins",
-      "schedule": ["before 6am on monday"]
+      "schedule": ["before 6am on the first day of the month"]
     },
     {
       "description": "Node.js runtime pins (.nvmrc, engines) are an owner decision: one PR, never automerged.",
@@ -96,5 +100,7 @@
   ],
   "major": {
     "dependencyDashboardApproval": true
-  }
+  },
+  "automerge": false,
+  "platformAutomerge": false
 }

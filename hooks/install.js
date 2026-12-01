@@ -16,6 +16,17 @@ const CLI = fileURLToPath(new URL("./cli.js", import.meta.url));
 export const HOOKS = ["pre-commit", "commit-msg", "pre-push"];
 
 /**
+ * A repo's own wrapper may add steps around the shared hook, provided it still calls it.
+ * @param {string} text a `.husky/<hook>` file
+ * @param {string} hook
+ */
+function delegatesToShared(text, hook) {
+  return new RegExp(
+    String.raw`(hooks/cli\.js'?|buildproveship-hooks)\s+${hook}\b`,
+  ).test(text);
+}
+
+/**
  * Point git at Husky's hooks and write one `.husky/<hook>` file per shared hook. Meant for `"prepare"`.
  * @param {string} root the repo root
  */
@@ -40,10 +51,16 @@ export function install(root) {
   const contents = new Map(
     HOOKS.map((hook) => [hook, `node '${cliPath}' ${hook} "$@"\n`]),
   );
+  /** @type {Set<string>} */
+  const delegating = new Set();
   for (const hook of HOOKS) {
     const path = join(root, ".husky", hook);
     const stat = lstatSync(path, { throwIfNoEntry: false });
     if (!stat) continue;
+    if (stat.isFile() && delegatesToShared(readFileSync(path, "utf8"), hook)) {
+      delegating.add(hook);
+      continue;
+    }
     // Consumers of the released installer have the previous unquoted one-line wrapper; refresh only that exact file.
     const previous = `node ${relative(root, CLI)} ${hook} "$@"\n`;
     if (
@@ -51,7 +68,7 @@ export function install(root) {
       ![contents.get(hook), previous].includes(readFileSync(path, "utf8"))
     ) {
       console.error(
-        `install: preserving custom hook ${path}; integrate it with the shared hook before installing`,
+        `install: preserving custom hook ${path}; move its steps to "buildproveship-hooks".${hook} in package.json (shell commands the shared hook runs first) and delete it, or make it call the shared hook. A custom hook that skips the shared one leaves a fresh worktree without hooks`,
       );
       return 1;
     }
@@ -102,7 +119,7 @@ export function install(root) {
     process.chdir(previous);
   }
   mkdirSync(join(root, ".husky"), { recursive: true });
-  for (const hook of HOOKS) {
+  for (const hook of HOOKS.filter((name) => !delegating.has(name))) {
     // The path from the repo root to this package's cli.js works wherever the package is hoisted, and in this repo.
     // `"$@"` passes git's arguments (the commit-msg file).
     writeFileSync(join(root, ".husky", hook), contents.get(hook) ?? "");

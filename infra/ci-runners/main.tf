@@ -5,7 +5,7 @@
 #   - spot only, ephemeral (one job per instance), no idle runners
 #   - the default VPC's public subnets with no inbound rules: no NAT gateway, which is the usual hidden monthly cost
 #   - 7-day log retention
-# Private org repos only: the shared CI never routes fork PRs or public repos here (see reusable-ci.yml).
+# Private org repos only: the shared CI never routes fork PRs or public repos here (the shared reusable CI was removed in 14.0.0).
 
 data "aws_vpc" "default" {
   default = true

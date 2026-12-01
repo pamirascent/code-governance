@@ -14,12 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { inc } from "semver";
-import {
-  planRepo,
-  renderPr,
-  renderCopilotSetup,
-  loadRepos,
-} from "../scripts/rollout.js";
+import { planRepo, renderCopilotSetup, loadRepos } from "../scripts/rollout.js";
 
 /** @param {import("node:test").TestContext} t */
 function workspace(t) {
@@ -66,10 +61,16 @@ test("private consumers without workflows can be planned and generated hooks hav
     "a".repeat(40),
   );
   assert.deepEqual(plan.warnings, []);
-  assert.ok(plan.changes.some((c) => c.path === ".github/workflows/pr.yml"));
+  assert.ok(
+    plan.changes.some(
+      (c) => c.path === ".github/workflows/copilot-setup-steps.yml",
+    ),
+  );
+  assert.ok(!plan.changes.some((c) => c.path === ".github/workflows/pr.yml"));
   assert.ok(plan.changes.every((c) => !c.path.startsWith(".husky/")));
   assert.deepEqual(plan.actions, [
     "npx --no-install buildproveship-hooks install",
+    "npx --no-install buildproveship-guardrails sync",
   ]);
   assert.equal(
     existsSync(join(root, ".github")),
@@ -113,7 +114,7 @@ else if(kind==='gh' && a[0]==='pr' && a[1]==='list'){
 }else if(['managed','fresh'].includes(process.env.ROLLOUT_TEST_SCENARIO) && (
  (kind==='git' && ['checkout','add','commit','push'].includes(a[0])) ||
  (kind==='npm' && a.join(' ')==='install --ignore-scripts --no-audit --no-fund') ||
- (kind==='npx' && ['--no-install prettier --write package.json','--no-install buildproveship-hooks install'].includes(a.join(' ')))
+ (kind==='npx' && ['--no-install prettier --write package.json','--no-install buildproveship-hooks install','--no-install buildproveship-guardrails sync'].includes(a.join(' ')))
 ) ){}
 else if(['managed','fresh'].includes(process.env.ROLLOUT_TEST_SCENARIO) && kind==='sh' && a[0]==='-c' && a[1]===process.env.ROLLOUT_TEST_CHECK){}
 else if(['managed','fresh'].includes(process.env.ROLLOUT_TEST_SCENARIO) && kind==='gh' && a.join(' ')==='auth token'){console.log('synthetic-fixture-value');}
@@ -202,11 +203,9 @@ const governanceRepo = loadRepos().repos.find(
 );
 if (!governanceRepo) throw new Error("missing synthetic rollout target");
 const oldSha = "b".repeat(40);
-const managedPr = renderPr(governanceRepo, oldSha);
 const managedSetup = renderCopilotSetup(oldSha);
 const consumerFiles = {
   "package.json": JSON.stringify({ scripts: { check: "true" } }),
-  ".github/workflows/pr.yml": managedPr,
   ".github/workflows/copilot-setup-steps.yml": managedSetup,
 };
 
@@ -214,38 +213,8 @@ test("rollout CLI refuses custom checks, setup, permissions and runners before a
   /** @type {Record<string, string>[]} */
   const cases = [
     {
-      ".github/workflows/pr.yml": managedPr.replace(
-        "workflows/reusable-ci.yml",
-        "actions/install-gitleaks",
-      ),
-    },
-    {
-      ".github/workflows/pr.yml": managedPr.replace(
-        /pamirascent\/code-governance\/\.github\/workflows\/reusable-ci.yml@[a-f\d]{40}/,
-        "shared-release-reference",
-      ),
-    },
-    {
       ".github/workflows/extra.yml":
         "on: pull_request\njobs:\n  custom:\n    runs-on: [self-hosted, rr-local]\n    steps: [{run: 'echo domain-check'}]\n",
-    },
-    {
-      ".github/workflows/pr.yml": managedPr.replace(
-        "    uses:",
-        "    steps: [{run: 'echo local-verify'}]\n    uses:",
-      ),
-    },
-    {
-      ".github/workflows/pr.yml": managedPr.replace(
-        "  contents: read",
-        "  contents: write",
-      ),
-    },
-    {
-      ".github/workflows/pr.yml": managedPr.replace(
-        "    with:",
-        "    with:\n      runner: custom-runner",
-      ),
     },
     {
       ".github/workflows/copilot-setup-steps.yml": managedSetup.replace(
@@ -253,7 +222,6 @@ test("rollout CLI refuses custom checks, setup, permissions and runners before a
         "      - run: echo required-setup\n      - run: npm ci",
       ),
     },
-    { ".github/workflows/pr.yml": "jobs: [invalid" },
   ];
   for (const changes of cases) {
     const result = cli(t, ["--apply", "--repo", "test-management"], "custom", {
@@ -269,31 +237,6 @@ test("rollout CLI refuses custom checks, setup, permissions and runners before a
     );
     assert.doesNotMatch(result.stdout, /^M |^A |^RUN /m);
   }
-});
-
-test("managed PR-only callers preserve triggers and can pass the real CLI planning boundary", (t) => {
-  const root = workspace(t);
-  const prOnly = managedPr.replace("  push:\n    branches: [main]\n", "");
-  for (const [path, content] of Object.entries({
-    ...consumerFiles,
-    ".github/workflows/pr.yml": prOnly,
-  })) {
-    mkdirSync(join(root, path, ".."), { recursive: true });
-    writeFileSync(join(root, path), content);
-  }
-  const plan = planRepo(root, governanceRepo, "a".repeat(40));
-  assert.deepEqual(plan.warnings, []);
-  assert.equal(
-    plan.changes.find((c) => c.path === ".github/workflows/pr.yml")?.after,
-    prOnly.replaceAll(oldSha, "a".repeat(40)),
-  );
-  const result = cli(t, ["--apply", "--repo", "test-management"], "managed", {
-    ...consumerFiles,
-    ".github/workflows/pr.yml": prOnly,
-  });
-  assert.equal(result.status, 0, result.stdout + result.stderr);
-  assert.match(result.stdout, /example.invalid\/pr\/2/);
-  assert.match(result.calls, /"npm","install"/);
 });
 
 test("an explicit fresh branch supports a later attempt without reusing a closed branch", (t) => {

@@ -4,7 +4,6 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { parse } from "yaml";
 
 const read = (/** @type {string} */ path) => readFileSync(path, "utf8");
 const pkg = JSON.parse(read("package.json"));
@@ -29,16 +28,6 @@ test("every node --test script sets --test-concurrency", () => {
     )
     .map(([name]) => name);
   assert.deepEqual(bare, [], `set --test-concurrency in: ${bare.join(", ")}`);
-});
-
-test("every --cache-location in package.json is restored by reusable-ci", () => {
-  const workflow = parse(read(".github/workflows/reusable-ci.yml"));
-  const restored = JSON.stringify(workflow);
-  const used = Object.values(pkg.scripts).flatMap((cmd) =>
-    [...String(cmd).matchAll(/--cache-location\s+(\S+)/g)].map((m) => m[1]),
-  );
-  const missing = used.filter((path) => !restored.includes(path));
-  assert.deepEqual(missing, [], `cache paths not restored: ${missing}`);
 });
 
 test("the release plan's measured candidate commit exists on main, not only on a PR branch", () => {

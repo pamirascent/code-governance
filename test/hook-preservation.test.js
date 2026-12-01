@@ -143,3 +143,22 @@ test("managed-hook comparison cannot redirect Git into the consumer through inhe
   assert.match(result.stderr, /preserving custom Husky file/);
   assert.deepEqual(readFileSync(join(root, ".git/config")), before);
 });
+
+test("a custom wrapper that still calls the shared hook is accepted and left alone, so a fresh worktree gets .husky/_", () => {
+  const wrapper = "echo repo step\nnode 'hooks/cli.js' pre-push \"$@\"\n";
+  writeFileSync(join(root, ".husky/pre-push"), wrapper);
+  const result = install();
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(readFileSync(join(root, ".husky/pre-push"), "utf8"), wrapper);
+  assert.equal(git("config", "core.hooksPath"), ".husky/_");
+  assert.ok(existsSync(join(root, ".husky/_")));
+  assert.ok(existsSync(join(root, ".husky/pre-commit")));
+});
+
+test("a custom wrapper that skips the shared hook is refused with the supported alternative", () => {
+  writeFileSync(join(root, ".husky/pre-push"), "npm test\n");
+  const result = install();
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /"buildproveship-hooks"\.pre-push/);
+  assert.equal(existsSync(join(root, ".husky/_")), false);
+});

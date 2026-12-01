@@ -33,6 +33,7 @@ This is the owner's standing rule for every project. A project's own rules may a
 
 ## Local quality gates
 
-- Git hooks (Husky, from `@pamirascent/code-governance`) check every commit and push: lint and secrets on commit, a Jira key (`RRDPLAT-123: what changed`) in the commit subject, and a branch rebased on `origin/main` with passing type-check and affected tests on push.
-- **Agents never use `--no-verify`, never disable a hook and never push to `main`.** If a hook fails, fix the cause. If a hook itself looks wrong, stop and say so in the pull request.
-- Before opening a pull request, run `npx buildproveship-hooks verify` (the same check CI runs) and report the result.
+- Git hooks (Husky, from `@pamirascent/code-governance`) check every commit and push: lint and secrets on commit, a Jira key (`RRDPLAT-123: what changed`) in the commit subject, and a branch rebased on `origin/main` with `npm run check` passing on push.
+- **Agents never use `--no-verify`, `git commit -n`, `HUSKY=0` or a `core.hooksPath` override, never disable a hook and never push to `main`.** Claude Code refuses these through `.claude/settings.json`; every other agent follows the same rule. If a hook fails, fix the cause. If a hook itself looks wrong, stop and say so in the pull request.
+- Before opening a pull request, run `npx buildproveship-hooks verify` (the gate: there is no pull-request CI) and report the result.
+- Merge your own PR only after pre-push `npm run check` passed on the branch head you are merging; hold it with the `do-not-merge` label until then. A history-preserving move uses a merge commit (`needs-merge-commit`). Check a Renovate PR out on the Mac and run `npm run check` before merging; Renovate runs once a month and never automerges.

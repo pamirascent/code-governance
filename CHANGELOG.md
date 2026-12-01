@@ -1,5 +1,64 @@
 # Changelog
 
+## 14.1.0 (2026-12-01)
+
+The git hooks are the gate and agents cannot skip them (owner CI decision, 1 Dec 2026, RRDPLAT-187; stacked on 14.0.0).
+Routine release: no ESLint rule, no new error-level guardrails rule. The new `skill-drift` checks are warn-only (see below).
+
+- pre-push appends each commit that passed `npm run check` to `~/.cache/bps-prepush-passed` (one SHA per line;
+  `BPS_PREPUSH_PASSED_FILE` overrides it). With no pull-request CI, a local merge guard can allow a PR only when its
+  head SHA is listed there.
+
+- `pre-push` now runs the repo's `npm run check` after the branch checks (not `main`, Jira branch name, rebased on
+  `origin/main`, clean tree, the checked-out commit). It no longer runs `typecheck` / `test:affected` separately and no longer
+  skips docs-only changes. A repo with no `check` script fails the push with a clear message. `pre-commit` runs lint-staged
+  with Prettier and ESLint `--cache` (in `.cache/`, which a repo adds to `.gitignore`) on the staged files, then guardrails
+  and gitleaks. `commit-msg` is unchanged. `hooks/paths.js` is removed.
+- A repo extends a hook with `"buildproveship-hooks": { "pre-push": ["cmd"], "pre-commit": ["cmd"] }` in `package.json`
+  (shell commands run first, in order). A custom `.husky/<hook>` that still calls the shared hook is now accepted by
+  `install`, so `npm run prepare` creates `.husky/_` in every fresh worktree; one that skips it is still refused, and the
+  message names the config key.
+- No-bypass block: `hooks/no-bypass.js` (a Claude Code `PreToolUse` hook for Bash) and `templates/claude-settings.json`.
+  It refuses `--no-verify`, `git commit -n` (including `-an`, `-nm` and `bash -c "..."`), `HUSKY=0` and any
+  `core.hooksPath` override. `npx buildproveship-guardrails sync` writes `.claude/hooks/no-bypass.js`, merges the hook into
+  `.claude/settings.json` (other settings kept) and adds the "Git hooks are the gate (all agents)" section to `AGENTS.md`
+  and `CLAUDE.md` (Codex reads AGENTS.md). `rollout.js` lists the sync as an action and its AGENTS.md note is updated.
+- Merge rule, in the skill and every template: merge your own PR only after pre-push `npm run check` passed on the branch
+  head you are merging; hold it with `do-not-merge` until then; history-preserving moves use a merge commit
+  (`needs-merge-commit`).
+- Renovate preset: monthly (before 6am on the first day of the month), non-major updates grouped, action digests pinned,
+  automerge off everywhere (the design-system rule no longer automerges or runs at any time; security alerts keep their
+  own schedule). Check each Renovate PR out on the Mac and run `npm run check` before merging.
+- `skill-drift` now also reports (as a warning, never a failure) a missing or different `.claude/hooks/no-bypass.js`, a
+  `.claude/settings.json` without the hook, and a missing rule section. It becomes an error in a later stricter-rules
+  release, after consumers have synced. Run `npx buildproveship-guardrails sync` after upgrading.
+
+## 14.0.0 (2026-12-01)
+
+The shared pull-request CI is removed (owner CI decision, 1 Dec 2026, RRDPLAT-187): the owner is the only developer, so
+the pre-push hook on the Mac is the gate and nothing runs on a pull request. No new ESLint or guardrails rule.
+
+Removed (breaking for callers that move to this tag):
+
+- `.github/workflows/reusable-ci.yml` and its `ci / ci` check, `route-runner.yml` and the `route` job, the runner-router
+  GitHub App secret inputs (`runner-router-client-id`, `runner-router-private-key`), the `runner`, `local-runner`,
+  `spot-runner` and `full-suite-paths` inputs and the `-paused` label convention.
+- `reusable-branch-name.yml`, `classify-changes.yml` and `templates/workflows/pr.yml` (the caller template), with the
+  tests and docs that only covered them (`docs/ci-classification.md`, `docs/ci-budget-bypass.md`). This repo's own `pr.yml`
+  is gone too; `release.yml` still runs `npm run release:check && npm run check` before it publishes.
+- `RUNNER_ROUTER_PRIVATE_KEY` from the secret-expiry registry. `rollout` no longer writes `pr.yml` into repos and its
+  AGENTS.md note and PR text say the gate is pre-push.
+- The skill, `AGENTS.md`/`CLAUDE.md` text and templates now say the gate is the pre-push check, merge once it has passed.
+  Run `npx buildproveship-guardrails sync` after upgrading.
+
+Migration for callers: callers pin `reusable-ci.yml` by SHA, so nothing breaks until they change. Delete the repo's
+`.github/workflows/pr.yml` (and any job that calls `reusable-ci.yml`, `reusable-branch-name.yml` or `route-runner.yml`),
+including the `secrets:` block with `runner-router-*` and any `runner`, `local-runner`, `spot-runner` or
+`full-suite-paths` input; separate PRs do this per repo. Remove `ci` as a required check in the repo's ruleset in the same
+step. Kept: `release.yml`, `reusable-nightly.yml` (manual E2E), `copilot-setup-steps.yml`, `secret-expiry.yml`,
+`infra-drift.yml`, and the `install-gitleaks` and `security-scan` actions. The AWS spot runner's Terraform in
+`infra/ci-runners` is still here: run `terraform destroy` there, then remove the folder and `infra-drift.yml`.
+
 ## 13.4.1 (2026-12-01)
 
 Guardrails memory fix (RRDSCRUM-948). Same findings; no new rule.

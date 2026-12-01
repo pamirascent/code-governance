@@ -9,7 +9,13 @@ import { dirname, join } from "node:path";
 import { Ajv } from "ajv";
 import { legacyRules } from "./old-code-rules.js";
 import { reviewRules } from "./review-rules.js";
-import { alwaysExcluded, generatedGlobs, matches, rules } from "./rules.js";
+import {
+  alwaysExcluded,
+  generatedGlobs,
+  matches,
+  rules,
+  skillCopies,
+} from "./rules.js";
 import { skillDrift } from "./skill.js";
 
 const require = createRequire(import.meta.url);
@@ -248,7 +254,7 @@ function runKnip(root, config) {
  */
 function runJscpd(root, config) {
   const threshold = config.jscpd?.threshold ?? maxJscpdThreshold;
-  const ignore = [...alwaysExcluded, ...generatedGlobs(config)];
+  const ignore = [...alwaysExcluded, ...skillCopies, ...generatedGlobs(config)];
   return runTool(
     `jscpd (duplication must stay at or below ${String(threshold)}%)`,
     binPath("jscpd", "jscpd"),
@@ -293,7 +299,8 @@ export async function findAll(root, config = loadConfig(root)) {
  */
 export async function check(root, options = {}) {
   const config = loadConfig(root);
-  const findings = await findAll(root, config);
+  const everything = await findAll(root, config);
+  const findings = everything.filter((f) => f.severity !== "warning");
   const { only } = options;
   const { reported: all, allowed } = applyAllowlist(
     findings,
@@ -306,6 +313,9 @@ export async function check(root, options = {}) {
           only.some((path) => f.message.includes(`${path}:`)),
       )
     : all;
+  for (const f of everything.filter((x) => x.severity === "warning")) {
+    console.log(`${f.path}  ${f.rule}  warning: ${f.message}`);
+  }
   for (const f of reported) {
     console.log(
       `${f.path}${f.line > 0 ? `:${String(f.line)}` : ""}  ${f.rule}  ${f.message}`,

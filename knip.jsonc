@@ -1,7 +1,8 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema-jsonc.json",
-  // Fixtures hold deliberate violations that only the tests read, by path.
-  "ignore": ["test/fixtures/**"],
+  // Fixtures hold deliberate violations that only the tests read, by path. .claude/hooks holds the synced copy of
+  // hooks/no-bypass.js, which Claude Code runs from .claude/settings.json.
+  "ignore": ["test/fixtures/**", ".claude/hooks/**"],
   // jscpd is started by path from guardrails/index.js (binPath), which knip cannot see.
   "ignoreDependencies": ["jscpd"],
   // gitleaks is a system binary: the pre-commit hook runs it and test/hooks.test.js needs it installed (brew, or the

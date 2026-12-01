@@ -2,6 +2,7 @@
 // byte-identical copy of each under skills/ plus a .claude/skills loader stub, and names both in AGENTS.md and
 // CLAUDE.md. `buildproveship-guardrails sync` writes the copies; the `skill-drift` rule fails when one differs.
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -15,6 +16,59 @@ const oldSkillName = "releaseready-code-quality";
 const oldSkillDir = `skills/${oldSkillName}`;
 const oldStubPath = `.claude/skills/${oldSkillName}/SKILL.md`;
 const skillDir = `skills/${skillName}`;
+// The no-bypass block (owner CI decision, 1 Dec 2026, RRDPLAT-187): a Claude Code PreToolUse hook that refuses commands
+// skipping the git hooks. The script is copied byte for byte; settings.json keeps the repo's other settings and gains
+// the template's hook entries; AGENTS.md and CLAUDE.md carry the rule text.
+const noBypassPath = ".claude/hooks/no-bypass.js";
+const settingsPath = ".claude/settings.json";
+const RULES_HEADING = "## Git hooks are the gate (all agents)";
+
+/** @param {string} relativePath a file in this package */
+function packageFile(relativePath) {
+  return readFile(
+    fileURLToPath(new URL(`../${relativePath}`, import.meta.url)),
+    "utf8",
+  );
+}
+
+/** The shared rule section, from templates/AGENTS.md: its heading up to the next `## ` heading. */
+async function rulesBlock() {
+  const text = await packageFile("templates/AGENTS.md");
+  const start = text.indexOf(RULES_HEADING);
+  const end = text.indexOf("\n## ", start + 1);
+  return `${text.slice(start, end === -1 ? undefined : end).trimEnd()}\n`;
+}
+
+/** @param {string | undefined} text @returns {{ hooks?: { PreToolUse?: { matcher?: string; hooks?: { command?: string }[] }[] } }} */
+function parseSettings(text) {
+  try {
+    return JSON.parse(text ?? "{}");
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * @param {ReturnType<typeof parseSettings>} settings
+ * @param {{ matcher?: string; hooks?: { command?: string }[] }} entry
+ */
+function hasHookEntry(settings, entry) {
+  return (settings.hooks?.PreToolUse ?? []).some(
+    (have) =>
+      have.matcher === entry.matcher &&
+      (entry.hooks ?? []).every((hook) =>
+        (have.hooks ?? []).some((h) => h.command === hook.command),
+      ),
+  );
+}
+
+/** @returns {Promise<NonNullable<NonNullable<ReturnType<typeof parseSettings>["hooks"]>["PreToolUse"]>>} */
+async function settingsEntries() {
+  return (
+    parseSettings(await packageFile("templates/claude-settings.json")).hooks
+      ?.PreToolUse ?? []
+  );
+}
 
 /**
  * @param {string} name
@@ -93,6 +147,7 @@ async function expectedFiles() {
     if (name === skillName)
       files.set(oldStubPath, oldStub(descriptionOf(skill, name)));
   }
+  files.set(noBypassPath, await packageFile("hooks/no-bypass.js"));
   return files;
 }
 
@@ -113,6 +168,10 @@ export async function skillDrift(repo) {
         rule: "skill-drift",
         path,
         line: 0,
+        // The no-bypass copy is in its warn-only first release (RRDPLAT-187); the skills are errors.
+        ...(path === noBypassPath
+          ? { severity: /** @type {const} */ ("warning") }
+          : {}),
         message: present.has(path)
           ? "differs from the skill published in @pamirascent/code-governance: run `npx buildproveship-guardrails sync`"
           : "missing: run `npx buildproveship-guardrails sync`",
@@ -140,6 +199,33 @@ export async function skillDrift(repo) {
       line: 0,
       message: `renamed to ${skillDir}: run \`npx buildproveship-guardrails sync\` to remove the old copy`,
     });
+  }
+  const settings = present.has(settingsPath)
+    ? parseSettings(repo.read(settingsPath))
+    : {};
+  for (const entry of await settingsEntries()) {
+    if (!hasHookEntry(settings, entry)) {
+      findings.push({
+        rule: "skill-drift",
+        path: settingsPath,
+        line: 0,
+        severity: /** @type {const} */ ("warning"),
+        message:
+          "must run the shared no-bypass PreToolUse hook (the block in templates/claude-settings.json of @pamirascent/code-governance): run `npx buildproveship-guardrails sync`",
+      });
+    }
+  }
+  const block = await rulesBlock();
+  for (const doc of ["AGENTS.md", "CLAUDE.md"]) {
+    if (present.has(doc) && !repo.read(doc).includes(block)) {
+      findings.push({
+        rule: "skill-drift",
+        path: doc,
+        line: 0,
+        severity: /** @type {const} */ ("warning"),
+        message: `must hold the "${RULES_HEADING.slice(3)}" section of templates/AGENTS.md exactly: run \`npx buildproveship-guardrails sync\``,
+      });
+    }
   }
   for (const doc of ["AGENTS.md", "CLAUDE.md"]) {
     const missing = skillNames
@@ -172,5 +258,34 @@ export async function syncSkill(root) {
     await mkdir(dirname(join(root, path)), { recursive: true });
     await writeFile(join(root, path), content);
   }
-  return [...expected.keys()];
+  const written = [...expected.keys()];
+  const settings = existsSync(join(root, settingsPath))
+    ? parseSettings(await readFile(join(root, settingsPath), "utf8"))
+    : {};
+  settings.hooks ??= {};
+  settings.hooks.PreToolUse ??= [];
+  for (const entry of await settingsEntries())
+    if (!hasHookEntry(settings, entry)) settings.hooks.PreToolUse.push(entry);
+  await writeFile(
+    join(root, settingsPath),
+    `${JSON.stringify(settings, null, 2)}\n`,
+  );
+  written.push(settingsPath);
+  const block = await rulesBlock();
+  for (const doc of ["AGENTS.md", "CLAUDE.md"]) {
+    const path = join(root, doc);
+    if (!existsSync(path)) continue;
+    const text = await readFile(path, "utf8");
+    if (text.includes(block)) continue;
+    // Replace an older copy of the section, else append.
+    const start = text.indexOf(RULES_HEADING);
+    const next = start === -1 ? -1 : text.indexOf("\n## ", start + 1);
+    const updated =
+      start === -1
+        ? `${text.trimEnd()}\n\n${block}`
+        : `${text.slice(0, start)}${block}${next === -1 ? "" : text.slice(next)}`;
+    await writeFile(path, updated);
+    written.push(doc);
+  }
+  return written;
 }

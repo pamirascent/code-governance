@@ -64,7 +64,7 @@ export function filesToLint(root, env, files) {
 }
 
 /**
- * Lint with a persistent cache. The cache folder is restored between CI runs by reusable-ci.yml.
+ * Lint with a persistent cache. The cache folder is kept between runs on the same machine.
  * @param {string} root the repo root
  * @param {NodeJS.ProcessEnv} env
  * @param {string[]} [extraArgs] passed to ESLint (for example `--fix`)

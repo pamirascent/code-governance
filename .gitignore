@@ -5,3 +5,4 @@ types/
 infra/**/.terraform/
 infra/**/*.tfstate*
 infra/**/*.tfvars
+.cache/
