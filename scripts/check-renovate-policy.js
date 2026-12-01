@@ -71,6 +71,47 @@ for (const depType of ["dependencies", "devDependencies"]) {
     }
   }
 }
+// The Node.js runtime keeps its ranges: .nvmrc names the major every workflow reads and engines name the supported
+// majors, so a patch release changes neither (Renovate's pin turned "22" into "v22.23.5" and broke both).
+const { api: node } = await import(
+  pathToFileURL(join(dist, "modules/versioning/node/index.js")).href
+);
+const runtimeCases = [
+  {
+    manager: "nvm",
+    depType: undefined,
+    currentValue: "22",
+    newVersion: "22.23.5",
+  },
+  {
+    manager: "npm",
+    depType: "engines",
+    currentValue: "^22.13.0 || ^24.0.0",
+    newVersion: "24.23.0",
+  },
+  {
+    manager: "npm",
+    depType: "engines",
+    currentValue: ">=22",
+    newVersion: "26.14.0",
+  },
+];
+for (const { manager, depType, currentValue, newVersion } of runtimeCases) {
+  const effective = await applyPackageRules({
+    ...config,
+    depName: "node",
+    packageName: "node",
+    depType,
+    manager,
+    datasource: "node-version",
+  });
+  assert.equal(effective.rangeStrategy, "replace", `node in ${manager}`);
+  // "replace" proposes no update while the new release still satisfies the range (Renovate's lookup skips it).
+  assert.ok(
+    node.matches(newVersion, currentValue),
+    `node ${currentValue} still covers ${newVersion}`,
+  );
+}
 console.log(
-  "Renovate policy: internal caret ranges and external pins pass the actual guardrails (18 cases).",
+  "Renovate policy: internal caret ranges and external pins pass the actual guardrails (18 cases); Node.js runtime ranges stay ranges (3 cases).",
 );
