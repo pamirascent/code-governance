@@ -14,3 +14,6 @@ The BuildProveShip app for Jira: links, test generation, gates and panels.
   in our app (RRDSCRUM-711, RRDSCRUM-814).
 - 2026-11-29: A defect can be reported from every product, inside the app, and goes to the customer's Jira or to the
   Jira we manage for them (Epic RRDSCRUM-840).
+- 2026-12-01: Inside Jira the Tests panel draws no head of its own (Jira shows the title), unbuilt issue actions show
+  "Not open yet", and "Link a case" opens the approved Link a case dialog; the old case editor is not in the Jira
+  panel (RRDTM-152).
