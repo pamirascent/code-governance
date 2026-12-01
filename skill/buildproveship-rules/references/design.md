@@ -176,6 +176,21 @@ marked ones (`authRuleFindings`) and warns customers as they edit; the app's bro
   12-character rule, "Set password and sign in", "← Back to sign in") with its own context panel. A step the portal
   cannot show is never reported as "We couldn't reach …"; a refused password keeps the step. Guard: the account
   boundary's unit tests and the Dev mock's browser journey (RRDSCRUM-923).
+- 2026-12-01: A screen that confirms a finished action ("Password reset", "Email verified") opens with a green check
+  badge (64px, `green` fill, `green-tint` ring) over a centred heading and lead, and its next step is one full-width
+  primary button ("Continue to sign in →"), never only a small "← Back to sign in" link. Gate:
+  `success-without-mark`, `success-next-as-link` (RRDSCRUM-927).
+- 2026-12-01: Every pane of the account card fills its height: a footer note (the community line, the rail's
+  connection note) sits on the card's bottom edge, level with the other panes' feet, never above a void. Guard:
+  `renderProblems` (a footer more than 48px above its pane's edge) and `account-card-browser.test.ts` (RRDSCRUM-927).
+- 2026-12-01: A stepper is one continuous line from circle to circle, drawn in every step but the last; the rail is
+  wide enough that no step note runs to its edge (the longest, "Make BuildProveShip yours.", keeps 8px clear). Gate:
+  `unjoined-stepper`; guard: `renderProblems` and `account-card-browser.test.ts` (RRDSCRUM-925, 927).
+- 2026-12-01: A line never ends with one word alone ("expire", "you"): each fact in a side panel is at most 44
+  characters so it fits one line at 1280px, and short text uses `text-wrap: pretty`. Tighten the copy before widening
+  the panel. Gate: `fact-too-long`; guard: `renderProblems` (a list item whose last word sits alone) (RRDSCRUM-927).
+- 2026-12-01: Every account-screen fix ships in Dark and Light together, checked in both at 1280 and 1440
+  (RRDSCRUM-927).
 
 ## Real data
 
