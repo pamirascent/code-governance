@@ -1,0 +1,87 @@
+# Publishes an npm package to GitHub Packages from a release tarball built and attested in another repository, called from a repo's
+# thin publish workflow (templates/workflows/attested-publish.yml). Owner CI decision (1 Dec 2026, RRDPLAT-187): package-publisher keeps
+# only this thin caller. The package belongs to the org of the calling repo, so only a workflow in that org can publish it with the
+# built-in token (no stored credential). The tarball is published only if its build attestation proves it came from the source repo's
+# release workflow for that tag. The caller grants the job `contents: read` and `packages: write` and passes the tag.
+name: Reusable attested publish
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: "Release tag in the source repository, for example v8.0.0."
+        required: true
+        type: string
+      source-repo:
+        description: The repository whose release workflow built and attested the tarball.
+        type: string
+        required: true
+      tarball-pattern:
+        description: Glob of the one tarball attached to the source release (for example buildproveship-config-*.tgz).
+        type: string
+        required: true
+      package-name:
+        description: The npm package name the tarball must carry (for example @buildproveship/tokens).
+        type: string
+        required: true
+      signer-workflow:
+        description: The source repository's workflow file that built and attested the tarball.
+        type: string
+        default: release.yml
+      runner:
+        type: string
+        default: ubuntu-24.04-arm
+      timeout-minutes:
+        type: number
+        default: 10
+      node-version:
+        type: string
+        default: "24"
+      registry-scope:
+        description: The npm scope published to GitHub Packages.
+        type: string
+        default: "@buildproveship"
+permissions:
+  contents: read
+  packages: write
+concurrency:
+  group: publish-${{ inputs.tag }}
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    env:
+      SOURCE_REPO: ${{ inputs.source-repo }}
+      SIGNER_WORKFLOW: ${{ inputs.signer-workflow }}
+      TARBALL_PATTERN: ${{ inputs.tarball-pattern }}
+      PACKAGE_NAME: ${{ inputs.package-name }}
+      TAG: ${{ inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Tag is a release tag
+        run: echo "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'
+      - name: Download the release tarball
+        run: |
+          mkdir pkg
+          gh release download "$TAG" --repo "$SOURCE_REPO" --pattern "$TARBALL_PATTERN" --dir pkg
+          test "$(ls pkg | wc -l)" = "1"
+      - name: Verify it was built by the source release workflow
+        run: |
+          gh attestation verify pkg/*.tgz --repo "$SOURCE_REPO" \
+            --signer-workflow "$SOURCE_REPO/.github/workflows/$SIGNER_WORKFLOW" \
+            --source-ref "refs/tags/$TAG"
+      - name: Package name and version match the tag
+        run: |
+          tar -xzOf pkg/*.tgz package/package.json > pkg.json
+          test "$(node -p 'require("./pkg.json").name')" = "$PACKAGE_NAME"
+          test "v$(node -p 'require("./pkg.json").version')" = "$TAG"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ inputs.node-version }}
+          package-manager-cache: false
+          registry-url: https://npm.pkg.github.com
+          scope: ${{ inputs.registry-scope }}
+      - name: Publish
+        run: npm publish ./pkg/*.tgz
+        env:
+          NODE_AUTH_TOKEN: ${{ github.token }}

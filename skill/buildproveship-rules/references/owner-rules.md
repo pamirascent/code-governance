@@ -21,6 +21,8 @@ These apply to every product and every agent. Product files add to them.
 - 2026-12-01: Changes reach `main` through the merge queue wherever a repo has one, so each is tested with the latest
   `main` before it lands. Once a pull request's pre-push check has passed, do not rebase or re-run it only because `main` moved; add it to
   the queue (RRDPLAT-181). There is no pull-request CI check (owner CI decision, 1 Dec 2026, RRDPLAT-187).
+- 2026-12-01: GitHub-hosted jobs that remain (deploy, terraform, production users, attested publish) run on
+  `ubuntu-24.04-arm`, and fall back to `ubuntu-24.04` only where a step needs x86 (RRDPLAT-187).
 - 2026-12-01: A shared contract (the OpenAPI contract check, published package APIs, shared schemas) is guarded by a
   check. Whoever breaks one fixes it first: until `main` passes again, nothing else merges and the breaking change is
   fixed or reverted before any other work goes on (RRDPLAT-181).

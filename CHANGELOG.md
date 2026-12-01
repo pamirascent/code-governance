@@ -1,5 +1,31 @@
 # Changelog
 
+## 14.3.0 (2026-12-01)
+
+The deploy workflows move here, so continuous-deployment keeps only thin callers (owner ruling, 1 Dec 2026, RRDPLAT-187; stacked on 14.2.0).
+Routine release: no ESLint rule and no error-level guardrails rule.
+
+- `reusable-buildproveship-deploy.yml` (the BuildProveShip build and server deploy): inputs `environment` (uat or production) and `ref` (full SHA);
+  both jobs run in the GitHub environment, so the owner approves each deploy; AWS through the environment's OIDC role.
+- `reusable-terraform.yml` (plan or apply one cloud-platform root): inputs `root`, `action`, `ref`, `app_ref`, `tfvars`; the job runs in the
+  environment its root names, and the owner approves the plan through `scripts/owner-approval.sh` before an apply.
+- `reusable-production-users.yml` (manage Production sign-in accounts): inputs `action` and `email`; runs in the `production` environment.
+- `reusable-attested-publish.yml` (package-publisher's attested re-publish): downloads a release tarball from a source repo, verifies its build attestation
+  (signer workflow and tag), checks the package name and version against the tag, then publishes it to GitHub Packages with the built-in token. Inputs: `tag`,
+  `source-repo`, `tarball-pattern`, `package-name`, `signer-workflow`, `runner`, `timeout-minutes`, `node-version`, `registry-scope`. Same steps as the old
+  `publish.yml`; like it, no GitHub environment.
+- Every job, `environment:`, OIDC step, concurrency group, check and step is moved unchanged, with `workflow_dispatch` inputs turned into `workflow_call`
+  inputs. `actions/checkout` without `repository:` checks out the caller, so the caller's `scripts/` and `buildproveship/<environment>/` keep working.
+  One addition each, because a reusable workflow can be called with any value: the deploy checks `environment` is uat or production, terraform checks
+  `action` is plan or apply, and production-users checks `action` is one of its five.
+- Every job in these four workflows runs on GitHub-hosted `ubuntu-24.04-arm` (owner, 1 Dec 2026): no step needs x86 (images are built for
+  `linux/arm64`, and `install-terraform.sh` picks the Arm build). `check-workflow-cost` allows exactly that label through `approvedHostedRunners`, with
+  its reason; other Arm labels are still reported as costly.
+- Caller templates `templates/workflows/buildproveship-deploy.yml`, `terraform.yml`, `production-users.yml` and `attested-publish.yml` (they keep the `workflow_dispatch` form,
+  grant the job its permissions and pass `secrets: inherit`).
+- Tests in `test/thin-workflows.test.js`: the templates are thin callers, every reusable deploy job runs in an environment, permissions and concurrency are kept,
+  and each caller passes exactly the reusable workflow's inputs.
+
 ## 14.2.0 (2026-12-01)
 
 Repos keep only thin callers of governance reusable workflows (owner CI decision and ruling, 1 Dec 2026, RRDPLAT-187; stacked on 14.1.0).

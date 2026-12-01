@@ -1,0 +1,190 @@
+# Plan or apply one Terraform root of noisegatemusicstudio/cloud-platform (owner rule, 30 Nov 2026: every apply runs
+# from this repository). The job runs in the GitHub environment named by the root's first folder, so the owner's
+# approval gates it (scripts/owner-approval.sh: an issue that waits for his "approve"), and AWS credentials come from that environment's OIDC role (no stored keys). Run "plan" first and
+# read its summary; run "apply" only after the owner has approved that plan. The plan file is never uploaded: saved
+# plans hold sensitive inputs in plain text (cloud-platform RRDSCRUM-733).
+# Owner CI decision (1 Dec 2026, RRDPLAT-187): the deploy workflows live here and continuous-deployment keeps only thin callers
+# (templates/workflows/terraform.yml). The caller sets the trigger and its inputs, grants the job the permissions below (a reusable workflow
+# cannot ask for more than its caller allows) and passes `secrets: inherit`. `actions/checkout` without `repository:` checks out the
+# CALLER, so its `scripts/` and `buildproveship/<environment>/` folders are the ones used here.
+name: Reusable Terraform
+on:
+  workflow_call:
+    inputs:
+      root:
+        description: "cloud-platform root, for example environments/uat/identity"
+        required: true
+        type: string
+      action:
+        description: "plan, or apply after the owner approved the plan"
+        required: true
+        type: string
+      ref:
+        description: "cloud-platform commit (full SHA) to run"
+        required: true
+        type: string
+      app_ref:
+        description: "identity roots only: buildproveship commit (full SHA) whose Cognito trigger packages to deploy"
+        required: false
+        type: string
+        default: ""
+      tfvars:
+        description: 'optional non-secret inputs separated by ; for example: app_client_id = "abc"; user_pool_id = "def" (shown in the plan the owner approves)'
+        required: false
+        type: string
+        default: ""
+    secrets:
+      SOURCE_APP_ID:
+        description: GitHub App id that reads cloud-platform and buildproveship (an environment or repository secret of the caller).
+        required: false
+      SOURCE_APP_PRIVATE_KEY:
+        required: false
+      TF_BACKEND_CONFIG:
+        description: Backend settings of the environment (environment secret of the caller).
+        required: false
+      TF_PRIVATE_TFVARS:
+        description: Owner-only inputs of the environment (environment secret of the caller).
+        required: false
+permissions:
+  contents: read
+  packages: read # npm ci: GitHub Packages accepts this run's own token once each package grants this repository read
+  id-token: write
+  issues: write # the owner-approval issue
+concurrency:
+  group: terraform-${{ inputs.root }}
+  cancel-in-progress: false
+jobs:
+  route:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 2
+    outputs:
+      environment: ${{ steps.env.outputs.environment }}
+    steps:
+      - id: env
+        env:
+          ROOT: ${{ inputs.root }}
+          REF: ${{ inputs.ref }}
+          APP_REF: ${{ inputs.app_ref }}
+          ACTION: ${{ inputs.action }}
+        run: |
+          set -euo pipefail
+          [[ "$ACTION" == plan || "$ACTION" == apply ]] || { echo "::error::action must be plan or apply"; exit 1; }
+          [[ "$REF" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::ref must be a full commit SHA"; exit 1; }
+          case "$ROOT" in
+            environments/uat/*) echo "environment=uat" >>"$GITHUB_OUTPUT" ;;
+            environments/prod/*) echo "environment=production" >>"$GITHUB_OUTPUT" ;;
+            *) echo "::error::only environments/uat/* and environments/prod/* roots run here"; exit 1 ;;
+          esac
+          [[ "$ROOT" =~ ^environments/(uat|prod)/[a-z0-9-]+$ ]] || { echo "::error::unexpected root path"; exit 1; }
+          if [[ "$ROOT" == */identity ]]; then
+            [[ "$APP_REF" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::identity roots need app_ref (buildproveship full SHA) for the trigger packages"; exit 1; }
+          fi
+  terraform:
+    needs: route
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 55 # includes up to 30 minutes waiting for the owner
+    environment: ${{ needs.route.outputs.environment }}
+    defaults:
+      run:
+        working-directory: cloud-platform/${{ inputs.root }}
+    steps:
+      - id: source
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.SOURCE_APP_ID }}
+          private-key: ${{ secrets.SOURCE_APP_PRIVATE_KEY }}
+          owner: noisegatemusicstudio
+          repositories: cloud-platform
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: cd
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: noisegatemusicstudio/cloud-platform
+          ref: ${{ inputs.ref }}
+          token: ${{ steps.source.outputs.token }}
+          path: cloud-platform
+          persist-credentials: false
+      # Identity roots deploy the Cognito triggers (pre-token-generation and password-reset cutoff) as
+      # zips built from the application at app_ref; their paths are passed as Terraform variables.
+      - id: app
+        if: endsWith(inputs.root, '/identity')
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.SOURCE_APP_ID }}
+          private-key: ${{ secrets.SOURCE_APP_PRIVATE_KEY }}
+          # The whole org (read-only): npm ci reads @buildproveship packages published from several repositories.
+          owner: buildproveship
+      - if: endsWith(inputs.root, '/identity')
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: buildproveship/buildproveship
+          ref: ${{ inputs.app_ref }}
+          token: ${{ steps.app.outputs.token }}
+          path: app
+          persist-credentials: false
+      - if: endsWith(inputs.root, '/identity')
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          registry-url: https://npm.pkg.github.com
+          scope: "@buildproveship"
+      - name: Build the Cognito trigger packages
+        if: endsWith(inputs.root, '/identity')
+        working-directory: app
+        env:
+          NODE_AUTH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          npm ci
+          npm run build:auth-trigger
+          dist="$GITHUB_WORKSPACE/app/dist"
+          {
+            echo "TF_VAR_auth_trigger_package_path=$dist/auth-trigger.zip"
+            echo "TF_VAR_recovery_trigger_package_path=$dist/recovery-trigger.zip"
+          } >>"$GITHUB_ENV"
+          sha256sum "$dist"/*.zip >>"$GITHUB_STEP_SUMMARY"
+      - name: Sign in to AWS (OIDC)
+        env:
+          ROLE_ARN: ${{ vars.TF_ROLE_ARN }}
+        run: bash "$GITHUB_WORKSPACE/cd/scripts/aws-oidc-login.sh" "$ROLE_ARN" "terraform-${{ github.run_id }}" ap-south-1
+      - name: Install Terraform
+        run: bash "$GITHUB_WORKSPACE/cd/scripts/install-terraform.sh"
+      # The backend settings and the owner-only inputs (emails, admin names) live in this environment's secrets,
+      # written to git-ignored files for this run only.
+      - name: Backend and private inputs
+        env:
+          BACKEND: ${{ secrets.TF_BACKEND_CONFIG }}
+          TFVARS: ${{ secrets.TF_PRIVATE_TFVARS }}
+          PUBLIC_TFVARS: ${{ inputs.tfvars }}
+        run: |
+          set -euo pipefail
+          umask 077
+          printf '%s\n' "$BACKEND" >backend.s3.tfbackend
+          printf '%s\n' "$TFVARS" >private.auto.tfvars
+          # Non-secret inputs from the run form, such as a pool's IDs on an identity root's second apply.
+          printf '%s\n' "$PUBLIC_TFVARS" | tr ';' '\n' >public.auto.tfvars
+      - run: terraform init -input=false -backend-config=backend.s3.tfbackend
+      - name: Plan
+        run: |
+          set -euo pipefail
+          terraform plan -input=false -lock-timeout=5m -no-color -out=tfplan | tee plan.txt
+          { echo '### Plan for `${{ inputs.root }}` at `${{ inputs.ref }}`'; echo '```'; tail -n 200 plan.txt; echo '```'; } >>"$GITHUB_STEP_SUMMARY"
+      # The owner approves this exact plan; apply then uses the saved plan, so nothing else can be applied.
+      - name: Owner approval
+        if: inputs.action == 'apply'
+        env:
+          APPROVER: ${{ vars.APPROVER }}
+          GH_TOKEN: ${{ github.token }}
+          TITLE: "${{ needs.route.outputs.environment }}: apply ${{ inputs.root }} at ${{ inputs.ref }}"
+        run: |
+          set -euo pipefail
+          { echo '```'; tail -n 200 plan.txt; echo '```'; } >approval.md
+          "$GITHUB_WORKSPACE/cd/scripts/owner-approval.sh" "$TITLE" approval.md
+      - name: Apply
+        if: inputs.action == 'apply'
+        run: terraform apply -input=false -lock-timeout=5m -no-color tfplan
+      - name: Remove private files
+        if: always()
+        run: rm -f backend.s3.tfbackend private.auto.tfvars public.auto.tfvars plan.txt tfplan approval.md

@@ -1,0 +1,197 @@
+# Build BuildProveShip at one reviewed commit and run it on an environment's server (owner rule, 30 Nov 2026: every
+# deployment runs from this repository). The images are built once on an Arm runner (the servers are Graviton),
+# pushed by digest to the environment account's private registry, and started on the server through AWS Systems
+# Manager (no SSH, no open port). Both jobs run in the GitHub environment, so the owner approves each deploy, and
+# AWS credentials come from that environment's OIDC role. Promote to Production by running again with the same
+# commit: the build is reproducible from the commit and the digests are shown in each run's summary.
+# Owner CI decision (1 Dec 2026, RRDPLAT-187): the deploy workflows live here and continuous-deployment keeps only thin callers
+# (templates/workflows/buildproveship-deploy.yml). The caller sets the trigger and its inputs, grants the job the permissions below (a reusable workflow
+# cannot ask for more than its caller allows) and passes `secrets: inherit`. `actions/checkout` without `repository:` checks out the
+# CALLER, so its `scripts/` and `buildproveship/<environment>/` folders are the ones used here.
+name: Reusable BuildProveShip deploy
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: "uat or production"
+        required: true
+        type: string
+      ref:
+        description: "buildproveship commit (full SHA) on main"
+        required: true
+        type: string
+    secrets:
+      SOURCE_APP_ID:
+        description: GitHub App id that reads buildproveship/buildproveship (an environment or repository secret of the caller).
+        required: false
+      SOURCE_APP_PRIVATE_KEY:
+        required: false
+permissions:
+  contents: read
+  packages: read # npm ci: GitHub Packages accepts this run's own token once each package grants this repository read
+  id-token: write
+concurrency:
+  group: buildproveship-${{ inputs.environment }}
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    environment: ${{ inputs.environment }}
+    outputs:
+      central: ${{ steps.push.outputs.central }}
+      tdm: ${{ steps.push.outputs.tdm }}
+    steps:
+      - name: Check the environment
+        env:
+          TARGET: ${{ inputs.environment }}
+        run: '[[ "$TARGET" == uat || "$TARGET" == production ]] || { echo "::error::environment must be uat or production"; exit 1; }'
+      - name: Check the commit
+        env:
+          REF: ${{ inputs.ref }}
+        run: '[[ "$REF" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::ref must be a full commit SHA"; exit 1; }'
+      - id: source
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.SOURCE_APP_ID }}
+          private-key: ${{ secrets.SOURCE_APP_PRIVATE_KEY }}
+          owner: buildproveship
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: cd
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: buildproveship/buildproveship
+          ref: ${{ inputs.ref }}
+          token: ${{ steps.source.outputs.token }}
+          path: app
+          persist-credentials: false
+      - name: The commit is on main
+        working-directory: app
+        env:
+          REF: ${{ inputs.ref }}
+          GH_TOKEN: ${{ steps.source.outputs.token }}
+        run: |
+          set -euo pipefail
+          status="$(gh api "repos/buildproveship/buildproveship/compare/main...$REF" --jq .status)"
+          [[ "$status" == "behind" || "$status" == "identical" ]] || { echo "::error::$REF is not on main ($status)"; exit 1; }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          registry-url: https://npm.pkg.github.com
+          scope: "@buildproveship"
+      - name: Install and build
+        working-directory: app
+        env:
+          NODE_AUTH_TOKEN: ${{ github.token }}
+        # The app's images refuse to build unless the artifacts carry a clean-source provenance manifest
+        # (ops/local-stack/README.md, "Immutable build inputs"); --prepare rebuilds from the clean checkout and writes it.
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+          # The runner's tool cache ships npm world-writable (mode 777); the app refuses to build with a writable npm.
+          chmod go-w "$(realpath "$(dirname "$(command -v node)")/../lib/node_modules/npm/bin/npm-cli.js")"
+          node .build/portal/local-stack/provenance.js --prepare || {
+            # The app hides the reason; show what its checks look at: a clean tree and a non-writable npm.
+            echo "::group::provenance diagnostics"
+            git status --porcelain --untracked-files=all | head -n 40
+            stat -c '%a %U %n' "$(realpath "$(dirname "$(command -v node)")/../lib/node_modules/npm/bin/npm-cli.js")"
+            ls -ld .build; command -v git
+            echo "::endgroup::"
+            exit 1
+          }
+      - name: Sign in to AWS (OIDC)
+        env:
+          ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
+        run: bash "$GITHUB_WORKSPACE/cd/scripts/aws-oidc-login.sh" "$ROLE_ARN" "build-${{ github.run_id }}" ap-south-1
+      - id: push
+        name: Build and push the images
+        working-directory: app
+        env:
+          REGISTRY: ${{ vars.ECR_REGISTRY }}
+          ENVIRONMENT: ${{ inputs.environment }}
+          REF: ${{ inputs.ref }}
+        run: |
+          set -euo pipefail
+          aws ecr get-login-password | docker login --username AWS --password-stdin "$REGISTRY"
+          for part in central tdm; do
+            file=ops/local-stack/Dockerfile; [[ "$part" == tdm ]] && file=ops/local-stack/Dockerfile.tdm
+            repo="$REGISTRY/buildproveship-$ENVIRONMENT-$part"
+            # Tags are immutable: a commit already pushed (an earlier run of the same commit) is reused, not rebuilt.
+            existing="$(aws ecr describe-images --repository-name "buildproveship-$ENVIRONMENT-$part" \
+              --image-ids imageTag="$REF" --query 'imageDetails[0].imageDigest' --output text 2>/dev/null || true)"
+            if [[ "$existing" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+              digest="$repo@$existing"
+            else
+              docker build --platform linux/arm64 -f "$file" -t "$repo:$REF" .
+              docker push --quiet "$repo:$REF"
+              digest="$(docker inspect --format '{{index .RepoDigests 0}}' "$repo:$REF")"
+            fi
+            echo "$part=$digest" >>"$GITHUB_OUTPUT"
+            echo "- $part: \`$digest\`" >>"$GITHUB_STEP_SUMMARY"
+          done
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    environment: ${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Sign in to AWS (OIDC)
+        env:
+          ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
+        run: scripts/aws-oidc-login.sh "$ROLE_ARN" "deploy-${{ github.run_id }}" ap-south-1
+      # stack.env holds only nonsecret settings (origins, pool and client ids, table names), kept as the environment
+      # variable STACK_ENV; secrets stay in SSM and are read by the app with the instance role.
+      - name: Start the stack on the server
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+          STACK_ENV: ${{ vars.STACK_ENV }}
+          CENTRAL: ${{ needs.build.outputs.central }}
+          TDM: ${{ needs.build.outputs.tdm }}
+        run: |
+          set -euo pipefail
+          dir="buildproveship/$ENVIRONMENT"
+          printf '%s\n' "$STACK_ENV" >"$dir/stack.env"
+          stack="$(tar -czf - -C "$dir" compose.yaml compose.initialize.yaml stack.env | base64 -w0)"
+          profiles=""; [[ "$ENVIRONMENT" == uat ]] && profiles="uat-mail"
+          # The idle and budget stops switch the server off; the deploy switches it back on (owner, 1 Dec 2026).
+          read -r id state < <(aws ec2 describe-instances --filters "Name=tag:Name,Values=buildproveship-$ENVIRONMENT-server" \
+            "Name=instance-state-name,Values=pending,running,stopping,stopped" \
+            --query 'Reservations[].Instances[].[InstanceId,State.Name]' --output text)
+          [[ "$id" =~ ^i-[0-9a-f]+$ ]] || { echo "::error::no $ENVIRONMENT server found"; exit 1; }
+          if [[ "$state" != running ]]; then
+            [[ "$state" == stopping ]] && aws ec2 wait instance-stopped --instance-ids "$id"
+            if [[ "$state" != pending ]]; then
+              # AWS sometimes has no spare capacity for this size in the zone for a while; keep asking for 15 minutes.
+              for attempt in $(seq 1 30); do
+                aws ec2 start-instances --instance-ids "$id" >/dev/null 2>start.err && break
+                grep -q InsufficientInstanceCapacity start.err || { cat start.err >&2; exit 1; }
+                [[ "$attempt" == 30 ]] && { echo "::error::AWS has had no t4g.micro capacity in the zone for 15 minutes; try later"; exit 1; }
+                echo "No capacity yet (attempt $attempt); retrying in 30 seconds"; sleep 30
+              done
+            fi
+            aws ec2 wait instance-running --instance-ids "$id"
+            echo "Started $id"
+          fi
+          # Systems Manager can run commands only once its agent on the server has checked in.
+          for _ in $(seq 1 40); do
+            [[ "$(aws ssm describe-instance-information --filters "Key=InstanceIds,Values=$id" \
+              --query 'InstanceInformationList[0].PingStatus' --output text)" == Online ]] && break
+            sleep 15
+          done
+          script="$(base64 -w0 scripts/deploy-on-host.sh)"
+          params="$(jq -n --arg s "$script" --arg c "$CENTRAL" --arg t "$TDM" --arg k "$stack" --arg p "$profiles" \
+            '{commands: ["export DEPLOY_DIR=/opt/buildproveship CENTRAL_IMAGE=\($c) TDM_IMAGE=\($t) STACK_TGZ_B64=\($k) PROFILES=\"\($p)\"", "echo \($s) | base64 -d | bash"]}')"
+          command_id="$(aws ssm send-command --instance-ids "$id" --document-name AWS-RunShellScript \
+            --parameters "$params" --timeout-seconds 900 --query Command.CommandId --output text)"
+          aws ssm wait command-executed --command-id "$command_id" --instance-id "$id" || true
+          aws ssm get-command-invocation --command-id "$command_id" --instance-id "$id" \
+            --query '[Status,StandardOutputContent,StandardErrorContent]' --output text
+          status="$(aws ssm get-command-invocation --command-id "$command_id" --instance-id "$id" --query Status --output text)"
+          [[ "$status" == Success ]]
+          rm -f "$dir/stack.env"
