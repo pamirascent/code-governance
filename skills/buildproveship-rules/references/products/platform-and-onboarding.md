@@ -24,6 +24,11 @@ Sign-up, sign-in, account recovery, the five onboarding steps, the Products swit
   devices."; System card "Matches your device's Light or Dark appearance automatically." Workspace Overview users
   card "1 member · 0 invitations pending". Workspace Users subtitle "Manage workspace members and their default
   product access." with one top-right "Invite member".
+- 2026-11-30: One email rule for every account flow (sign-up, sign-in, forgot password, admin-created accounts,
+  invitations, email change, waitlist) in Dev, UAT and Production: import `validEmail` from
+  `apps/shared/account-validation.ts`, never write another email pattern. It accepts only unquoted RFC 5322 atoms
+  before the @ (so `a()@example.test`, quotes, brackets and `..` fail) and dotted host labels after it, 64 before the @
+  and 128 in all. Every change to it adds the address to the unit table and to the sign-up E2E journey (RRDSCRUM-870).
 
 ## Where things are
 
