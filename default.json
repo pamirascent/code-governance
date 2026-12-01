@@ -86,6 +86,12 @@
       "description": "Node.js runtime pins (.nvmrc, engines) are an owner decision: one PR, never automerged.",
       "matchDepNames": ["node"],
       "groupName": "Node.js runtime"
+    },
+    {
+      "description": "Node.js runtime ranges stay ranges: .nvmrc names the major every workflow reads, and engines name the supported majors. Renovate replaces them only when a new major falls outside them; it never pins them to one patch (pinning broke the .nvmrc single source and narrowed published engines).",
+      "matchDepNames": ["node"],
+      "matchManagers": ["nvm", "npm"],
+      "rangeStrategy": "replace"
     }
   ],
   "major": {
