@@ -35,6 +35,10 @@ or Wix without Jira or technical knowledge.
   source"; step 3 shows Locked with "Complete steps 1 and 2 first". Project access subtitle "Manage who can open each
   design project and their permissions."; with no project the selector is disabled with "Create a design project
   first".
+- 2026-11-30: A screen's current design is the newest Library version, by creation order, that holds that screen
+  (RRDSCRUM-926). Never pick one version per area, and never order Library versions by label (`put-signin-6`,
+  `portal-pa-home-dark-1.4.0` name how a version was made, not when): it hid Sign in and Create account from
+  `design:drift`. Only Design System versions order by their semver label.
 
 ## Where things are
 
