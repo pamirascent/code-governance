@@ -1,5 +1,14 @@
 # Changelog
 
+## 13.4.0 (2026-12-01)
+
+The owner's guiding principles, written once (owner, 1 Dec 2026, RRDSCRUM-929). No new ESLint or guardrails rule.
+
+- `buildproveship-code-quality` skill: a new "Guiding principles" section above the rules: one source of truth, maximum
+  reuse, no custom code where official guidance exists, no anti-patterns, and rename ReleaseReady/RR to
+  BuildProveShip/BPS in every file a change touches. Run `npx buildproveship-guardrails sync` after upgrading.
+- `templates/CLAUDE.md` and `templates/AGENTS.md`: one line in "Code quality" pointing to the principles.
+
 ## 13.3.0 (2026-11-30)
 
 Main always builds: branches are named after their Jira ticket (owner rule, 30 Nov 2026, RRDPLAT-181). No new ESLint or

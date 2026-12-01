@@ -1,6 +1,6 @@
 {
-  "version": "13.3.0",
-  "baseCommit": "e300a5ca33e2a9d5854fb36070303070802c7c8d",
+  "version": "13.4.0",
+  "baseCommit": "dff028db9590de5b41762e6cf80b6466d1b8ae89",
   "classification": "routine",
-  "rationale": "13.3.0 adds the branch-name check (owner rule, 30 Nov 2026, RRDPLAT-181): pre-push refuses a new branch not named after its Jira ticket, and reusable-ci.yml and the new reusable-branch-name.yml fail a pull request opened after the cut-off from such a branch. Branches already on the remote and pull requests opened before the cut-off are grandfathered, so no existing branch or consumer goes red. No ESLint or guardrails rule changes."
+  "rationale": "13.4.0 adds the owner's five guiding principles (1 Dec 2026, RRDSCRUM-929) to the top of the buildproveship-code-quality skill and a one-line pointer to them in the CLAUDE.md and AGENTS.md templates. Text only: no ESLint, guardrails, hook or workflow change, so no consumer goes red."
 }
