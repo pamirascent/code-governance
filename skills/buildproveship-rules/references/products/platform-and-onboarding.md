@@ -32,6 +32,11 @@ Sign-up, sign-in, account recovery, the five onboarding steps, the Products swit
 - 2026-11-30: BuildProveShip Hive (planning and knowledge across the SDLC, Jira space HIVE) is a seventh product. It
   is not open yet, so the Products switcher, the catalog and `/products/hive` show it as Coming soon; ui-web
   `portalProducts` holds the list (RRDSCRUM-924).
+- 2026-12-01: One membership source (RRDSCRUM-952). Seeded and test people (Dev's accounts, UAT test users, the owner
+  and every Super Admin) get access through the same workspace store customers use: the environment's reviewed grants
+  are written into that store at startup, keeping the existing workspace and project ids, so sign-in opens their
+  workspace. Never add a second membership path that sign-in, the workspace list or Design Studio reads on its own.
+  Dev refuses to start when one of its Super Admins or platform admins has no grant.
 
 ## Where things are
 
