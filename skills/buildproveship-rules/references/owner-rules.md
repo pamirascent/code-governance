@@ -10,6 +10,21 @@ These apply to every product and every agent. Product files add to them.
   UAT, E2E on UAT, then onboarding in Production.
 - 2026-11-28: Finish Dev onboarding first; other started work runs in parallel. Start only work the owner has started.
 
+## Agents working together
+
+- 2026-12-01: Every agent works from the same source of truth and writes back to it, never to private notes: Jira for
+  what to work on and who owns it, `main` for code, and these rules files for decisions. Read them before acting; a
+  chat, a local file or another agent's memory is not a source (RRDPLAT-181).
+- 2026-12-01: One owner per piece of work. An agent claims a ticket (assignee and In Progress) before it starts, and
+  only one agent at a time works on a ticket or a module. An agent that needs a change in work another agent owns asks
+  in that ticket instead of editing it (RRDPLAT-181).
+- 2026-12-01: Changes reach `main` through the merge queue wherever a repo has one, so each is tested with the latest
+  `main` before it lands. Once a pull request is green, do not rebase or re-run CI only because `main` moved; add it to
+  the queue (RRDPLAT-181).
+- 2026-12-01: A shared contract (the OpenAPI contract check, published package APIs, shared schemas) is guarded by a
+  check. Whoever breaks one fixes it first: until `main` passes again, nothing else merges and the breaking change is
+  fixed or reverted before any other work goes on (RRDPLAT-181).
+
 ## Findings and bugs
 
 - 2026-11-27: Every issue found while testing becomes a Jira Bug at once (RRDSCRUM for product, RRDPLAT for platform),

@@ -1,6 +1,6 @@
 {
-  "version": "13.3.0",
-  "baseCommit": "e300a5ca33e2a9d5854fb36070303070802c7c8d",
+  "version": "13.4.1",
+  "baseCommit": "b37294eff67ba4dad7708b6ad006ec1b97a0676c",
   "classification": "routine",
-  "rationale": "13.3.0 adds the branch-name check (owner rule, 30 Nov 2026, RRDPLAT-181): pre-push refuses a new branch not named after its Jira ticket, and reusable-ci.yml and the new reusable-branch-name.yml fail a pull request opened after the cut-off from such a branch. Branches already on the remote and pull requests opened before the cut-off are grandfathered, so no existing branch or consumer goes red. No ESLint or guardrails rule changes."
+  "rationale": "13.4.1 makes the suppression-without-reason / argv-index guardrail linear (RRDSCRUM-948): it parses only files that can hold a directive and finds line numbers once per file. Same findings on every input, so no consumer goes red; buildproveship's guardrails peak falls from 456-1500 MB to about 335 MB."
 }

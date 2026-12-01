@@ -1,7 +1,7 @@
 // Rules from the 28 Nov 2026 frontend-ui review (46 findings, RRDSCRUM-734), adopted for every repo in RRDPLAT-165.
 // Each rule names its class (P1…P18 in the review's prevention table); the skill's rule 11 explains the fix.
 import { posix } from "node:path";
-import { longStringLiterals } from "./syntax.js";
+import { lineLocator, longStringLiterals } from "./syntax.js";
 import {
   alwaysExcluded,
   generatedGlobs,
@@ -29,11 +29,6 @@ const templateGlobs = ["**/templates/**"];
 /** @param {unknown} value @returns {value is Record<string, unknown>} */
 function isRecord(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-/** @param {string} text @param {number} index */
-function lineAt(text, index) {
-  return text.slice(0, index).split("\n").length;
 }
 
 /**
@@ -113,7 +108,7 @@ function checkModeUntested(repo) {
         {
           rule: "check-mode-untested",
           path,
-          line: lineAt(text, flag.index),
+          line: lineLocator(text)(flag.index),
           message: `takes --check and writes files, but no test runs ${name} with --check: add one that proves check mode writes nothing`,
         },
       ];
@@ -386,7 +381,7 @@ function buildPrerequisite(repo) {
       findings.push({
         rule: "build-prerequisite",
         path,
-        line: index === -1 ? 0 : lineAt(text, index),
+        line: index === -1 ? 0 : lineLocator(text)(index),
         message: `script "${name}" runs tests or a server over build output but never builds: start it with the build (or a pre${name} script)`,
         text: name,
       });
@@ -497,7 +492,7 @@ function brokenMarkdownLink(repo, config) {
           {
             rule: "broken-markdown-link",
             path,
-            line: lineAt(text, m.index),
+            line: lineLocator(text)(m.index),
             message: `relative link ${raw} points at nothing in the repo: fix the path or remove the link`,
             text: raw,
           },
@@ -564,7 +559,7 @@ function docVersionMismatch(repo, config) {
         {
           rule: "doc-version-mismatch",
           path,
-          line: lineAt(text, m.index),
+          line: lineLocator(text)(m.index),
           message: `says ${name} ${spec} but ${entry.source} is ${entry.version.join(".")}: link to package.json or write the range it has`,
           text: `${name}@${spec}`,
         },

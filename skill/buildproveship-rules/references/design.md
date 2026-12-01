@@ -135,6 +135,9 @@ review, Actual and Expected in Dark and Light) and the app's browser tests.
 - 2026-11-29: Never stack two full-width callouts; a second message is a quiet one-line note with its icon
   (RRDSCRUM-856).
 - 2026-11-29: An inline error says what went wrong, never a format rule the value already meets (RRDSCRUM-869).
+- 2026-11-30: A form never opens red: a field shows its error only after the person leaves it on this screen or
+  submits. Moving between screens (Sign in to Create account) starts with no field marked. Gate:
+  `error-on-fresh-form` (RRDSCRUM-925).
 - 2026-11-30: An error keeps the person on the step where it happened, with that step's form, so they can fix it and
   try again (a refused new password stays on Set a new password). An error notice is red with the error icon, never
   the teal or blue info callout. Every such flow has a browser journey test end to end, on Dev's mock and on UAT's
@@ -151,9 +154,11 @@ review, Actual and Expected in Dark and Light) and the app's browser tests.
 Sign-in, sign-up, verify, recovery and workspace steps, ours and customers'. Design Studio's agent gate refuses the
 marked ones (`authRuleFindings`) and warns customers as they edit; the app's browser tests check the rest.
 
-- 2026-11-30: An "or continue with email" divider always has sign-in providers above it, in one row; a provider that is
-  not ready yet is a disabled button that says why ("GitHub sign-in is coming soon."). Gate: `orphan-divider`
-  (RRDSCRUM-911).
+- 2026-11-30: An "or continue with email" divider always has sign-in providers above it, in one row. Gate:
+  `orphan-divider` (RRDSCRUM-911).
+- 2026-11-30: A provider that is not live yet is a visibly disabled button (dimmed, not-allowed cursor) with a
+  "Coming soon" pill inside it; never an active-looking button with a helper line under it saying it does not work.
+  Gate: `dead-provider` (RRDSCRUM-925, replaces the "says why" line of RRDSCRUM-911).
 - 2026-11-30: "Forgot your password?" is right-aligned on the Password label row, never centred below the field. Gate:
   `forgot-link-below-field` (RRDSCRUM-914).
 - 2026-11-30: A note under the main action sits in a footer with a rule above it, never pressed against the button.
@@ -168,9 +173,27 @@ marked ones (`authRuleFindings`) and warns customers as they edit; the app's bro
   activity), recovery shows account and approval integrity, verify shows email verification and audit trail, workspace
   steps show roles and isolation. No two steps share a title or illustration (RRDSCRUM-912, 916).
 - 2026-11-30: A showcase is never a bare status line: it uses ui-web `RunStatus` (progress bar and result chips) and
-  `Timeline`, with realistic sample data (RRDSCRUM-912).
+  `Timeline`, with realistic sample data (RRDSCRUM-912). Any activity feed or timeline reads newest first. Gate:
+  `activity-oldest-first` (RRDSCRUM-925).
 - 2026-11-30: The step rail runs the full card height and ends in a footer. "Encrypted connection" shows only on https;
   a local page says it is not encrypted (RRDSCRUM-917).
+- 2026-11-30: Where a Sign in / Create account switch is shown, it is the only way between the two: no second
+  "Already have an account? Sign in" or "New here?" link under the form. Gate: `duplicate-account-switch`
+  (RRDSCRUM-925).
+- 2026-11-30: The sign-up context panel is about creating an account and shipping releases (a release readiness gate),
+  never content copied from sign-in such as a "Sign-in regression" run; each step's showcase has its own run or facts.
+  Gate: `showcase-off-step` (RRDSCRUM-925).
+- 2026-11-30: An account screen's primary action points forward with an arrow ("Sign in →", "Create account →"); its
+  accessible name stays the plain verb. Gate: `primary-without-arrow` (RRDSCRUM-925).
+- 2026-11-30: The context panel's "Illustrative workspace · not live data" foot sits on the panel's bottom edge: no
+  dead band between the illustration and the foot. The step rail's connectors meet 3:1 (rule-strong, never the
+  1.4:1 rule colour) and every step note shares the title's left edge. Guard: `account-card-browser.test.ts`
+  (RRDSCRUM-925).
+- 2026-11-30: Every step a sign-in can stop at has its own screen in the account card, built from the same parts as
+  the others: the temporary password of an account an admin created opens "Set your password" (New password, the
+  12-character rule, "Set password and sign in", "← Back to sign in") with its own context panel. A step the portal
+  cannot show is never reported as "We couldn't reach …"; a refused password keeps the step. Guard: the account
+  boundary's unit tests and the Dev mock's browser journey (RRDSCRUM-923).
 
 ## Real data
 

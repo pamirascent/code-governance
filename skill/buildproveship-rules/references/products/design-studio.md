@@ -27,10 +27,18 @@ or Wix without Jira or technical knowledge.
 - 2026-11-29: Screens made by agents or by AI pass the design gate (`agentGateFindings`) before they reach In review;
   `studio:put` is the only way agents save screens, and it needs `<name>.dark.png`, `.light.png` and `.stress.png`
   self-review screenshots beside the page (RRDSCRUM-804).
+- 2026-11-30: A screen uses only tokens its area's page shell (`screens/<area>.head.html`) or the Design System defines,
+  inside the `.rr-ui-v8` wrapper the shell's v8 tokens are scoped to, and the shell's Dark is the approved teal palette.
+  The gate checks all three (`undefined-token`, `token-scope-missing`, `dark-palette-not-approved`), so a screen never
+  reaches In review unstyled or near-black (RRDSCRUM-853, 854).
 - 2026-11-30: Copy (RRDSCRUM-888): Overview heading "Welcome to Design Studio"; step 1 "1. Connect Jira data
   source"; step 3 shows Locked with "Complete steps 1 and 2 first". Project access subtitle "Manage who can open each
   design project and their permissions."; with no project the selector is disabled with "Create a design project
   first".
+- 2026-11-30: A screen's current design is the newest Library version, by creation order, that holds that screen
+  (RRDSCRUM-926). Never pick one version per area, and never order Library versions by label (`put-signin-6`,
+  `portal-pa-home-dark-1.4.0` name how a version was made, not when): it hid Sign in and Create account from
+  `design:drift`. Only Design System versions order by their semver label.
 
 ## Where things are
 

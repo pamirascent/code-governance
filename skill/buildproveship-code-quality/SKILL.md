@@ -11,6 +11,23 @@ code from another repo instead of importing it, and turning a check off to go gr
 findings it prevents. `buildproveship-guardrails` (from `@pamirascent/code-governance`) enforces the mechanical part in every
 repo's `pr.yml`; the rest is on you.
 
+## Guiding principles (owner, 1 Dec 2026, RRDSCRUM-929)
+
+These five principles come before every rule below; the rules are how they are applied and checked. This skill is
+their one source: repos point here and never restate them.
+
+1. **One source of truth.** Every fact, rule, name, route, token and piece of copy is written once and read
+   everywhere else.
+2. **Maximum reuse.** Look in the shared packages first, then the framework, then a maintained library, before
+   writing code. The second use of a piece of code moves it into a shared package.
+3. **No custom code where official guidance exists.** Follow the framework's recommended pattern instead of writing
+   your own.
+4. **No anti-patterns.** No copy-paste, no reaching into another package's internals, no switched-off lint rules, no
+   compatibility shims.
+5. **Rename as you go.** In every file a change touches, rename the old product name (formerly ReleaseReady, short RR) to BuildProveShip/BPS. Jira keys
+   (`RRDSCRUM-…`) stay; `RR_` settings change only together with their cloud or CI change; a saved name (stored
+   data, a storage key, a cookie) moves with a one-time migration of its value.
+
 ## The rules
 
 1. **No legacy or compatibility code without a named current consumer.** Nothing is in production. When a
