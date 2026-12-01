@@ -141,7 +141,7 @@ export function prePush(root, refs) {
  * (owner CI decision, 1 Dec 2026, RRDPLAT-187). `BPS_PREPUSH_PASSED_FILE` overrides the path (tests).
  * @returns {string}
  */
-export function passedRecordPath() {
+function passedRecordPath() {
   return (
     process.env["BPS_PREPUSH_PASSED_FILE"] ??
     join(homedir(), ".cache", "bps-prepush-passed")
