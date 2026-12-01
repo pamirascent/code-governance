@@ -43,3 +43,6 @@ or Wix without Jira or technical knowledge.
 ## Where things are
 
 - New screens need a new Library version (`studio:put` only replaces); a version is capped at 1 MiB.
+- Starter pages: one screen per page pattern in the Page patterns area (`page-patterns`), from
+  `apps/dev/starter-pages/` in buildproveship; `npm run studio:starters -- <project>` adds the area to a project once
+  (RRDSCRUM-806).

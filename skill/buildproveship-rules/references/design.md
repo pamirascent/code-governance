@@ -258,6 +258,10 @@ marked ones (`authRuleFindings`) and warns customers as they edit; the app's bro
   review-queue, detail, overview, form). Before review every screen passes the agent gate and `npm run design:review`
   (drawn checks, AI review, Actual next to Expected in Dark and Light); `studio:put` refuses a failing screen
   (RRDSCRUM-803, 804, 869).
+- 2026-12-01: Agents start every new screen from its page pattern's approved starter, never from a blank file:
+  `npm run studio:new -- <project> <area> <screen-id> --pattern <name>` copies it, the agent edits the copy and puts it
+  with `studio:put --new`. The starters live in Design Studio's Page patterns area; only the owner approves them, and
+  `studio:new` refuses a starter that is not approved (RRDSCRUM-806).
 - 2026-11-30: Customers' designs are right the first time: Design Studio runs every check on every screen it
   generates and fixes what they find before the customer sees it, and checks customers' own edits as they work
   (RRDSCRUM-808).
