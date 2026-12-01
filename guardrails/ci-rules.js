@@ -362,3 +362,99 @@ export function diffWithoutMergeBase(repo) {
   }
   return findings;
 }
+
+/** Workflow files that GitHub itself requires to have steps. */
+const stepsRequiredBy = new Set(["copilot-setup-steps.yml"]);
+const governanceWorkflows = "pamirascent/code-governance/.github/workflows/";
+
+/**
+ * Job-level keys of a workflow, read from the text (no YAML parser: guardrails ship with few dependencies).
+ *
+ * @param {string} text
+ * @returns {{ job: string; key: string; value: string; line: number }[]}
+ */
+function jobKeys(text) {
+  const lines = text.split("\n");
+  const start = lines.findIndex((l) => /^jobs:\s*(#.*)?$/.test(l));
+  if (start < 0) return [];
+  /** @type {{ job: string; key: string; value: string; line: number }[]} */
+  const keys = [];
+  let jobIndent = -1;
+  let keyIndent = -1;
+  let job = "";
+  for (let i = start + 1; i < lines.length; i++) {
+    const raw = lines[i] ?? "";
+    if (!raw.trim() || raw.trim().startsWith("#")) continue;
+    const indent = raw.search(/\S/);
+    if (indent === 0) break;
+    if (jobIndent < 0) jobIndent = indent;
+    const entry = /^([\w.-]+):\s*(.*)$/.exec(raw.trim());
+    if (!entry) continue;
+    if (indent === jobIndent) {
+      job = entry[1] ?? "";
+      keyIndent = -1;
+    } else if (keyIndent < 0 && indent > jobIndent) {
+      keyIndent = indent;
+    }
+    if (indent === keyIndent)
+      keys.push({
+        job,
+        key: entry[1] ?? "",
+        value: (entry[2] ?? "").replace(/\s+#.*$/, ""),
+        line: i + 1,
+      });
+  }
+  return keys;
+}
+
+/**
+ * 1 Dec 2026 (owner, RRDPLAT-187): "all repos should use the governance reusable workflow, instead maintaining repo
+ * level". A consumer's workflow job calls `pamirascent/code-governance/.github/workflows/<name>.yml@<version>` and has no
+ * `steps:` of its own. Allowed: this repo (it owns the reusable workflows) and `copilot-setup-steps.yml`, which GitHub
+ * requires to have steps. Warn-only in its first release (14.2.0): consumers still have workflows with steps.
+ *
+ * @param {RepoFiles} repo
+ * @returns {Finding[]}
+ */
+export function thinWorkflows(repo) {
+  const manifest = repo.paths.includes("package.json")
+    ? readJsonc(repo.read("package.json"))
+    : undefined;
+  if (isRecord(manifest) && manifest.name === "@pamirascent/code-governance")
+    return [];
+  /** @type {Finding[]} */
+  const findings = [];
+  for (const path of repo.paths.filter((p) =>
+    matches(p, ".github/workflows/*.{yml,yaml}"),
+  )) {
+    if (stepsRequiredBy.has(posix.basename(path))) continue;
+    for (const { job, key, value, line } of jobKeys(repo.read(path))) {
+      const ownSteps = key === "steps";
+      const foreignUses =
+        key === "uses" && !value.startsWith(governanceWorkflows);
+      if (!ownSteps && !foreignUses) continue;
+      findings.push({
+        rule: "thin-workflows",
+        path,
+        line,
+        severity: "warning",
+        message: ownSteps
+          ? `job "${job}" has its own steps: call a reusable workflow (uses: ${governanceWorkflows}<name>.yml@<version>) and keep only a thin caller; add an input to the reusable workflow for a real difference`
+          : `job "${job}" calls "${value}": call a reusable workflow in ${governanceWorkflows}`,
+        text: `${key}: ${value}`.trim(),
+      });
+    }
+  }
+  return findings;
+}
+
+/** The CI-cost and workflow rules, in report order. */
+export const ciRules = [
+  tsconfigCopiesBase,
+  eslintManyProjects,
+  checkRunsTwice,
+  slowCiSettings,
+  thinWorkflows,
+  bareGetByLabel,
+  diffWithoutMergeBase,
+];

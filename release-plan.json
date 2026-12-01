@@ -1,6 +1,6 @@
 {
-  "version": "14.1.0",
+  "version": "14.2.0",
   "baseCommit": "e0c5870d98fd502c28b69b8a143465e11a43c113",
   "classification": "routine",
-  "rationale": "14.1.0 makes the husky hooks the gate (pre-push runs the repo's npm run check), adds the Claude Code no-bypass hook and its sync, the hook extension point, the merge rule and a monthly never-automerge Renovate preset (RRDPLAT-187). It adds no ESLint rule and no error-level guardrails rule: the only new check is skill-drift for the missing no-bypass hook, its settings.json entry and the rule section, which is warn-only in this release (printed, never fails check:guardrails) and becomes an error in a later stricter-rules release with consumer counts. No consumer's check goes red from the rules, so it is routine, a minor release. A repo whose pre-push relied on typecheck plus affected tests now runs its full npm run check, and a repo with no check script fails its push: both are the owner's stated gate."
+  "rationale": "14.2.0 adds the reusable release (reusable-release-npm.yml) and Cloudflare Pages deploy (reusable-deploy-pages.yml) workflows, their thin caller templates, and the thin-workflows guardrail so every repo keeps only thin callers (RRDPLAT-187). It adds no ESLint rule and no error-level guardrails rule: thin-workflows is warn-only in this release (printed, never fails check:guardrails) and becomes an error in a later stricter-rules release with consumer counts, after the consumers have migrated. No consumer's check goes red, so it is routine, a minor release. The base is the last tagged release (13.4.1): 14.0.0 and 14.1.0 are unreleased and ship with this one."
 }

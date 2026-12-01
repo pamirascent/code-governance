@@ -1,0 +1,124 @@
+# Publishes npm packages to GitHub Packages, called from a repo's thin release workflow (templates/workflows/release-npm.yml).
+# Owner CI decision (1 Dec 2026, RRDPLAT-187): releases are the only CI a repo keeps, and every repo calls this workflow
+# instead of keeping steps of its own. The job runs in the `release` environment, so the owner approves each publish.
+# Order: checkout, (optional) tagged-commit-on-main check, tag matches version, install, setup, build, check, packed-consumer
+# e2e, publish, (optional) push tags. Runs on GitHub-hosted ubuntu-24.04: nothing here needs the Mac.
+# The caller grants the job `contents: write` and `packages: write`, because a reusable workflow cannot ask for more than its caller allows.
+name: Reusable npm release
+on:
+  workflow_call:
+    inputs:
+      runner:
+        type: string
+        default: ubuntu-24.04
+      timeout-minutes:
+        description: Raise it for a release with a packed-consumer browser test.
+        type: number
+        default: 30
+      node-version-file:
+        type: string
+        default: .nvmrc
+      registry-scope:
+        description: The npm scope read from and published to GitHub Packages.
+        type: string
+        default: "@buildproveship"
+      install-command:
+        type: string
+        default: npm ci --ignore-scripts --no-audit --no-fund
+      setup-command:
+        description: Runs after install, for tools the check needs (for example `npm run contracts:setup`). Empty to skip.
+        type: string
+        default: ""
+      build-command:
+        description: Runs before the check, when the check does not build (for example `npm run build:packages`). Empty to skip.
+        type: string
+        default: ""
+      check-command:
+        description: The same command the pre-push hook runs.
+        type: string
+        default: npm run check
+      e2e-command:
+        description: Optional packed-consumer browser test, run after the check and before anything is published. Empty to skip.
+        type: string
+        default: ""
+      publish-command:
+        description: "`npm publish` for a tagged package, `npm run release:packages` for Changesets. Runs with NODE_AUTH_TOKEN set."
+        type: string
+        default: npm publish
+      tag-prefix:
+        description: The release tag must be this prefix plus the package.json version (v, or central-api-v). Empty for a Changesets release, which has no single version.
+        type: string
+        default: v
+      must-be-on-main:
+        description: Refuses a release whose commit is not on main.
+        type: boolean
+        default: true
+      push-tags:
+        description: Pushes the tags the publish command created (Changesets).
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  packages: read
+concurrency:
+  group: release-${{ github.workflow }}
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    environment: release
+    permissions:
+      contents: write # push-tags only
+      packages: write # publish with the built-in token; no stored publish credential
+    env:
+      NODE_AUTH_TOKEN: ${{ github.token }}
+      TAG_PREFIX: ${{ inputs.tag-prefix }}
+      INSTALL: ${{ inputs.install-command }}
+      SETUP: ${{ inputs.setup-command }}
+      BUILD: ${{ inputs.build-command }}
+      CHECK: ${{ inputs.check-command }}
+      E2E: ${{ inputs.e2e-command }}
+      PUBLISH: ${{ inputs.publish-command }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # the main check needs the history
+      - name: The released commit must be on main
+        if: ${{ inputs.must-be-on-main }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main:refs/remotes/origin/main
+          git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/main
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: ${{ inputs.node-version-file }}
+          package-manager-cache: false
+          registry-url: https://npm.pkg.github.com
+          scope: ${{ inputs.registry-scope }}
+      - name: Tag matches the package.json version
+        if: ${{ inputs.tag-prefix != '' }}
+        run: test "${TAG_PREFIX}$(node -p 'require("./package.json").version')" = "$GITHUB_REF_NAME"
+      - name: Install dependencies
+        run: eval "$INSTALL"
+      - name: Setup
+        if: ${{ inputs.setup-command != '' }}
+        run: eval "$SETUP"
+      - name: Build
+        if: ${{ inputs.build-command != '' }}
+        run: eval "$BUILD"
+      - name: Check
+        run: eval "$CHECK"
+      - name: Packed-consumer e2e
+        if: ${{ inputs.e2e-command != '' }}
+        run: eval "$E2E"
+      - name: Publish
+        run: eval "$PUBLISH"
+      - name: Push release tags
+        if: ${{ inputs.push-tags }}
+        # The checkout keeps no credentials, so give this one command the workflow token through a header instead of
+        # leaving it in the repository config.
+        run: |
+          auth="$(printf 'x-access-token:%s' "$NODE_AUTH_TOKEN" | base64 | tr -d '\n')"
+          git -c http.https://github.com/.extraheader="AUTHORIZATION: basic $auth" push origin --tags

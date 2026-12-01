@@ -1,0 +1,18 @@
+# Copy to .github/workflows/release.yml. Replace <sha> with the full commit sha of the @pamirascent/code-governance release tag.
+# The job runs in the `release` environment, so the owner approves each publish. A repo keeps only thin callers like this one.
+name: Release
+on:
+  push:
+    tags: ["v*.*.*"]
+permissions:
+  contents: read
+jobs:
+  release:
+    permissions:
+      contents: write
+      packages: write
+    uses: pamirascent/code-governance/.github/workflows/reusable-release-npm.yml@<sha>
+    # with: # only what differs from the defaults, for example
+    #   registry-scope: "@pamirascent"
+    #   e2e-command: npx --no-install playwright install chromium && npm run test:packed-consumer
+    #   timeout-minutes: 45

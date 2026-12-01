@@ -7,14 +7,7 @@ import {
 } from "jsonc-parser";
 import { minimatch } from "minimatch";
 import { posix } from "node:path";
-import {
-  bareGetByLabel,
-  checkRunsTwice,
-  diffWithoutMergeBase,
-  eslintManyProjects,
-  slowCiSettings,
-  tsconfigCopiesBase,
-} from "./ci-rules.js";
+import { ciRules } from "./ci-rules.js";
 import { designSystemBypass } from "./design-system.js";
 import {
   commentsOf,
@@ -979,12 +972,7 @@ export const rules = [
   dependencySource,
   unpublishedInternalDependency,
   tsconfig,
-  tsconfigCopiesBase,
-  eslintManyProjects,
-  checkRunsTwice,
-  slowCiSettings,
-  bareGetByLabel,
-  diffWithoutMergeBase,
+  ...ciRules,
   buildInDependency,
   copiedCode,
   scannerPatterns,

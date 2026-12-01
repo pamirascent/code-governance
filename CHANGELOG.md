@@ -1,5 +1,25 @@
 # Changelog
 
+## 14.2.0 (2026-12-01)
+
+Repos keep only thin callers of governance reusable workflows (owner CI decision and ruling, 1 Dec 2026, RRDPLAT-187; stacked on 14.1.0).
+Routine release: no ESLint rule and no error-level guardrails rule. The new `thin-workflows` rule is warn-only (see below).
+
+- `reusable-release-npm.yml`: publishes npm packages to GitHub Packages. The job runs in the `release` environment (the owner approves), on
+  `ubuntu-24.04`, and runs install, optional setup and build, the check command (`npm run check`), an optional packed-consumer e2e and
+  then the publish command. Inputs: `runner`, `timeout-minutes`, `node-version-file`, `registry-scope`, `install-command`, `setup-command`,
+  `build-command`, `check-command`, `e2e-command`, `publish-command`, `tag-prefix` (empty for Changesets), `must-be-on-main`, `push-tags`.
+- `reusable-deploy-pages.yml`: builds a static site and deploys it to a Cloudflare Pages project (the coming-soon site). Inputs:
+  `project-name`, `directory`, `ref`, `branch`, `create-project`, `noindex`, `runner`, `timeout-minutes`, `node-version-file`,
+  `registry-scope`, `install-command`, `build-command`, `check-command`; secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`
+  (callers pass `secrets: inherit`).
+- Thin caller templates `templates/workflows/release-npm.yml` and `deploy-pages.yml`, pinned to `@<sha>`.
+- `secret-expiry.yml` and `infra-drift.yml` stay local to this repo: they read this repo's registry and Terraform and no other repo needs them.
+- Guard: guardrails rule `thin-workflows` reports a consumer `.github/workflows/*.yml` job that has `steps:` or calls anything other than
+  `pamirascent/code-governance/.github/workflows/...`. Allowed: this repo and `copilot-setup-steps.yml` (GitHub requires its steps).
+  Warn-only in this release because the consumers still have workflows with steps; it becomes an error in a later stricter-rules
+  release (a major) with the consumer counts, once they have migrated. Tests: `test/thin-workflows.test.js`.
+
 ## 14.1.0 (2026-12-01)
 
 The git hooks are the gate and agents cannot skip them (owner CI decision, 1 Dec 2026, RRDPLAT-187; stacked on 14.0.0).
