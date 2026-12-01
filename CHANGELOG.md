@@ -5,6 +5,10 @@
 The git hooks are the gate and agents cannot skip them (owner CI decision, 1 Dec 2026, RRDPLAT-187; stacked on 14.0.0).
 Routine release: no ESLint rule, no new error-level guardrails rule. The new `skill-drift` checks are warn-only (see below).
 
+- pre-push appends each commit that passed `npm run check` to `~/.cache/bps-prepush-passed` (one SHA per line;
+  `BPS_PREPUSH_PASSED_FILE` overrides it). With no pull-request CI, a local merge guard can allow a PR only when its
+  head SHA is listed there.
+
 - `pre-push` now runs the repo's `npm run check` after the branch checks (not `main`, Jira branch name, rebased on
   `origin/main`, clean tree, the checked-out commit). It no longer runs `typecheck` / `test:affected` separately and no longer
   skips docs-only changes. A repo with no `check` script fails the push with a clear message. `pre-commit` runs lint-staged

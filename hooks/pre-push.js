@@ -1,5 +1,6 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { dirname, join } from "node:path";
 import { branchNameError, isAllowedBranch } from "./branch-name.js";
 import { runExtensions } from "./extend.js";
 import { capture, reportTime, run, withoutGitEnv } from "./run.js";
@@ -129,5 +130,27 @@ export function prePush(root, refs) {
   }
   const checked = run("npm", ["run", "--silent", "check"], scriptOptions);
   reportTime("pre-push", startedAt, BUDGET_SECONDS);
-  return checked === 0 ? 0 : 1;
+  if (checked !== 0) return 1;
+  recordPassed(head);
+  return 0;
+}
+
+/**
+ * Where pre-push records each commit that passed `npm run check` on this machine, one SHA per line. With no
+ * pull-request CI this is the merge evidence: a merge guard allows a PR only when its head SHA is listed here
+ * (owner CI decision, 1 Dec 2026, RRDPLAT-187). `BPS_PREPUSH_PASSED_FILE` overrides the path (tests).
+ * @returns {string}
+ */
+export function passedRecordPath() {
+  return (
+    process.env["BPS_PREPUSH_PASSED_FILE"] ??
+    join(homedir(), ".cache", "bps-prepush-passed")
+  );
+}
+
+/** @param {string} sha */
+function recordPassed(sha) {
+  const file = passedRecordPath();
+  mkdirSync(dirname(file), { recursive: true });
+  appendFileSync(file, `${sha}\n`);
 }

@@ -540,3 +540,27 @@ test("pre-push blocks a new branch not named after its Jira ticket, and lets exi
   assert.equal(push("renovate/node-24.x", ZERO).status, 0);
   assert.equal(push("feature/RRDSCRUM-99-demo", ZERO).status, 0);
 });
+
+test("pre-push records the commit that passed npm run check, and only that one, for the merge guard", () => {
+  const { work } = makeScriptedRepo();
+  const record = join(fixtureRoot, "prepush-passed");
+  const env = { ...cleanEnv(), BPS_PREPUSH_PASSED_FILE: record };
+  const broken = runHook(work, "pre-push", {
+    input: branchWithChange(work, "feature/RRDPLAT-187-broken", () =>
+      write(work, "src/broken.js", "export const a = 1;\n"),
+    ),
+    env,
+  });
+  assert.notEqual(broken.status, 0);
+  assert.throws(() => readFileSync(record, "utf8"), /ENOENT/);
+
+  const fine = runHook(work, "pre-push", {
+    input: branchWithChange(work, "feature/RRDPLAT-187-fine", () =>
+      write(work, "src/ok.js", "export const a = 1;\n"),
+    ),
+    env,
+  });
+  assert.equal(fine.status, 0, fine.output);
+  const head = git(work, "rev-parse", "HEAD").trim();
+  assert.deepEqual(readFileSync(record, "utf8").trim().split("\n"), [head]);
+});
