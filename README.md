@@ -84,8 +84,8 @@ output stay in each repo because they differ by runtime.
 { "extends": ["github>pamirascent/code-governance"] }
 ```
 
-Weekly (Monday before 06:00 Hong Kong time), 3-day minimum release age, pinned versions and action digests, grouped
-non-major dev updates, one group for lint/format/typecheck tooling, security updates at any time. `@buildproveship/ui-web` and `@buildproveship/tokens` get their own PR at any time and automerge when `ci` is green, so an app never falls behind the design system. Renovate needs the
+Monthly (first Monday of the month before 06:00 Hong Kong time), never automerged: check each PR out on the Mac and run `npm run check` before merging. 3-day minimum release age, pinned versions and action digests, grouped
+non-major dev updates, one group for lint/format/typecheck tooling, security updates at any time. `@buildproveship/ui-web` and `@buildproveship/tokens` get their own PR at any time and never automerge (check the PR out on the Mac and run `npm run check` before merging), so an app does not fall behind the design system. Renovate needs the
 [Renovate GitHub App](https://github.com/apps/renovate) installed on the `buildproveship` organisation.
 
 ## Local quality gates
@@ -101,21 +101,28 @@ npm install # runs prepare; commit the generated .husky/ files
 
 `gitleaks` must be on the PATH (`brew install gitleaks`; in CI use [`install-gitleaks`](.github/actions/install-gitleaks)). `install` does nothing when `CI` or `HUSKY=0` is set. It refuses custom hooks or conflicting Husky files before changing Git configuration or hook contents. Integrate consumer hook behavior deliberately before adopting the shared hooks; fresh installs and recognized generated wrappers can be refreshed.
 
-| Hook         | Runs                                                                                                                                                                                                                                       | Budget  |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------- |
-| `pre-commit` | lint-staged (ESLint `--fix` and Prettier on staged files; a repo's own lint-staged config wins over [the shared one](hooks/lint-staged.config.js)), then `gitleaks git --staged`                                                           | ~10 s   |
-| `commit-msg` | the subject must match `^[A-Z][A-Z0-9]+-\d+: ` (any Jira project key, for example `RRDPLAT-104: add hooks`), so the commit shows in the ticket's Development panel                                                                         | instant |
-| `pre-push`   | blocks pushes to `main` and a new branch not named after its Jira ticket (`feature/RRDSCRUM-99-demo`); fetches `origin/main` and requires the branch to be rebased on it; then the `typecheck` script and the tests affected by the change | ~2 min  |
+| Hook         | Runs                                                                                                                                                                                                                                                                   | Budget  |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `pre-commit` | lint-staged (ESLint `--fix` and Prettier, both with `--cache` in `.cache/`, on staged files only; a repo's own lint-staged config wins over [the shared one](hooks/lint-staged.config.js)), the static guardrails on the staged files, then `gitleaks git --staged`    | ~10 s   |
+| `commit-msg` | the subject must match `^[A-Z][A-Z0-9]+-\d+: ` (any Jira project key, for example `RRDPLAT-104: add hooks`), so the commit shows in the ticket's Development panel                                                                                                     | instant |
+| `pre-push`   | blocks pushes to `main` and a new branch not named after its Jira ticket (`feature/RRDSCRUM-99-demo`); fetches `origin/main` and requires the branch to be rebased on it; then runs the repo's `npm run check`, the gate. A repo with no `check` script fails the push | minutes |
 
-`pre-push` tests the working tree, so it only accepts the checked-out branch (one branch per push) with no uncommitted
-changes to tracked files. A moved file counts at both ends: moving `src/a.ts` into `docs/` still runs the tests.
+`pre-push` checks the working tree, so it only accepts the checked-out branch (one branch per push) with no uncommitted
+changes to tracked files.
 
 A hook prints how long it took and warns when it is over budget; the warning never fails the push.
 
-Affected tests: `pre-push` runs the repo's `test:affected` script with the changed files as arguments (for Vitest,
-`"test:affected": "vitest related --run"`). A repo without that script runs its `test` script, which must fit the budget.
-A change that touches only `*.md`, `docs/` or `LICENSE` skips type-check and tests. Full E2E is never in a hook: run
-`npm run check:full`.
+Extend a shared hook without a custom `.husky/<hook>` file: list shell commands under
+`"buildproveship-hooks": { "pre-push": ["…"], "pre-commit": ["…"] }` in `package.json`. They run first, in order. A custom
+wrapper makes `install` refuse (so a fresh worktree never gets `.husky/_`); one that still calls the shared hook is
+accepted and left alone.
+
+No agent may bypass a hook. `buildproveship-guardrails sync` writes `.claude/hooks/no-bypass.js` and the hook entry in
+`.claude/settings.json` (from [`templates/claude-settings.json`](templates/claude-settings.json)): a Claude Code
+`PreToolUse` hook that refuses Bash commands using the hook-skip flags, `git commit -n`, the Husky off switch or a hooks-path
+override. It also adds the "Git hooks are the gate" section to `AGENTS.md` and `CLAUDE.md`, which Codex and Copilot read.
+`skill-drift` warns (warn-only in 14.1.0) when a repo's copies are missing or differ. A command that only mentions one of
+the words, such as a commit message, is refused too: rephrase it. Full E2E is never in a hook: run `npm run check:full`.
 
 `npx buildproveship-hooks verify` runs `npm run check`.
 

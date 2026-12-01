@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { check } from "../guardrails/index.js";
+import { runExtensions } from "./extend.js";
 import { capture, run, reportTime } from "./run.js";
 
 const require = createRequire(import.meta.url);
@@ -48,6 +49,10 @@ function stagedFiles(root) {
  */
 export async function preCommit(root) {
   const startedAt = Date.now();
+  const extended = existsSync(join(root, "package.json"))
+    ? runExtensions(root, "pre-commit", { cwd: root })
+    : 0;
+  if (extended !== 0) return extended;
   const configArgs =
     existsSync(join(root, "package.json")) && hasOwnLintStagedConfig(root)
       ? []

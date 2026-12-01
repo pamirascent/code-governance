@@ -91,7 +91,10 @@ test("the plan sets the dependency and prepare script, and reports hook generati
   assert.equal(pkg.devDependencies["@pamirascent/code-governance"], "^5.2.0");
   assert.equal(pkg.devDependencies.zod, "^4.0.0");
   assert.equal(pkg.scripts.prepare, "buildproveship-hooks install");
-  assert.deepEqual(actions, ["npx --no-install buildproveship-hooks install"]);
+  assert.deepEqual(actions, [
+    "npx --no-install buildproveship-hooks install",
+    "npx --no-install buildproveship-guardrails sync",
+  ]);
   assert.ok(!changes.some((change) => change.path.startsWith(".husky/")));
 });
 

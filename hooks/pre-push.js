@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { branchNameError, isAllowedBranch } from "./branch-name.js";
-import { isDocsOnly } from "./paths.js";
+import { runExtensions } from "./extend.js";
 import { capture, reportTime, run, withoutGitEnv } from "./run.js";
 
-const BUDGET_SECONDS = 120;
+const BUDGET_SECONDS = 600;
 const ZERO_SHA = /^0+$/;
 
 /**
@@ -116,43 +116,18 @@ export function prePush(root, refs) {
     return 1;
   }
 
-  // -z keeps file names exact (no quoting of non-ASCII names); --no-renames lists both ends of a move. Three dots: the
-  // merge base, so main's newer commits never count as this branch's (RRDPLAT-180).
-  const diff = capture(
-    "git",
-    ["diff", "--name-only", "--no-renames", "-z", `origin/main...${head}`],
-    { cwd: root },
-  );
-  if (diff.status !== 0) {
-    console.error(`pre-push: could not inspect changed files: ${diff.stderr}`);
-    return 1;
-  }
-  const changed = diff.stdout.split("\0").filter(Boolean);
-  if (changed.length === 0 || isDocsOnly(changed)) {
-    reportTime("pre-push", startedAt, BUDGET_SECONDS);
-    return 0;
-  }
-
-  const scripts = readScripts(root);
+  // The gate (owner CI decision, 1 Dec 2026, RRDPLAT-187): there is no pull-request CI, so the repo's own
+  // `npm run check` runs here, on the commit being pushed, and a push that fails it never leaves the Mac.
   const scriptOptions = { cwd: root, env: withoutGitEnv(process.env) };
-  if (
-    scripts["typecheck"] &&
-    run("npm", ["run", "--silent", "typecheck"], scriptOptions) !== 0
-  )
-    return 1;
-
-  // Affected tests: the repo's `test:affected` script gets the changed files; vitest has this built in
-  // (`vitest related`). A repo with neither runs its whole `test` script, which must fit the budget.
-  let tests = 0;
-  if (scripts["test:affected"]) {
-    tests = run(
-      "npm",
-      ["run", "--silent", "test:affected", "--", ...changed],
-      scriptOptions,
+  const extended = runExtensions(root, "pre-push", scriptOptions);
+  if (extended !== 0) return extended;
+  if (!readScripts(root)["check"]) {
+    console.error(
+      'pre-push: package.json has no "check" script. Add one that runs every check the repo needs (for example "npm run lint && npm run typecheck && npm test"); pre-push runs it as the gate.',
     );
-  } else if (scripts["test"]) {
-    tests = run("npm", ["run", "--silent", "test"], scriptOptions);
+    return 1;
   }
+  const checked = run("npm", ["run", "--silent", "check"], scriptOptions);
   reportTime("pre-push", startedAt, BUDGET_SECONDS);
-  return tests === 0 ? 0 : 1;
+  return checked === 0 ? 0 : 1;
 }

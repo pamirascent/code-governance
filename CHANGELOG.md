@@ -1,5 +1,34 @@
 # Changelog
 
+## 14.1.0 (2026-12-01)
+
+The git hooks are the gate and agents cannot skip them (owner CI decision, 1 Dec 2026, RRDPLAT-187; stacked on 14.0.0).
+Routine release: no ESLint rule, no new error-level guardrails rule. The new `skill-drift` checks are warn-only (see below).
+
+- `pre-push` now runs the repo's `npm run check` after the branch checks (not `main`, Jira branch name, rebased on
+  `origin/main`, clean tree, the checked-out commit). It no longer runs `typecheck` / `test:affected` separately and no longer
+  skips docs-only changes. A repo with no `check` script fails the push with a clear message. `pre-commit` runs lint-staged
+  with Prettier and ESLint `--cache` (in `.cache/`, which a repo adds to `.gitignore`) on the staged files, then guardrails
+  and gitleaks. `commit-msg` is unchanged. `hooks/paths.js` is removed.
+- A repo extends a hook with `"buildproveship-hooks": { "pre-push": ["cmd"], "pre-commit": ["cmd"] }` in `package.json`
+  (shell commands run first, in order). A custom `.husky/<hook>` that still calls the shared hook is now accepted by
+  `install`, so `npm run prepare` creates `.husky/_` in every fresh worktree; one that skips it is still refused, and the
+  message names the config key.
+- No-bypass block: `hooks/no-bypass.js` (a Claude Code `PreToolUse` hook for Bash) and `templates/claude-settings.json`.
+  It refuses `--no-verify`, `git commit -n` (including `-an`, `-nm` and `bash -c "..."`), `HUSKY=0` and any
+  `core.hooksPath` override. `npx buildproveship-guardrails sync` writes `.claude/hooks/no-bypass.js`, merges the hook into
+  `.claude/settings.json` (other settings kept) and adds the "Git hooks are the gate (all agents)" section to `AGENTS.md`
+  and `CLAUDE.md` (Codex reads AGENTS.md). `rollout.js` lists the sync as an action and its AGENTS.md note is updated.
+- Merge rule, in the skill and every template: merge your own PR only after pre-push `npm run check` passed on the branch
+  head you are merging; hold it with `do-not-merge` until then; history-preserving moves use a merge commit
+  (`needs-merge-commit`).
+- Renovate preset: monthly (before 6am on the first day of the month), non-major updates grouped, action digests pinned,
+  automerge off everywhere (the design-system rule no longer automerges or runs at any time; security alerts keep their
+  own schedule). Check each Renovate PR out on the Mac and run `npm run check` before merging.
+- `skill-drift` now also reports (as a warning, never a failure) a missing or different `.claude/hooks/no-bypass.js`, a
+  `.claude/settings.json` without the hook, and a missing rule section. It becomes an error in a later stricter-rules
+  release, after consumers have synced. Run `npx buildproveship-guardrails sync` after upgrading.
+
 ## 14.0.0 (2026-12-01)
 
 The shared pull-request CI is removed (owner CI decision, 1 Dec 2026, RRDPLAT-187): the owner is the only developer, so

@@ -81,7 +81,11 @@ their one source: repos point here and never restate them.
    30 Nov 2026): work on a branch named after its Jira ticket (`feature/RRDSCRUM-99-demo`; `bugfix/` and `hotfix/`
    too), never push to `main`, and rebase on the latest `origin/main` before you push. Pre-push rejects other branch names. A change that adds a check or lint rule fixes every existing
    violation in the same PR, and your local full run proves it. Never bypass a ruleset, even as an admin. Agents may
-   merge their own PR once the pre-push check has passed (owner decision, 1 Dec 2026). Build output is cleaned before tests run. Delete unused
+   merge their own PR only after pre-push `npm run check` passed on the branch head they are merging; hold it with the
+   `do-not-merge` label until then, and use a merge commit (`needs-merge-commit`) for a history-preserving move (owner
+   decision, 1 Dec 2026). Never bypass a hook: no `--no-verify`, `git commit -n`, `HUSKY=0` or `core.hooksPath`
+   override (Claude Code refuses them through `.claude/settings.json`; every other agent follows the same rule).
+   Renovate runs monthly and never automerges: check its PR out on the Mac and run `npm run check` before merging. Build output is cleaned before tests run. Delete unused
    files, exports, dependencies and parameters (knip, vulture). Split files over ~1,000 lines. Every test file has
    the classification header its repo's AGENTS.md asks for. _(RR-01, RR-18, FUI-01, FUI-05, FUI-14, FUI-18, TM-02,
    TDM-02, TDM-03, TDM-17, TDM-18, TDM-24, RPT-02, RPT-03, RPT-06, RPT-19, RPT-20, UPF-04, UPF-05, UPF-12, UPF-20,

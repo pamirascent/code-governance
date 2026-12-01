@@ -92,7 +92,17 @@ function makeRepo(files = {}) {
   write(
     work,
     "package.json",
-    JSON.stringify({ name: "fixture", type: "module" }),
+    JSON.stringify({
+      name: "fixture",
+      type: "module",
+      scripts: { check: "node check.js" },
+    }),
+  );
+  // Stands in for the repo's real `npm run check`: fails on a leaked GIT_DIR, FAIL_CHECK, or src/broken.js.
+  write(
+    work,
+    "check.js",
+    'import { existsSync } from "node:fs";\nprocess.exit(process.env["GIT_DIR"] || process.env["FAIL_CHECK"] || existsSync("src/broken.js") ? 1 : 0);\n',
   );
   write(
     work,
@@ -260,27 +270,11 @@ test("pre-push blocks a direct push to main", () => {
   assert.match(result.output, /direct pushes to main are blocked/);
 });
 
-/**
- * A repo whose scripts stand in for a real type-check and test runner.
+/** A repo whose `check` script stands in for a real check (see makeRepo).
  * @param {Record<string, string>} extraFiles
  */
 function makeScriptedRepo(extraFiles = {}) {
-  return makeRepo({
-    "package.json": JSON.stringify({
-      name: "fixture",
-      type: "module",
-      scripts: {
-        "test:affected": "node affected.js",
-        typecheck: "node typecheck.js",
-      },
-    }),
-    // Fails on a leaked GIT_DIR, on src/broken.js, and on a file name that arrived quoted or escaped.
-    "affected.js": `const files = process.argv.slice(2);
-process.exit(process.env["GIT_DIR"] || files.includes("src/broken.js") || files.some((f) => /["\\\\]/.test(f)) ? 1 : 0);
-`,
-    "typecheck.js": 'process.exit(process.env["FAIL_TYPECHECK"] ? 1 : 0);\n',
-    ...extraFiles,
-  });
+  return makeRepo(extraFiles);
 }
 
 /**
@@ -297,7 +291,7 @@ function branchWithChange(work, branch, change) {
   return pushLine(work, branch);
 }
 
-test("pre-push blocks a failing affected test and a failing type-check, and skips docs-only changes", () => {
+test("pre-push runs the repo's npm run check as the gate, and nothing else", () => {
   const { work } = makeScriptedRepo();
   /** @param {string} branch @param {string} file */
   const branchWith = (branch, file) =>
@@ -309,55 +303,61 @@ test("pre-push blocks a failing affected test and a failing type-check, and skip
     input: branchWith("feature/RRDPLAT-1-broken", "src/broken.js"),
   });
   assert.notEqual(failing.status, 0);
-  assert.match(failing.output, /test:affected/);
+  assert.match(failing.output, /npm run --silent check/);
 
-  // Git gives hooks GIT_DIR; the repo's test script must not see it (it would point temporary repos at this one).
+  // Git gives hooks GIT_DIR; the repo's check must not see it (it would point temporary repos at this one).
   const fine = runHook(work, "pre-push", {
     input: branchWith("feature/RRDPLAT-1-fine", "src/ok.js"),
     env: { ...cleanEnv(), GIT_DIR: join(work, ".git") },
   });
   assert.equal(fine.status, 0, fine.output);
 
-  const typeError = runHook(work, "pre-push", {
+  const failed = runHook(work, "pre-push", {
     input: pushLine(work, "feature/RRDPLAT-1-fine"),
-    env: { ...cleanEnv(), FAIL_TYPECHECK: "1" },
+    env: { ...cleanEnv(), FAIL_CHECK: "1" },
   });
-  assert.notEqual(typeError.status, 0);
-  assert.match(typeError.output, /typecheck/);
+  assert.notEqual(failed.status, 0);
 
+  // A docs-only change is checked too: the gate has no exemptions.
   const docs = branchWith("feature/RRDPLAT-1-docs", "README.md");
-  assert.equal(
+  assert.notEqual(
     runHook(work, "pre-push", {
       input: docs,
-      env: { ...cleanEnv(), FAIL_TYPECHECK: "1" },
+      env: { ...cleanEnv(), FAIL_CHECK: "1" },
     }).status,
     0,
   );
 });
 
-test("pre-push treats a rename out of source as a source change", () => {
-  const { work } = makeScriptedRepo({
-    "src/broken.js": "export const a = 1;\n",
+test("pre-push fails clearly in a repo with no check script", () => {
+  const { work } = makeRepo({
+    "package.json": JSON.stringify({ name: "fixture", type: "module" }),
   });
-  const input = branchWithChange(work, "feature/RRDPLAT-1-move", () => {
-    mkdirSync(join(work, "docs"));
-    git(work, "mv", "src/broken.js", "docs/broken.js");
-  });
-  const result = runHook(work, "pre-push", { input });
-  assert.notEqual(
-    result.status,
-    0,
-    "a move out of src/ must still run the tests",
+  const input = branchWithChange(work, "feature/RRDPLAT-1-nocheck", () =>
+    write(work, "src/a.js", "export const a = 1;\n"),
   );
+  const result = runHook(work, "pre-push", { input });
+  assert.notEqual(result.status, 0);
+  assert.match(result.output, /no "check" script/);
 });
 
-test("pre-push passes file names exactly, including non-ASCII ones", () => {
-  const { work } = makeScriptedRepo();
-  const input = branchWithChange(work, "feature/RRDPLAT-1-accent", () =>
-    write(work, "src/café.js", "export const a = 1;\n"),
+test("pre-push runs a repo's extension commands first, and one that fails stops the push", () => {
+  const { work } = makeRepo({
+    "package.json": JSON.stringify({
+      name: "fixture",
+      type: "module",
+      scripts: { check: "node check.js" },
+      "buildproveship-hooks": {
+        "pre-push": ["echo first-extension", "exit 7"],
+      },
+    }),
+  });
+  const input = branchWithChange(work, "feature/RRDPLAT-1-extend", () =>
+    write(work, "src/a.js", "export const a = 1;\n"),
   );
   const result = runHook(work, "pre-push", { input });
-  assert.equal(result.status, 0, result.output);
+  assert.equal(result.status, 7, result.output);
+  assert.match(result.output, /first-extension/);
 });
 
 test("pre-push only vouches for the checked-out commit", () => {
@@ -385,7 +385,7 @@ test("pre-push only vouches for the checked-out commit", () => {
   assert.match(dirty.output, /uncommitted changes/);
 });
 
-test("pre-push fails when Git cannot inspect status or changed files", () => {
+test("pre-push fails when Git cannot inspect the working tree status", () => {
   const { work } = makeScriptedRepo();
   const input = branchWithChange(work, "feature/RRDPLAT-1-inspection", () =>
     write(work, "src/a.js", "export const a = 1;\n"),
@@ -406,7 +406,7 @@ exec "$REAL_GIT" "$@"
 `,
   );
   chmodSync(join(bin, "git"), 0o755);
-  for (const command of ["status", "diff"]) {
+  for (const command of ["status"]) {
     const result = runHook(work, "pre-push", {
       input,
       env: {

@@ -52,8 +52,8 @@ test("the Renovate preset pins actions and groups tooling", async () => {
   );
 });
 
-test("the Renovate preset opens ui-web and tokens updates at once and automerges them, so no app falls behind the design system", async () => {
-  /** @type {{ packageRules: { groupName?: string; schedule?: string[]; automerge?: boolean; matchPackageNames?: string[] }[] }} */
+test("the Renovate preset groups ui-web and tokens updates and never automerges them (no pull-request CI), and the whole preset is monthly with automerge off", async () => {
+  /** @type {{ schedule: string[]; automerge: boolean; platformAutomerge: boolean; extends: string[]; packageRules: { groupName?: string; schedule?: string[]; automerge?: boolean; matchPackageNames?: string[] }[] }} */
   const preset = JSON.parse(
     await readFile(new URL("../default.json", import.meta.url), "utf8"),
   );
@@ -62,6 +62,16 @@ test("the Renovate preset opens ui-web and tokens updates at once and automerges
     "@buildproveship/ui-web",
     "@buildproveship/tokens",
   ]);
-  assert.deepEqual(rule.schedule, ["at any time"]);
-  assert.equal(rule.automerge, true);
+  assert.equal(rule.automerge, false);
+  assert.deepEqual(preset.schedule, [
+    "before 6am on the first day of the month",
+  ]);
+  assert.equal(preset.automerge, false);
+  assert.equal(preset.platformAutomerge, false);
+  assert.ok(preset.extends.includes("helpers:pinGitHubActionDigests"));
+  // Nothing may switch automerge back on: no package rule sets it to true.
+  assert.deepEqual(
+    preset.packageRules.filter((r) => r.automerge === true),
+    [],
+  );
 });

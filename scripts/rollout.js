@@ -34,6 +34,8 @@ const BRANCH = "feature/RRDPLAT-105-shared-hooks-and-ci";
 const DELIVERY_BRANCH = "feature/RRDPLAT-103-delivery-rules";
 const AGENTS_MARKER = "## Local hooks and CI";
 const INSTALL_HOOKS = ["--no-install", "buildproveship-hooks", "install"];
+// Writes the skills, the no-bypass hook and its `.claude/settings.json` entry, and the "Git hooks are the gate" section.
+const SYNC_RULES = ["--no-install", "buildproveship-guardrails", "sync"];
 
 /**
  * @typedef {{ name: string, private: boolean, checkCommand?: string, scripts?: Record<string, string>, skip?: string }} Repo
@@ -73,7 +75,7 @@ function agentsNote(repo, ignoreScripts) {
   const lines = [
     AGENTS_MARKER,
     "",
-    "- Husky runs the shared hooks from `@pamirascent/code-governance` (`buildproveship-hooks`): pre-commit (lint-staged, gitleaks), commit-msg (Jira key) and pre-push (never `main`, rebased, type-check, affected tests). Never use `--no-verify` or `HUSKY=0`.",
+    "- Husky runs the shared hooks from `@pamirascent/code-governance` (`buildproveship-hooks`): pre-commit (lint-staged, gitleaks), commit-msg (Jira key) and pre-push (never `main`, rebased, then `npm run check`). Never bypass a hook: no `--no-verify`, `git commit -n`, `HUSKY=0` or hooks-path override.",
     ignoreScripts
       ? "- `.npmrc` sets `ignore-scripts=true`, so `prepare` does not run on `npm install`: run `npx buildproveship-hooks install` once per clone."
       : "- `npm install` installs the hooks through the `prepare` script.",
@@ -216,7 +218,11 @@ export function planRepo(dir, repo, sha) {
     );
   }
   // Installed package paths depend on npm's layout. Report the generator action honestly instead of fake file diffs.
-  return { changes, warnings, actions: [`npx ${INSTALL_HOOKS.join(" ")}`] };
+  return {
+    changes,
+    warnings,
+    actions: [`npx ${INSTALL_HOOKS.join(" ")}`, `npx ${SYNC_RULES.join(" ")}`],
+  };
 }
 
 /**
@@ -362,7 +368,7 @@ function prBody(changes) {
 Changed files:
 ${files}
 
-Generated hooks (${HOOKS.join(", ")}): run \`npx ${INSTALL_HOOKS.join(" ")}\`. The dry-run lists this action, not placeholder hook-file contents; inspect the generated diff after installation.
+Generated hooks (${HOOKS.join(", ")}): run \`npx ${INSTALL_HOOKS.join(" ")}\`. The dry-run lists this action, not placeholder hook-file contents; inspect the generated diff after installation. Then run \`npx ${SYNC_RULES.join(" ")}\` for the no-bypass hook, its \`.claude/settings.json\` entry and the "Git hooks are the gate" section.
 
 Existing managed workflows retain their triggers, permissions, runners and steps; only the shared release reference changes. Custom checks or setup require governance review and verified shared parity before migration. Other workflows are preserved; no job is removed as presumed redundant.
 
@@ -408,6 +414,8 @@ function apply(dir, repo, changes, work, branch) {
     cwd: dir,
     env,
   });
+  // Skills, no-bypass hook, settings.json entry and the rule section, the same way the skills are synced.
+  run("npx", SYNC_RULES, { cwd: dir, env });
   // The repo's own check first (it builds what the pre-push type-check needs, and "local checks first" saves CI minutes).
   run("sh", ["-c", repo.checkCommand ?? "npm run check"], { cwd: dir, env });
   git("add", "-A");
