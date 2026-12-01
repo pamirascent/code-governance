@@ -154,11 +154,19 @@ review, Actual and Expected in Dark and Light) and the app's browser tests.
 Sign-in, sign-up, verify, recovery and workspace steps, ours and customers'. Design Studio's agent gate refuses the
 marked ones (`authRuleFindings`) and warns customers as they edit; the app's browser tests check the rest.
 
-- 2026-11-30: An "or continue with email" divider always has sign-in providers above it, in one row. Gate:
-  `orphan-divider` (RRDSCRUM-911).
+- 2026-11-30: An "or continue with email" divider always has sign-in providers above it. Gate: `orphan-divider`
+  (RRDSCRUM-911).
 - 2026-11-30: A provider that is not live yet is a visibly disabled button (dimmed, not-allowed cursor) with a
   "Coming soon" pill inside it; never an active-looking button with a helper line under it saying it does not work.
   Gate: `dead-provider` (RRDSCRUM-925, replaces the "says why" line of RRDSCRUM-911).
+- 2026-12-01: Every sign-in provider the product offers shows on Sign in and Create account, live or Coming soon: a
+  planned one is never hidden while another shows as Coming soon (BuildProveShip: Google, LinkedIn, GitHub, in that
+  order). Each is a full-width button on its own row with its mark before the label, so the "Coming soon" pill fits
+  inside (replaces "in one row" of RRDSCRUM-911). Nothing shows until the provider's availability is known, so a
+  button never flashes Coming soon and then turns live. Gate: `unmarked-provider`; guard: `account-card-browser.test.ts`
+  (RRDSCRUM-951).
+- 2026-12-01: Sign in and Create account offer the same providers from one list, rendered by one component; no
+  per-tab list. Guard: `account-card-browser.test.ts` compares the provider names on both tabs (RRDSCRUM-951).
 - 2026-11-30: "Forgot your password?" is right-aligned on the Password label row, never centred below the field. Gate:
   `forgot-link-below-field` (RRDSCRUM-914).
 - 2026-11-30: A note under the main action sits in a footer with a rule above it, never pressed against the button.
