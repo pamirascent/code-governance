@@ -165,6 +165,8 @@ marked ones (`authRuleFindings`) and warns customers as they edit; the app's bro
   inside (replaces "in one row" of RRDSCRUM-911). Nothing shows until the provider's availability is known, so a
   button never flashes Coming soon and then turns live. Gate: `unmarked-provider`; guard: `account-card-browser.test.ts`
   (RRDSCRUM-951).
+- 2026-12-01: Sign in and Create account offer the same providers from one list, rendered by one component; no
+  per-tab list. Guard: `account-card-browser.test.ts` compares the provider names on both tabs (RRDSCRUM-951).
 - 2026-11-30: "Forgot your password?" is right-aligned on the Password label row, never centred below the field. Gate:
   `forgot-link-below-field` (RRDSCRUM-914).
 - 2026-11-30: A note under the main action sits in a footer with a rule above it, never pressed against the button.
