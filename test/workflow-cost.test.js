@@ -22,6 +22,20 @@ test("a lean workflow passes", () => {
   assert.deepEqual(findCostProblems("ok.yml", ok), []);
 });
 
+test("the approved Arm runner passes; any other Arm label is still costly", () => {
+  assert.deepEqual(
+    findCostProblems("arm.yml", ok.replace("ubuntu-24.04", "ubuntu-24.04-arm")),
+    [],
+  );
+  assert.match(
+    findCostProblems(
+      "arm.yml",
+      ok.replace("ubuntu-24.04", "ubuntu-22.04-arm"),
+    ).join("\n"),
+    /costly hosted runner/,
+  );
+});
+
 test("each costly pattern is reported", () => {
   /** @type {[string, RegExp][]} */
   const cases = [

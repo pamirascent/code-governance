@@ -55,7 +55,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   route:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 2
     outputs:
       environment: ${{ steps.env.outputs.environment }}
@@ -81,7 +81,7 @@ jobs:
           fi
   terraform:
     needs: route
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 55 # includes up to 30 minutes waiting for the owner
     environment: ${{ needs.route.outputs.environment }}
     defaults:

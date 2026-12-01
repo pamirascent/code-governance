@@ -18,6 +18,9 @@ Routine release: no ESLint rule and no error-level guardrails rule.
   inputs. `actions/checkout` without `repository:` checks out the caller, so the caller's `scripts/` and `buildproveship/<environment>/` keep working.
   One addition each, because a reusable workflow can be called with any value: the deploy checks `environment` is uat or production, terraform checks
   `action` is plan or apply, and production-users checks `action` is one of its five.
+- Every job in these four workflows runs on GitHub-hosted `ubuntu-24.04-arm` (owner, 1 Dec 2026): no step needs x86 (images are built for
+  `linux/arm64`, and `install-terraform.sh` picks the Arm build). `check-workflow-cost` allows exactly that label through `approvedHostedRunners`, with
+  its reason; other Arm labels are still reported as costly.
 - Caller templates `templates/workflows/buildproveship-deploy.yml`, `terraform.yml`, `production-users.yml` and `attested-publish.yml` (they keep the `workflow_dispatch` form,
   grant the job its permissions and pass `secrets: inherit`).
 - Tests in `test/thin-workflows.test.js`: the templates are thin callers, every reusable deploy job runs in an environment, permissions and concurrency are kept,

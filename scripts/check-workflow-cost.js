@@ -9,6 +9,12 @@ import { parse } from "yaml";
 /** Hosted runner labels billed at a multiplier or on larger machines. */
 const COSTLY_RUNNER = /macos|windows|larger|xlarge|\d+-?core|-arm/i;
 
+/** Hosted runner labels approved despite matching COSTLY_RUNNER, each with the reason. Exact labels only. */
+export const approvedHostedRunners = /** @type {Record<string, string>} */ ({
+  "ubuntu-24.04-arm":
+    "standard 2-vCPU Arm runner, billed below x64 Linux; default for deploy and publish jobs (owner, 1 Dec 2026)",
+});
+
 /** @param {unknown} value @returns {string[]} */
 function labels(value) {
   if (Array.isArray(value)) return value.flatMap(labels);
@@ -89,7 +95,13 @@ export function findCostProblems(file, text) {
         `${file}: job ${name} runs hosted on pull_request but does not skip drafts`,
       );
     }
-    if (!selfHosted && runsOn.some((l) => COSTLY_RUNNER.test(l))) {
+    if (
+      !selfHosted &&
+      runsOn.some(
+        (l) =>
+          COSTLY_RUNNER.test(l) && !Object.hasOwn(approvedHostedRunners, l),
+      )
+    ) {
       problems.push(
         `${file}: job ${name} uses a costly hosted runner (${runsOn.join(", ")})`,
       );

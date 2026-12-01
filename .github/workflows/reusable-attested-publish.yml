@@ -20,7 +20,7 @@ on:
         type: string
         required: true
       package-name:
-        description: The npm package name the tarball must carry (for example @buildproveship/config).
+        description: The npm package name the tarball must carry (for example @buildproveship/tokens).
         type: string
         required: true
       signer-workflow:
@@ -29,7 +29,7 @@ on:
         default: release.yml
       runner:
         type: string
-        default: ubuntu-24.04
+        default: ubuntu-24.04-arm
       timeout-minutes:
         type: number
         default: 10
