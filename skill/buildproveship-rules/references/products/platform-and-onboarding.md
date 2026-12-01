@@ -37,6 +37,10 @@ Sign-up, sign-in, account recovery, the five onboarding steps, the Products swit
   are written into that store at startup, keeping the existing workspace and project ids, so sign-in opens their
   workspace. Never add a second membership path that sign-in, the workspace list or Design Studio reads on its own.
   Dev refuses to start when one of its Super Admins or platform admins has no grant.
+- 2026-12-01: BuildProveShip's own work never sits in a customer's or a POC's workspace (RRDSCRUM-954). Each
+  workspace in test data (Dev, UAT) is named and seeded on its own: the approved pilot project is the customer's, and
+  the memberships' `workspaces` list names BuildProveShip's own, with fixed ids, an owner grant and every Super Admin.
+  Design Studio's workspace is the open project's id, never the workspace's tenant id.
 
 ## Where things are
 
