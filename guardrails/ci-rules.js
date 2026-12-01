@@ -3,6 +3,7 @@
 import { parse as parseJsonc } from "jsonc-parser";
 import { posix } from "node:path";
 import { matches } from "./rules.js";
+import { lineLocator } from "./syntax.js";
 
 /** @typedef {import("./rules.js").Finding} Finding */
 /** @typedef {import("./rules.js").RepoFiles} RepoFiles */
@@ -116,7 +117,7 @@ export function eslintManyProjects(repo) {
     const list = /\bproject\s*:\s*\[([^\]]*)\]/s.exec(text);
     const entries = list?.[1]?.match(/["'`][^"'`]+["'`]/g) ?? [];
     if (!list || entries.length < 2) continue;
-    const line = text.slice(0, list.index).split("\n").length;
+    const line = lineLocator(text)(list.index);
     findings.push({
       rule: "eslint-many-projects",
       path,

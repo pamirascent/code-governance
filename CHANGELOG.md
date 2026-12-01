@@ -1,5 +1,16 @@
 # Changelog
 
+## 13.4.1 (2026-12-01)
+
+Guardrails memory fix (RRDSCRUM-948). Same findings; no new rule.
+
+- `suppression-without-reason` / `argv-index` parse only files that contain `eslint-disable`, `@ts-ignore` or
+  `@ts-expect-error`, and find each line number from one line index per file instead of copying the file up to every
+  comment once per directive. On buildproveship (2,845 files, 64 with a directive) the rule fell from 8.5 s to 0.5 s and
+  the guardrails peak from 456-1500 MB (varying with GC timing) to about 335 MB, under its 1,000 MB budget.
+- One shared `lineLocator` in `guardrails/syntax.js` replaces the four copies of "slice and count newlines".
+- `test/suppression-scan-cost.test.js` fails if the rule parses directive-free files or goes quadratic again.
+
 ## 13.4.0 (2026-12-01)
 
 The owner's guiding principles, written once (owner, 1 Dec 2026, RRDSCRUM-929). No new ESLint or guardrails rule.

@@ -16,7 +16,12 @@ import {
   tsconfigCopiesBase,
 } from "./ci-rules.js";
 import { designSystemBypass } from "./design-system.js";
-import { commentsOf, severityLocations, skippedTestLines } from "./syntax.js";
+import {
+  commentsOf,
+  lineLocator,
+  severityLocations,
+  skippedTestLines,
+} from "./syntax.js";
 
 /**
  * @typedef {object} Finding
@@ -145,7 +150,7 @@ function lineOf(repo, path, trail) {
     )?.children?.[1];
   }
   const key = node?.parent?.children?.[0];
-  return key ? source.slice(0, key.offset).split("\n").length : 0;
+  return key ? lineLocator(source)(key.offset) : 0;
 }
 
 const internalCaretSpec = /^\^\d+\.\d+\.\d+(?:-[\w.]+)?$/;
@@ -610,6 +615,7 @@ function suppressionsAndArgv(repo) {
   /** @param {string} raw */
   const body = (raw) =>
     raw.startsWith("//") ? raw.slice(2) : raw.slice(2, -2).replace(/^\*+/, "");
+  const directiveName = /eslint-disable|@ts-ignore|@ts-expect-error/;
   const explains = /\p{L}{3}/u;
   /** @type {Finding[]} */
   const findings = [];
@@ -619,9 +625,18 @@ function suppressionsAndArgv(repo) {
     // Every JS/TS line terminator (CRLF, CR, U+2028, U+2029) becomes LF, so line numbers match countSourceLines.
     const source = repo.read(path).replace(/\r\n|[\r\u2028\u2029]/g, "\n");
     const lines = source.split("\n");
-    /** @param {number} offset */
-    const lineOf = (offset) => source.slice(0, offset).split("\n").length;
-    const comments = commentsOf(source, path);
+    const lineOf = lineLocator(source);
+    // Parsing builds a whole syntax tree, so only files that can hold a directive are parsed (RRDSCRUM-948: parsing
+    // all ~2,800 buildproveship files left that many trees for the GC and peaked guardrails at 1.5 GB).
+    const comments = directiveName.test(source) ? commentsOf(source, path) : [];
+    // Every line a comment covers, found once per file (not once per comment per directive).
+    const commentLines = new Set(
+      comments.flatMap(({ index, raw }) => {
+        const first = lineOf(index);
+        const last = lineOf(index + raw.length);
+        return Array.from({ length: last - first + 1 }, (_, i) => first + i);
+      }),
+    );
     for (const { index, raw } of comments) {
       const found = directive.exec(body(raw).trim());
       if (!found) continue;
@@ -632,11 +647,7 @@ function suppressionsAndArgv(repo) {
       const line = lineOf(index);
       const above = (lines[line - 2] ?? "").trim();
       const explained =
-        comments.some(
-          (comment) =>
-            lineOf(comment.index) <= line - 1 &&
-            lineOf(comment.index + comment.raw.length) >= line - 1,
-        ) &&
+        commentLines.has(line - 1) &&
         /^(?:\/\/|\/\*|\*)/.test(above) &&
         !directive.test(body(above).trim()) &&
         explains.test(above);
