@@ -29,6 +29,9 @@ Sign-up, sign-in, account recovery, the five onboarding steps, the Products swit
   `apps/shared/account-validation.ts`, never write another email pattern. It accepts only unquoted RFC 5322 atoms
   before the @ (so `a()@example.test`, quotes, brackets and `..` fail) and dotted host labels after it, 64 before the @
   and 128 in all. Every change to it adds the address to the unit table and to the sign-up E2E journey (RRDSCRUM-870).
+- 2026-11-30: BuildProveShip Hive (planning and knowledge across the SDLC, Jira space HIVE) is a seventh product. It
+  is not open yet, so the Products switcher, the catalog and `/products/hive` show it as Coming soon; ui-web
+  `portalProducts` holds the list (RRDSCRUM-924).
 
 ## Where things are
 
