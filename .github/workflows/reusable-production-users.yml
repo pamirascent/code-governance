@@ -1,0 +1,70 @@
+# Manage Production sign-in accounts (RRDSCRUM-904 stopgap, owner-approved 30 Nov 2026; retire it once the Super Admin
+# Users screen ships). The job runs in the "production" GitHub environment, signs in with the Production CD role
+# (cloud-platform environments/prod/cd-role) after Rahul approves any change, and writes what it did to the run summary, so every action is logged.
+# Cognito emails temporary passwords itself; none is generated, printed or stored here.
+# Owner CI decision (1 Dec 2026, RRDPLAT-187): the deploy workflows live here and continuous-deployment keeps only thin callers
+# (templates/workflows/production-users.yml). The caller sets the trigger and its inputs, grants the job the permissions below (a reusable workflow
+# cannot ask for more than its caller allows) and passes `secrets: inherit`. `actions/checkout` without `repository:` checks out the
+# CALLER, so its `scripts/` and `buildproveship/<environment>/` folders are the ones used here.
+name: Reusable production users
+on:
+  workflow_call:
+    inputs:
+      action:
+        description: "create (emails a temporary password), resend, disable (also signs out everywhere), enable, list"
+        required: true
+        type: string
+      email:
+        description: "The person's email (not needed for list)"
+        required: false
+        type: string
+        default: ""
+permissions:
+  contents: read
+  id-token: write
+  issues: write # the owner-approval issue
+concurrency:
+  group: production-users
+  cancel-in-progress: false
+jobs:
+  users:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40 # includes up to 30 minutes waiting for the owner
+    environment: production
+    steps:
+      - name: Check the action
+        env:
+          ACTION: ${{ inputs.action }}
+        run: '[[ "$ACTION" =~ ^(list|create|resend|disable|enable)$ ]] || { echo "::error::action must be list, create, resend, disable or enable"; exit 1; }'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Every change waits for Rahul's "approve" (scripts/owner-approval.sh, needs PR 3); list only reads.
+      - name: Owner approval
+        if: inputs.action != 'list'
+        env:
+          APPROVER: ${{ vars.APPROVER }}
+          GH_TOKEN: ${{ github.token }}
+          ACTION: ${{ inputs.action }}
+          EMAIL: ${{ inputs.email }}
+        run: |
+          set -euo pipefail
+          printf 'Production users: **%s** for `%s`, requested by @%s\n' "$ACTION" "$EMAIL" "$GITHUB_ACTOR" >approval.md
+          scripts/owner-approval.sh "production users: $ACTION $EMAIL" approval.md
+      - name: Sign in to AWS (OIDC)
+        env:
+          ROLE_ARN: ${{ vars.TF_ROLE_ARN }}
+        run: scripts/aws-oidc-login.sh "$ROLE_ARN" "users-${{ github.run_id }}-${{ github.actor }}" ap-south-1
+      - name: Run
+        env:
+          ACTION: ${{ inputs.action }}
+          EMAIL: ${{ inputs.email }}
+        run: |
+          set -euo pipefail
+          if [ "$ACTION" = list ]; then
+            out="$(scripts/production-users.sh list)"
+          else
+            out="$(scripts/production-users.sh "$ACTION" "$EMAIL")"
+          fi
+          echo "$out"
+          { echo "### Production users: \`$ACTION\` by @$GITHUB_ACTOR"; echo; echo "$out"; } >>"$GITHUB_STEP_SUMMARY"

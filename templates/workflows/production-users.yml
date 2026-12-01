@@ -1,0 +1,29 @@
+# Copy to .github/workflows/manage-production-users.yml. Replace <sha> with the full commit sha of the @pamirascent/code-governance release tag.
+# Manages Production sign-in accounts. The job runs in the `production` GitHub environment, so the owner approves each change.
+# Needs the environment's variables (TF_ROLE_ARN, APPROVER); the repo's scripts/ folder is used.
+name: Manage Production users
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "create (emails a temporary password), resend, disable (also signs out everywhere), enable, list"
+        required: true
+        type: choice
+        options: [list, create, resend, disable, enable]
+      email:
+        description: "The person's email (not needed for list)"
+        required: false
+        type: string
+permissions:
+  contents: read
+jobs:
+  users:
+    permissions:
+      contents: read
+      id-token: write
+      issues: write # the owner-approval issue
+    uses: pamirascent/code-governance/.github/workflows/reusable-production-users.yml@<sha>
+    with:
+      action: ${{ inputs.action }}
+      email: ${{ inputs.email }}
+    secrets: inherit

@@ -92,7 +92,14 @@ describe("thin-workflows", () => {
 });
 
 describe("shared callers and reusable workflows", () => {
-  for (const template of ["release-npm", "deploy-pages", "nightly"]) {
+  for (const template of [
+    "release-npm",
+    "deploy-pages",
+    "nightly",
+    "buildproveship-deploy",
+    "terraform",
+    "production-users",
+  ]) {
     test(`templates/workflows/${template}.yml is a thin caller`, async () => {
       const text = readFileSync(
         new URL(`../templates/workflows/${template}.yml`, import.meta.url),
@@ -131,5 +138,85 @@ describe("shared callers and reusable workflows", () => {
     const wf = workflow("reusable-deploy-pages");
     assert.ok(wf.on.workflow_call.inputs["project-name"].required);
     assert.ok(wf.on.workflow_call.secrets.CLOUDFLARE_API_TOKEN.required);
+  });
+
+  /** @type {Record<string, string[]>} the permissions each reusable deploy workflow needs from its caller */
+  const deployWorkflows = {
+    "reusable-buildproveship-deploy": ["id-token", "packages"],
+    "reusable-terraform": ["id-token", "issues", "packages"],
+    "reusable-production-users": ["id-token", "issues"],
+  };
+
+  for (const [name, needed] of Object.entries(deployWorkflows)) {
+    test(`${name}.yml is callable, runs every job in an environment and asks only for what it needs`, () => {
+      const wf = workflow(name);
+      assert.ok(wf.on.workflow_call);
+      assert.equal(wf.on.workflow_dispatch, undefined);
+      for (const [id, job] of Object.entries(
+        /** @type {Record<string, { environment?: string, "timeout-minutes"?: number }>} */ (
+          wf.jobs
+        ),
+      )) {
+        if (id === "route") continue; // only reads its inputs and names the environment
+        assert.ok(job.environment, `${id} runs in a GitHub environment`);
+        assert.ok(job["timeout-minutes"], `${id} has a timeout`);
+      }
+      assert.deepEqual(
+        Object.keys(wf.permissions)
+          .filter((p) => needed.includes(p))
+          .sort(),
+        needed,
+      );
+      assert.equal(wf.permissions.contents, "read");
+    });
+  }
+
+  test("the deploy workflows keep owner approval, OIDC and concurrency", () => {
+    assert.equal(
+      workflow("reusable-buildproveship-deploy").jobs.deploy.environment,
+      "${{ inputs.environment }}",
+    );
+    assert.equal(
+      workflow("reusable-terraform").jobs.terraform.environment,
+      "${{ needs.route.outputs.environment }}",
+    );
+    assert.equal(
+      workflow("reusable-production-users").jobs.users.environment,
+      "production",
+    );
+    for (const name of Object.keys(deployWorkflows)) {
+      const wf = workflow(name);
+      assert.equal(wf.concurrency["cancel-in-progress"], false);
+      assert.equal(wf.permissions["id-token"], "write");
+    }
+  });
+
+  test("the deploy callers pass every input of the reusable workflow", () => {
+    for (const [template, name] of [
+      ["buildproveship-deploy", "reusable-buildproveship-deploy"],
+      ["terraform", "reusable-terraform"],
+      ["production-users", "reusable-production-users"],
+    ]) {
+      const caller = parse(
+        readFileSync(
+          new URL(`../templates/workflows/${template}.yml`, import.meta.url),
+          "utf8",
+        ),
+      );
+      const [job] = Object.values(
+        /** @type {Record<string, { with: object, secrets: string }>} */ (
+          caller.jobs
+        ),
+      );
+      assert.deepEqual(
+        Object.keys(job.with).sort(),
+        Object.keys(workflow(name).on.workflow_call.inputs).sort(),
+      );
+      assert.equal(job.secrets, "inherit");
+      assert.deepEqual(
+        Object.keys(caller.on.workflow_dispatch.inputs).sort(),
+        Object.keys(job.with).sort(),
+      );
+    }
   });
 });

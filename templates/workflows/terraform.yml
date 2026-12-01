@@ -1,0 +1,48 @@
+# Copy to .github/workflows/terraform.yml. Replace <sha> with the full commit sha of the @pamirascent/code-governance release tag.
+# Plans or applies one root of the cloud-platform repository. The job runs in the GitHub environment named by the root, so the owner's
+# approval gates it. Needs the environment's variables and secrets (TF_ROLE_ARN, APPROVER, TF_BACKEND_CONFIG, TF_PRIVATE_TFVARS) and the
+# repository secrets SOURCE_APP_ID and SOURCE_APP_PRIVATE_KEY; the repo's scripts/ folder is used.
+name: Terraform
+on:
+  workflow_dispatch:
+    inputs:
+      root:
+        description: "cloud-platform root, for example environments/uat/identity"
+        required: true
+        type: string
+      action:
+        description: "plan, or apply after the owner approved the plan"
+        required: true
+        type: choice
+        options: [plan, apply]
+      ref:
+        description: "cloud-platform commit (full SHA) to run"
+        required: true
+        type: string
+      app_ref:
+        description: "identity roots only: buildproveship commit (full SHA) whose Cognito trigger packages to deploy"
+        required: false
+        type: string
+        default: ""
+      tfvars:
+        description: 'optional non-secret inputs separated by ; for example: app_client_id = "abc"; user_pool_id = "def" (shown in the plan the owner approves)'
+        required: false
+        type: string
+        default: ""
+permissions:
+  contents: read
+jobs:
+  terraform:
+    permissions:
+      contents: read
+      packages: read
+      id-token: write
+      issues: write # the owner-approval issue
+    uses: pamirascent/code-governance/.github/workflows/reusable-terraform.yml@<sha>
+    with:
+      root: ${{ inputs.root }}
+      action: ${{ inputs.action }}
+      ref: ${{ inputs.ref }}
+      app_ref: ${{ inputs.app_ref }}
+      tfvars: ${{ inputs.tfvars }}
+    secrets: inherit
