@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 import { parse } from "yaml";
 
 const SHARED_REF =
-  /pamirascent\/code-governance\/\.github\/(?:workflows\/reusable-ci\.yml|actions\/install-gitleaks)@[a-f\d]{40}\b/g;
+  /pamirascent\/code-governance\/\.github\/actions\/install-gitleaks@[a-f\d]{40}\b/g;
 
 /**
  * Use the existing YAML parser and structural equality, not job-name heuristics.

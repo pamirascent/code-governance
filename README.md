@@ -88,9 +88,9 @@ Weekly (Monday before 06:00 Hong Kong time), 3-day minimum release age, pinned v
 non-major dev updates, one group for lint/format/typecheck tooling, security updates at any time. `@buildproveship/ui-web` and `@buildproveship/tokens` get their own PR at any time and automerge when `ci` is green, so an app never falls behind the design system. Renovate needs the
 [Renovate GitHub App](https://github.com/apps/renovate) installed on the `buildproveship` organisation.
 
-## Local quality gates and CI
+## Local quality gates
 
-Nothing should reach GitHub unless it passes on the developer's machine, so CI only confirms. One `prepare` line installs
+Nothing should reach GitHub unless it passes on the developer's machine: the pre-push hook is the gate and there is no pull-request CI (owner CI decision, 1 Dec 2026). One `prepare` line installs
 three [Husky](https://typicode.github.io/husky/) hooks, each a script in [`hooks/`](hooks):
 
 ```sh
@@ -117,14 +117,14 @@ Affected tests: `pre-push` runs the repo's `test:affected` script with the chang
 A change that touches only `*.md`, `docs/` or `LICENSE` skips type-check and tests. Full E2E is never in a hook: run
 `npm run check:full`.
 
-`npx buildproveship-hooks verify` runs `npm run check`, the same command CI runs.
+`npx buildproveship-hooks verify` runs `npm run check`.
 
 Cheaper CI checks (RRDPLAT-169 to 173):
 
 - `npx buildproveship-hooks lint [eslint args]` is the repo's `lint` script. It keeps ESLint's cache in `.cache/eslint/`
-  (add `.cache/` to `.gitignore`; the shared `ci` job restores it between runs). On a pull request
+  (add `.cache/` to `.gitignore`). On a pull request
   (`GITHUB_EVENT_NAME=pull_request`) it lints only the files the PR changes against `origin/<base>`, and everything when
-  a config, lockfile or tsconfig changed; on `main`, in the merge queue, nightly and locally it lints everything.
+  a config, lockfile or tsconfig changed; everywhere else, locally included, it lints everything.
   `BPS_LINT_SCOPE=full|changed` overrides the default.
 - A repo that runs ESLint itself (for example one process per TypeScript program) imports `filesToLint(root, process.env, files)`
   from `@pamirascent/code-governance/lint` to apply the same scope, and passes `--cache --cache-location .cache/eslint/
@@ -132,7 +132,7 @@ Cheaper CI checks (RRDPLAT-169 to 173):
 - `npx buildproveship-hooks affected tests` prints the test files, and `affected projects <tsconfig…>` the tsconfig
   projects, that a PR's changes can reach through the import graph (TypeScript's own resolver, so `paths` and workspace
   packages count). Import `@pamirascent/code-governance/affected` to build a repo's own `test:affected`.
-- Keep `.cache/tsc/` for `tsc --incremental --tsBuildInfoFile .cache/tsc/<name>.tsbuildinfo`; the `ci` job caches it too.
+- Keep `.cache/tsc/` for `tsc --incremental --tsBuildInfoFile .cache/tsc/<name>.tsbuildinfo`.
 - Guardrails `tsconfig-copies-base`, `eslint-many-projects` and `check-runs-twice` fail a repo that copies the strict base,
   builds several lint programs, or runs a check the shared workflow already runs.
 
@@ -152,7 +152,7 @@ The command is not a process sandbox.
 
 `git commit --no-verify` and `git push --no-verify` skip every hook above. **Agents must never use them**, never disable
 or edit a hook, and never push to `main`; a failing hook is fixed at its cause. The shared agent rules say so
-(`templates/copilot-instructions.md`). A person may use it only to save work in progress on a branch nobody has asked to review, and CI and review still apply.
+(`templates/copilot-instructions.md`). A person may use it only to save work in progress on a branch nobody has asked to review, and review still applies.
 
 ### CI workflows
 
@@ -160,28 +160,13 @@ or edit a hook, and never push to `main`; a failing hook is fixed at its cause. 
 `github.token` as `NODE_AUTH_TOKEN`. Call these from the repo's own workflows with the templates in [`templates/workflows/`](templates/workflows), pinned to
 the full commit sha of a release tag:
 
-- [`reusable-ci.yml`](.github/workflows/reusable-ci.yml): runs for ready pull requests and `main` (drafts are skipped; the
-  caller adds `ready_for_review`), one run per PR (`cancel-in-progress`), docs-only PRs skip the checks
-  (`docs-only-pattern`), caches npm and, with `cache-paths`, build output. The required status check is the job `ci`; a
-  skipped run counts as passed. It runs `check-command` (default `npx buildproveship-hooks verify`).
 - [`reusable-nightly.yml`](.github/workflows/reusable-nightly.yml): the full E2E (`npm run check:full`), by hand only (`workflow_dispatch`): E2E runs only during testing cycles and for E2E tickets, never per pull request, on `main` or on a schedule.
 - [`templates/copilot-setup-steps.yml`](templates/copilot-setup-steps.yml): the Copilot coding agent's environment
   installs Node, dependencies and the pinned, checksum-verified `gitleaks` prerequisite through the [shared action](.github/actions/install-gitleaks).
   The copied workflow includes an immutable installer reference; the rollout renderer substitutes the already-selected Config release SHA.
   Both paths install the scanner once. The agent rules tell it to run `npx buildproveship-hooks verify` before it opens a pull request.
 
-The `runner` input defaults to `auto` (owner decision, 28 Nov 2026; RRDPLAT-114 budget), so no repo needs a runner rule of
-its own. A short `route` job picks the cheapest runner that can take the job now: GitHub-hosted `ubuntu-24.04` for public
-repos and fork PRs (free); otherwise the self-hosted `rr-local` runner when the API shows it online and idle; otherwise the
-`spot-runner` label (an ephemeral AWS spot runner) if the caller sets one; otherwise `ubuntu-24.04`. GitHub never falls back
-between labels by itself, which is why the check runs first. **Pull requests from forks always run on `ubuntu-24.04`**: a
-stranger's code must never run on a machine of ours. Any other `runner` value is used as given. The route job reads runner
-status with a short-lived token from a read-only GitHub App (secrets `runner-router-client-id` and
-`runner-router-private-key`); without them `auto` cannot see the local runner and skips it. A Mac labelled
-`rr-local-paused` is skipped (this only stops routing counting that Mac as idle; GitHub can still hand a job to any runner with the `rr-local` label, so to take a Mac out of rotation remove that label from it). The `ci` job first checks the runner's total memory against `min-memory-gb` (default 7, so an 8 GB box passes and a 4 GB box fails) and fails at once naming the runner, because ESLint and tsc are killed on small boxes (RRDPLAT-143). A workflow outside the shared CI (a scheduled suite, a release) routes the same way by calling
-`route-runner.yml` as its first job and using `fromJSON(needs.route.outputs.runs-on)`; a test keeps its job identical to the
-one here. The E2E workflow never runs
-for pull requests, on `main` or on a schedule.
+There is no shared pull-request CI (owner CI decision, 1 Dec 2026, RRDPLAT-187): `reusable-ci.yml`, `route-runner.yml`, `reusable-branch-name.yml`, `classify-changes.yml` and the `templates/workflows/pr.yml` caller were removed in 14.0.0, with the runner router, its GitHub App secrets and the `-paused` label convention. The pre-push hook on the owner's Mac is the gate; merge once it has passed. Callers pinned the removed workflow by SHA, so they keep working until they delete their own `pr.yml`. The E2E workflow never runs for pull requests, on `main` or on a schedule.
 
 ## Guardrails and the code-quality skill
 
@@ -223,9 +208,9 @@ For the WebdriverIO and Playwright frameworks (appium2, UPF); synthetic values o
 ## Security scanners
 
 `.github/actions/security-scan` runs gitleaks (full git history), trivy fs (vuln, secret, misconfig; HIGH and CRITICAL,
-fixed only), semgrep (`p/default`) and zizmor on every PR. It runs on Linux x64 and on macOS arm64 (the self-hosted
+fixed only), semgrep (`p/default`) and zizmor on demand. It runs on Linux x64 and on macOS arm64 (the self-hosted
 `rr-local` runner; python3 must be installed for semgrep) and picks the pinned, checksum-verified binary by `runner.os` and
-`runner.arch`. Add a job to `pr.yml`:
+`runner.arch`. Run it from a workflow of the repo's own (the shared PR CI is gone), for example:
 
 ```yaml
 security:

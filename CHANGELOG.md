@@ -1,5 +1,31 @@
 # Changelog
 
+## 14.0.0 (2026-12-01)
+
+The shared pull-request CI is removed (owner CI decision, 1 Dec 2026, RRDPLAT-187): the owner is the only developer, so
+the pre-push hook on the Mac is the gate and nothing runs on a pull request. No new ESLint or guardrails rule.
+
+Removed (breaking for callers that move to this tag):
+
+- `.github/workflows/reusable-ci.yml` and its `ci / ci` check, `route-runner.yml` and the `route` job, the runner-router
+  GitHub App secret inputs (`runner-router-client-id`, `runner-router-private-key`), the `runner`, `local-runner`,
+  `spot-runner` and `full-suite-paths` inputs and the `-paused` label convention.
+- `reusable-branch-name.yml`, `classify-changes.yml` and `templates/workflows/pr.yml` (the caller template), with the
+  tests and docs that only covered them (`docs/ci-classification.md`, `docs/ci-budget-bypass.md`). This repo's own `pr.yml`
+  is gone too; `release.yml` still runs `npm run release:check && npm run check` before it publishes.
+- `RUNNER_ROUTER_PRIVATE_KEY` from the secret-expiry registry. `rollout` no longer writes `pr.yml` into repos and its
+  AGENTS.md note and PR text say the gate is pre-push.
+- The skill, `AGENTS.md`/`CLAUDE.md` text and templates now say the gate is the pre-push check, merge once it has passed.
+  Run `npx buildproveship-guardrails sync` after upgrading.
+
+Migration for callers: callers pin `reusable-ci.yml` by SHA, so nothing breaks until they change. Delete the repo's
+`.github/workflows/pr.yml` (and any job that calls `reusable-ci.yml`, `reusable-branch-name.yml` or `route-runner.yml`),
+including the `secrets:` block with `runner-router-*` and any `runner`, `local-runner`, `spot-runner` or
+`full-suite-paths` input; separate PRs do this per repo. Remove `ci` as a required check in the repo's ruleset in the same
+step. Kept: `release.yml`, `reusable-nightly.yml` (manual E2E), `copilot-setup-steps.yml`, `secret-expiry.yml`,
+`infra-drift.yml`, and the `install-gitleaks` and `security-scan` actions. The AWS spot runner's Terraform in
+`infra/ci-runners` is still here: run `terraform destroy` there, then remove the folder and `infra-drift.yml`.
+
 ## 13.4.1 (2026-12-01)
 
 Guardrails memory fix (RRDSCRUM-948). Same findings; no new rule.

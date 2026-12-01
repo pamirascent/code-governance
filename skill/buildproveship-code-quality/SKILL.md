@@ -9,7 +9,7 @@ The 18 Nov 2026 review of nine repos found 191 defects ([findings record](https:
 Most came from four habits: **keeping old code "just in case", writing a helper instead of using a library, copying
 code from another repo instead of importing it, and turning a check off to go green.** Each rule below names the
 findings it prevents. `buildproveship-guardrails` (from `@pamirascent/code-governance`) enforces the mechanical part in every
-repo's `pr.yml`; the rest is on you.
+repo's pre-push hook and `npm run check`; the rest is on you.
 
 ## Guiding principles (owner, 1 Dec 2026, RRDSCRUM-929)
 
@@ -75,13 +75,13 @@ their one source: repos point here and never restate them.
    modes (0600 for secrets), no test-only knobs in production modules, no `assert` for runtime checks in Python,
    no secrets in code or logs, dependencies current and audited. _(TDM-01, UPF-11, UPF-21, RPT-09, OBS-02, OBS-03,
    OBS-09, RR-20, TM-24, FUI-08, UPF-19, UPF-22, UAF-15, UAF-18, UA2-16, UA2-17, OBS-16)_
-7. **Keep it maintainable and checked on every PR.** One check command runs everything light; `pr.yml` runs it on
-   every pull request. **Merge only when `pr.yml` is green** (squash). `main` must always build (owner rule,
+7. **Keep it maintainable and checked before every push.** One check command runs everything light (`npm run check`); the
+   pre-push hook is the gate, and there is no pull-request CI check (owner CI decision, 1 Dec 2026, RRDPLAT-187). **Merge
+   only once the pre-push check has passed** (squash). `main` must always build (owner rule,
    30 Nov 2026): work on a branch named after its Jira ticket (`feature/RRDSCRUM-99-demo`; `bugfix/` and `hotfix/`
-   too), never push to `main`, and merge through the merge queue, which runs `ci` on your change on top of the latest
-   `main`. `ci` and pre-push reject other branch names. A change that adds a check or lint rule fixes every existing
-   violation in the same PR, and the queue's full run proves it. Never bypass a ruleset, even as an admin. Agents may
-   merge their own PR once `ci` is green (owner decision, 25 Nov 2026). Build output is cleaned before tests run. Delete unused
+   too), never push to `main`, and rebase on the latest `origin/main` before you push. Pre-push rejects other branch names. A change that adds a check or lint rule fixes every existing
+   violation in the same PR, and your local full run proves it. Never bypass a ruleset, even as an admin. Agents may
+   merge their own PR once the pre-push check has passed (owner decision, 1 Dec 2026). Build output is cleaned before tests run. Delete unused
    files, exports, dependencies and parameters (knip, vulture). Split files over ~1,000 lines. Every test file has
    the classification header its repo's AGENTS.md asks for. _(RR-01, RR-18, FUI-01, FUI-05, FUI-14, FUI-18, TM-02,
    TDM-02, TDM-03, TDM-17, TDM-18, TDM-24, RPT-02, RPT-03, RPT-06, RPT-19, RPT-20, UPF-04, UPF-05, UPF-12, UPF-20,
@@ -243,7 +243,7 @@ their one source: repos point here and never restate them.
 | push again while the branch's CI run is still in progress                                                                 | run `verify:local` first, push once, and wait for the run; a second push cancels the run and restarts every job, doubling cost                                                                                                               | 30 Nov 2026                  |
 | raise `max_runners` or other runner limits past what the owner approved                                                   | `max_runners` is validated to 4 (approved 30 Nov 2026) and `infra-drift.yml` compares it with the live Lambda's `RUNNERS_MAXIMUM_COUNT`; a higher cap needs the owner                                                                        | 30 Nov 2026                  |
 | add a `schedule`, `push` or `pull_request` trigger to an E2E workflow, or a cron to any workflow                          | E2E runs only by hand (`workflow_dispatch`), during testing cycles and for E2E tickets; the shared `check-workflow-cost` fails any schedule that is not on its allowlist                                                                     | 30 Nov 2026                  |
-| let lint, tsc or Prettier caches freeze at the first run, or leave `timeout-minutes` fixed per repo                       | the shared CI saves them under a run-scoped key and restores the newest; set the `timeout-minutes` input only after profiling                                                                                                                | 30 Nov 2026                  |
+| let lint, tsc or Prettier caches freeze at the first run, or leave `timeout-minutes` fixed per repo                       | the shared CI is gone (14.0.0); keep the caches on the Mac and let `buildproveship-hooks lint` use `.cache/eslint`                                                                                                                           | 30 Nov 2026                  |
 | link, cite or build from a design copy, an old Library or memory                                                          | start from Design Studio (the hub is retired, 26 Nov 2026); Design Studio wins over code, repo records and Confluence. A repo's `check:guardrails` fails on the retired Library ID                                                           | RRDSCRUM-484                 |
 
 ## What CI enforces

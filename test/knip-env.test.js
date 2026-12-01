@@ -25,11 +25,3 @@ test("runKnip hands that environment to the knip process, so a 4 GB runner can p
   assert.match(runKnip, /knipEnv\(\)/);
   assert.match(source, /stdio: "inherit",\n\s+env,/);
 });
-
-test("the shared ci job sets the same switch for repos still on an older guardrails version", () => {
-  const workflow = readFileSync(
-    new URL("../.github/workflows/reusable-ci.yml", import.meta.url),
-    "utf8",
-  );
-  assert.match(workflow, /^ {4}env:\n {6}KNIP_DISABLE_RAW_TRANSFER: "1"$/m);
-});

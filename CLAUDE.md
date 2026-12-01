@@ -20,11 +20,11 @@ helper; import shared code from `@buildproveship/test-management`, TDM `dev-fixt
 `@buildproveship/ui-web` or `@buildproveship/tokens`, never copy it; depend on published `^` versions only; never weaken
 a lint rule, test or guard to go green, and give every disable comment a reason; READMEs describe today's code.
 An app takes its colours and components only from `@buildproveship/tokens` and `@buildproveship/ui-web`: no literal colour, no re-declared palette variable and no local copy of a ui-web component. List the app's source globs in `designSystem.paths` in `buildproveship-guardrails.json` and `check:guardrails` fails on any of them. Renovate opens ui-web and tokens updates at once and merges them when `ci` is green, so keep up with them.
-The check command is `npm run check`; it runs `npm run check:guardrails`, which `pr.yml` enforces on every PR.
+The check command is `npm run check`; it runs `npm run check:guardrails`, which the pre-push check enforces.
 
 ## Working here
 
-- Branches are named after their Jira ticket (`feature/RRDPLAT-181-protect-main`); `ci` and pre-push check it (`hooks/branch-name.js`, the same patterns as the step in `reusable-ci.yml`, `reusable-branch-name.yml` and `pr.yml`).
+- Branches are named after their Jira ticket (`feature/RRDPLAT-181-protect-main`); pre-push checks it (`hooks/branch-name.js`).
 - Git hooks (`.husky/`, from `hooks/`) run on every commit and push. Never use `--no-verify`, never edit a hook to get past it, never push to `main`.
 - The skill's source is `skill/buildproveship-code-quality/`. Edit it there, then run `node guardrails/cli.js sync` so
   this repo's own copy under `skills/` matches; consumers get it with `npx buildproveship-guardrails sync` after

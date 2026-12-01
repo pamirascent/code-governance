@@ -1,6 +1,6 @@
 {
-  "version": "13.4.1",
-  "baseCommit": "b37294eff67ba4dad7708b6ad006ec1b97a0676c",
+  "version": "14.0.0",
+  "baseCommit": "e0c5870d98fd502c28b69b8a143465e11a43c113",
   "classification": "routine",
-  "rationale": "13.4.1 makes the suppression-without-reason / argv-index guardrail linear (RRDSCRUM-948): it parses only files that can hold a directive and finds line numbers once per file. Same findings on every input, so no consumer goes red; buildproveship's guardrails peak falls from 456-1500 MB to about 335 MB."
+  "rationale": "14.0.0 removes the shared pull-request CI (reusable-ci.yml, route-runner.yml, reusable-branch-name.yml, classify-changes.yml, templates/workflows/pr.yml) and the runner router per the owner's CI decision of 1 Dec 2026 (RRDPLAT-187). It adds no lint or guardrails rule and tightens none, so no consumer's code goes red; it is a major release because callers that reference the removed workflows or pass its inputs and secrets break if they move to this tag."
 }

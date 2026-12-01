@@ -19,7 +19,6 @@ import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { parse } from "yaml";
-import { DOCS_ONLY_PATTERN } from "../hooks/paths.js";
 import { capture } from "../hooks/run.js";
 
 const fixtureRoot = mkdtempSync(join(tmpdir(), "config-hooks-"));
@@ -491,48 +490,6 @@ function workflow(file) {
   return parse(readFileSync(join(REPO, file), "utf8"));
 }
 
-const FORK_GUARD =
-  "${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-24.04' || inputs.runner }}";
-
-test("the reusable CI workflow keeps fork PRs off the self-hosted runner and skips drafts", () => {
-  const ci = workflow(".github/workflows/reusable-ci.yml");
-  const text = readFileSync(
-    join(REPO, ".github/workflows/reusable-ci.yml"),
-    "utf8",
-  );
-  assert.doesNotMatch(text, /pull_request_target/);
-  // Superseded PR runs are cancelled; merge-queue runs never are (a cancelled queue run ejects the PR).
-  assert.equal(
-    ci.concurrency?.["cancel-in-progress"],
-    "${{ github.event_name == 'pull_request' }}",
-  );
-  const inputs =
-    /** @type {{ workflow_call: { inputs: Record<string, { default: string }> } }} */ (
-      ci.on
-    ).workflow_call.inputs;
-  assert.equal(inputs["runner"]?.default, "auto");
-  assert.equal(inputs["docs-only-pattern"]?.default, DOCS_ONLY_PATTERN);
-  assert.deepEqual(Object.keys(ci.jobs), ["route", "ci"]);
-  const job = ci.jobs["ci"];
-  assert.equal(
-    job?.["runs-on"],
-    "${{ fromJSON(needs.route.outputs.runs-on) }}",
-    "ci runs where the route job sent it",
-  );
-  assert.equal(job?.needs, "route");
-  assert.match(
-    ci.jobs["route"]?.if ?? "",
-    /pull_request\.draft/,
-    "route (and so ci) must skip drafts",
-  );
-  assert.equal(
-    workflow(".github/workflows/classify-changes.yml").jobs["classify"]?.[
-      "runs-on"
-    ],
-    FORK_GUARD,
-  );
-});
-
 test("the manual E2E workflow runs only by hand, never for pull requests, pushes or a schedule", () => {
   const nightly = workflow(".github/workflows/reusable-nightly.yml");
   assert.match(nightly.jobs["e2e"]?.if ?? "", /workflow_dispatch/);
@@ -541,96 +498,8 @@ test("the manual E2E workflow runs only by hand, never for pull requests, pushes
   assert.equal(nightly.jobs["e2e"]?.["runs-on"], "${{ inputs.runner }}");
 });
 
-test("the caller templates run on ready PRs only (no duplicate run on main), and the Copilot job has the required name", () => {
-  const pr = workflow("templates/workflows/pr.yml");
-  const on =
-    /** @type {{ pull_request: { types: string[] }; push?: unknown }} */ (
-      pr.on
-    );
-  assert.ok(on.pull_request.types.includes("ready_for_review"));
-  assert.equal(on.push, undefined);
-  assert.deepEqual(
-    /** @type {{ merge_group?: { types: string[] } }} */ (pr.on).merge_group
-      ?.types,
-    ["checks_requested"],
-    "the caller must run on merge_group or a merge queue waits for `ci` forever",
-  );
-  assert.ok(
-    workflow("templates/copilot-setup-steps.yml").jobs["copilot-setup-steps"],
-  );
-  assert.ok(
-    workflow(".github/workflows/copilot-setup-steps.yml").jobs[
-      "copilot-setup-steps"
-    ],
-  );
-});
-
-test("the docs-only step skips checks for docs-only PRs and nothing else", () => {
-  const ci = workflow(".github/workflows/classify-changes.yml");
-  const step = ci.jobs["classify"]?.steps?.find(
-    (candidate) => candidate.id === "diff",
-  );
-  assert.ok(step?.run);
-  const dir = mkdtempSync(join(fixtureRoot, "rr-gh-"));
-  const fakeGh = join(dir, "gh");
-  const calls = join(dir, "calls");
-  // The real gh applies the --jq filter; this stand-in prints the file named by FAKE_FILES (a long list does not fit in the environment) and records the arguments it was given.
-  writeFileSync(
-    fakeGh,
-    `#!/bin/sh\nprintf "%s\\n" "$*" >> "${calls}"\ncat "$FAKE_FILES"\n`,
-  );
-  chmodSync(fakeGh, 0o755);
-  /** @param {string} event @param {string} files */
-  const docsOnly = (event, files) => {
-    const listFile = join(dir, "list");
-    writeFileSync(listFile, `${files}\n`);
-    const output = join(dir, "output");
-    writeFileSync(output, "");
-    const result = spawnSync("bash", ["-c", step.run ?? ""], {
-      encoding: "utf8",
-      env: {
-        ...cleanEnv(),
-        PATH: `${dir}:${process.env["PATH"]}`,
-        FAKE_FILES: listFile,
-        EVENT: event,
-        REPO: "x/y",
-        PR: "1",
-        PATTERN: DOCS_ONLY_PATTERN,
-        GITHUB_OUTPUT: output,
-      },
-    });
-    assert.equal(result.status, 0, result.stderr);
-    return readFileSync(output, "utf8").trim().split("\n").at(-1);
-  };
-  assert.equal(
-    docsOnly("pull_request", "README.md\ndocs/a/b.png"),
-    "docs_only=true",
-  );
-  assert.equal(
-    docsOnly("pull_request", "README.md\nsrc/a.ts"),
-    "docs_only=false",
-  );
-  assert.equal(docsOnly("pull_request", ""), "docs_only=false");
-  // A rename is listed at both ends: src/a.ts moved to docs/a.ts is not docs-only.
-  assert.equal(
-    docsOnly("pull_request", "docs/a.ts\nsrc/a.ts"),
-    "docs_only=false",
-  );
-  assert.match(readFileSync(calls, "utf8"), /previous_filename/);
-  // A long list with a source file near the top: grep -q would exit early and SIGPIPE printf.
-  const many = [
-    "src/a.ts",
-    ...Array.from({ length: 200_000 }, () => "docs/x.md"),
-  ].join("\n");
-  for (let run = 0; run < 3; run += 1) {
-    assert.equal(docsOnly("pull_request", many), "docs_only=false");
-  }
-  assert.equal(docsOnly("push", "README.md"), "docs_only=false");
-});
-
 test("workflows install from GitHub Packages with a token, and the ones that run the hook tests install gitleaks", () => {
   for (const file of [
-    ".github/workflows/reusable-ci.yml",
     ".github/workflows/reusable-nightly.yml",
     "templates/copilot-setup-steps.yml",
   ]) {
@@ -639,12 +508,8 @@ test("workflows install from GitHub Packages with a token, and the ones that run
     assert.match(text, /NODE_AUTH_TOKEN: \$\{\{ github\.token \}\}/, file);
     assert.match(text, /packages: read/, file);
   }
-  assert.match(
-    readFileSync(join(REPO, "templates/workflows/pr.yml"), "utf8"),
-    /packages: read/,
-  );
   // Config's own check includes test/hooks.test.js, which needs gitleaks.
-  for (const file of ["pr.yml", "release.yml", "copilot-setup-steps.yml"]) {
+  for (const file of ["release.yml", "copilot-setup-steps.yml"]) {
     const text = readFileSync(join(REPO, ".github/workflows", file), "utf8");
     assert.match(text, /uses: \.\/\.github\/actions\/install-gitleaks/, file);
   }
@@ -655,20 +520,6 @@ test("the package ships the hooks bin and its files", () => {
   assert.equal(pkg.bin["buildproveship-hooks"], "./hooks/cli.js");
   assert.ok(pkg.files.includes("hooks/*.js"));
   assert.ok(pkg.files.includes("templates"));
-});
-
-test("the reusable CI workflow checks out full history so origin/main exists for the check-command", () => {
-  const ci =
-    /** @type {{ jobs: { ci: { steps: { uses?: string, with?: Record<string, unknown> }[] } } }} */ (
-      parse(
-        readFileSync(join(REPO, ".github/workflows/reusable-ci.yml"), "utf8"),
-      )
-    );
-  const checkout = ci.jobs.ci.steps.find((step) =>
-    step.uses?.startsWith("actions/checkout@"),
-  );
-  assert.equal(checkout?.with?.["fetch-depth"], 0);
-  assert.equal(checkout?.with?.["persist-credentials"], false);
 });
 
 test("pre-push blocks a new branch not named after its Jira ticket, and lets existing and bot branches through", () => {

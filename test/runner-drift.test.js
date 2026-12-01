@@ -58,13 +58,6 @@ test("the declared runner cap is compared with RUNNERS_MAXIMUM_COUNT", () => {
   assert.throws(() => liveMax("{}"), /RUNNERS_MAXIMUM_COUNT not set/);
 });
 
-test("reusable-ci takes a timeout input and refreshes its caches", () => {
-  const ci = readFileSync(".github/workflows/reusable-ci.yml", "utf8");
-  assert.match(ci, /timeout-minutes: \$\{\{ inputs\.timeout-minutes \}\}/);
-  assert.match(ci, /restore-keys:/);
-  assert.match(ci, /-\$\{\{ github\.run_id \}\}/);
-});
-
 test("the Renovate preset rebases only on conflict and groups digest pins weekly", () => {
   const preset = JSON.parse(readFileSync("default.json", "utf8"));
   assert.equal(preset.rebaseWhen, "conflicted");

@@ -19,8 +19,8 @@ These apply to every product and every agent. Product files add to them.
   only one agent at a time works on a ticket or a module. An agent that needs a change in work another agent owns asks
   in that ticket instead of editing it (RRDPLAT-181).
 - 2026-12-01: Changes reach `main` through the merge queue wherever a repo has one, so each is tested with the latest
-  `main` before it lands. Once a pull request is green, do not rebase or re-run CI only because `main` moved; add it to
-  the queue (RRDPLAT-181).
+  `main` before it lands. Once a pull request's pre-push check has passed, do not rebase or re-run it only because `main` moved; add it to
+  the queue (RRDPLAT-181). There is no pull-request CI check (owner CI decision, 1 Dec 2026, RRDPLAT-187).
 - 2026-12-01: A shared contract (the OpenAPI contract check, published package APIs, shared schemas) is guarded by a
   check. Whoever breaks one fixes it first: until `main` passes again, nothing else merges and the breaking change is
   fixed or reverted before any other work goes on (RRDPLAT-181).
