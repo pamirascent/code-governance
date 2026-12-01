@@ -1,6 +1,6 @@
 {
-  "version": "14.3.0",
-  "baseCommit": "e0c5870d98fd502c28b69b8a143465e11a43c113",
+  "version": "14.4.0",
+  "baseCommit": "f43ccb65b65b09133c3908500643ab3e232852cd",
   "classification": "routine",
-  "rationale": "14.3.0 adds the reusable deploy workflows (reusable-buildproveship-deploy.yml, reusable-terraform.yml, reusable-production-users.yml) and their thin caller templates, so continuous-deployment keeps only thin callers (RRDPLAT-187). The workflows move unchanged except that each validates its inputs. It adds no ESLint rule and no error-level guardrails rule, and no consumer's check goes red, so it is routine, a minor release. The base is the last tagged release (13.4.1): 14.0.0 to 14.2.0 are unreleased and ship with this one."
+  "rationale": "14.4.0 drops the releaseready-code-quality alias (RRDSCRUM-944): sync removes the old copy and its .claude/skills stub, and skill-drift reports either one. It adds no ESLint rule and no new error-level guardrails rule; a consumer that upgrades runs sync as for every skill change, so it is routine, a minor release."
 }

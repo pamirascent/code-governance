@@ -10,11 +10,13 @@ const skillName = "buildproveship-code-quality";
 // The owner's design and product rules, the shared memory every agent loads (owner request, 29 Nov 2026).
 const rulesSkillName = "buildproveship-rules";
 const skillNames = [skillName, rulesSkillName];
-// The skill was named releaseready-code-quality until the 23 Nov 2026 rename to BuildProveShip. The old name keeps
-// loading through an alias stub; the old copy under skills/ is removed by sync and reported by skill-drift.
+// The skill was named releaseready-code-quality until the 23 Nov 2026 rename to BuildProveShip. Nothing loads the old
+// name any more (RRDSCRUM-944): sync removes its copy and its alias stub, and skill-drift reports either one.
 const oldSkillName = "releaseready-code-quality";
-const oldSkillDir = `skills/${oldSkillName}`;
-const oldStubPath = `.claude/skills/${oldSkillName}/SKILL.md`;
+const oldPaths = [
+  `skills/${oldSkillName}/SKILL.md`,
+  `.claude/skills/${oldSkillName}/SKILL.md`,
+];
 const skillDir = `skills/${skillName}`;
 // The no-bypass block (owner CI decision, 1 Dec 2026, RRDPLAT-187): a Claude Code PreToolUse hook that refuses commands
 // skipping the git hooks. The script is copied byte for byte; settings.json keeps the repo's other settings and gains
@@ -108,18 +110,6 @@ change it in the config repo and run \`npx buildproveship-guardrails sync\`.
 `;
 }
 
-/** @param {string} description the skill's frontmatter description */
-function oldStub(description) {
-  return `---
-name: ${oldSkillName}
-description: ${description}
----
-
-This skill was renamed \`${skillName}\` (BuildProveShip rebrand, 23 Nov 2026). Read \`${skillDir}/SKILL.md\` (from the repo
-root) and its \`references/\` and follow them. This alias keeps the old name loading; remove it once nothing refers to it.
-`;
-}
-
 /**
  * @param {Map<string, string>} skill
  * @param {string} name
@@ -144,8 +134,6 @@ async function expectedFiles() {
       `.claude/skills/${name}/SKILL.md`,
       stub(name, descriptionOf(skill, name)),
     );
-    if (name === skillName)
-      files.set(oldStubPath, oldStub(descriptionOf(skill, name)));
   }
   files.set(noBypassPath, await packageFile("hooks/no-bypass.js"));
   return files;
@@ -192,10 +180,10 @@ export async function skillDrift(repo) {
       });
     }
   }
-  if (present.has(`${oldSkillDir}/SKILL.md`)) {
+  for (const path of oldPaths.filter((p) => present.has(p))) {
     findings.push({
       rule: "skill-drift",
-      path: `${oldSkillDir}/SKILL.md`,
+      path,
       line: 0,
       message: `renamed to ${skillDir}: run \`npx buildproveship-guardrails sync\` to remove the old copy`,
     });
@@ -253,7 +241,11 @@ export async function syncSkill(root) {
   const expected = await expectedFiles();
   for (const name of skillNames)
     await rm(join(root, `skills/${name}`), { recursive: true, force: true });
-  await rm(join(root, oldSkillDir), { recursive: true, force: true });
+  for (const dir of [
+    `skills/${oldSkillName}`,
+    `.claude/skills/${oldSkillName}`,
+  ])
+    await rm(join(root, dir), { recursive: true, force: true });
   for (const [path, content] of expected) {
     await mkdir(dirname(join(root, path)), { recursive: true });
     await writeFile(join(root, path), content);
