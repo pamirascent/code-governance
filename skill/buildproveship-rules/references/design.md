@@ -17,6 +17,10 @@ review, Actual and Expected in Dark and Light) and the app's browser tests.
   name, never a banner or label on the screen (RRDSCRUM-869, 963).
 - 2026-11-29: Titles are words, never code names (`UsageMeter` is "Usage Meter"); add a category chip when it helps
   (RRDSCRUM-856).
+- 2026-12-02: A screen built from an AI mockup takes its layout, never its flaws: no garbled or invented text, lorem
+  ipsum or stock names, no repeated value where each must differ (every contrast ratio is computed), no duplicate
+  card, no invented or third-party logo (generic type icons), and its Title Case becomes sentence case. Gate:
+  `mockup-filler` (RRDSCRUM-1031, 1034, 1038).
 - 2026-11-29: Contrast in Dark and Light: text and every button label 4.5:1 against its own fill (a button never keeps
   its Dark fill in Light; white on a light accent fails), field borders and focus rings 3:1, metadata at least 12px
   (RRDSCRUM-783, 869).
@@ -74,6 +78,8 @@ review, Actual and Expected in Dark and Light) and the app's browser tests.
 - 2026-11-30: The side menu is 240px (`layout-side-menu`) on `surface` with a `rule` right border; rows are 36px
   (`layout-nav-row`) with a 16px icon. Default `ink-muted`; hover `ink` on `surface-sunken`; current `teal` text and
   icon on `mint` at weight 500 (RRDSCRUM-888).
+- 2026-12-02: A hovered side-menu row is subtler than the current row: hover is `nav-hover`, closer to `surface` than
+  `mint` is, in Dark and Light, so hover never reads as selected. Guard: ui-web `v8-tokens.test.ts` (RRDSCRUM-1032).
 - 2026-11-30: Appearance offers three theme cards in a row (Light, Dark, System split diagonally), each a mini
   wireframe of the real tokens, a title and a selection circle that fills with a check when chosen; the chosen card
   has a 2px `focus` border on `mint` (RRDSCRUM-888).
@@ -153,6 +159,8 @@ case, as Google's target draws it (owner, 2 Dec 2026: Google's target mockups wi
   choice shows how many items it covers. A disabled or locked control says why on hover and focus ("Create a design
   project first", "Complete steps 1 and 2 first") (RRDSCRUM-834, 888; owner decision 30 Nov 2026 on Verify email,
   RRDSCRUM-869).
+- 2026-12-02: Exception, from Google's target (RRDSCRUM-1035): a "New design project" create form is never greyed out
+  for an empty name; pressing it shows the inline error on the field.
 - 2026-11-29: A confirm offers only choices that do something; a required reason is a textarea with a placeholder and
   a required marker; inline choices keep their fieldset and legend (RRDSCRUM-834).
 - 2026-11-29: Confirmations ("Unlink LinkedIn?") and sign-in checks ("Confirm it is you") are modal dialogs centred
@@ -221,6 +229,10 @@ case, as Google's target draws it (owner, 2 Dec 2026: Google's target mockups wi
 - 2026-12-02: A blocked state ("Execution is not configured", "Choose a test case first") is one panel that says why
   once and offers exactly one next step; never a dead end, never four big "Unavailable" values (one quiet line says
   why) (RRDSCRUM-971, 973, 974).
+- 2026-12-02: An empty or blocked page offers its own next step ("New from Jira", "Add data source"): never "No X yet"
+  whose only action is "Back to …", and never a page that asks for the thing it exists to start ("Start a design
+  project first" on New from Jira). Gate: `dead-end-state`; guard: Design Studio `no-project.test.tsx`
+  (RRDSCRUM-1032, 1033).
 - 2026-12-02: An empty list keeps its filter row and columns and shows its empty state inside the list body; a list
   page puts its actions in the header row (one filled primary) and its filters in one aligned row above the list
   (RRDSCRUM-972, 973).
