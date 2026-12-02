@@ -1,9 +1,10 @@
-# Build BuildProveShip at one reviewed commit and run it on an environment's server (owner rule, 30 Nov 2026: every
+# Build BuildProveShip at one release tag on main and run it on an environment's server (owner rule, 30 Nov 2026: every
 # deployment runs from this repository). The images are built once on an Arm runner (the servers are Graviton),
 # pushed by digest to the environment account's private registry, and started on the server through AWS Systems
 # Manager (no SSH, no open port). Both jobs run in the GitHub environment, so the owner approves each deploy, and
-# AWS credentials come from that environment's OIDC role. Promote to Production by running again with the same
-# commit: the build is reproducible from the commit and the digests are shown in each run's summary.
+# AWS credentials come from that environment's OIDC role. Trunk-based development (owner, 2 Dec 2026, RRDPLAT-190): an
+# environment deploys a release tag (vX.Y.Z) on main, never a branch or a bare commit. Promote to Production by running
+# again with the same tag: the images are tagged with the version, so the second run reuses exactly what UAT ran.
 # Owner CI decision (1 Dec 2026, RRDPLAT-187): the deploy workflows live here and continuous-deployment keeps only thin callers
 # (templates/workflows/buildproveship-deploy.yml). The caller sets the trigger and its inputs, grants the job the permissions below (a reusable workflow
 # cannot ask for more than its caller allows) and passes `secrets: inherit`. `actions/checkout` without `repository:` checks out the
@@ -16,8 +17,8 @@ on:
         description: "uat or production"
         required: true
         type: string
-      ref:
-        description: "buildproveship commit (full SHA) on main"
+      version:
+        description: "buildproveship release tag on main, for example v1.4.0"
         required: true
         type: string
     secrets:
@@ -46,10 +47,10 @@ jobs:
         env:
           TARGET: ${{ inputs.environment }}
         run: '[[ "$TARGET" == uat || "$TARGET" == production ]] || { echo "::error::environment must be uat or production"; exit 1; }'
-      - name: Check the commit
+      - name: Check the version
         env:
-          REF: ${{ inputs.ref }}
-        run: '[[ "$REF" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::ref must be a full commit SHA"; exit 1; }'
+          VERSION: ${{ inputs.version }}
+        run: '[[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::version must be a release tag such as v1.4.0"; exit 1; }'
       - id: source
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
@@ -63,19 +64,21 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: buildproveship/buildproveship
-          ref: ${{ inputs.ref }}
+          ref: refs/tags/${{ inputs.version }}
           token: ${{ steps.source.outputs.token }}
           path: app
           persist-credentials: false
-      - name: The commit is on main
+      - name: The release tag is on main
         working-directory: app
         env:
-          REF: ${{ inputs.ref }}
+          VERSION: ${{ inputs.version }}
           GH_TOKEN: ${{ steps.source.outputs.token }}
         run: |
           set -euo pipefail
-          status="$(gh api "repos/buildproveship/buildproveship/compare/main...$REF" --jq .status)"
-          [[ "$status" == "behind" || "$status" == "identical" ]] || { echo "::error::$REF is not on main ($status)"; exit 1; }
+          sha="$(git rev-parse HEAD)"
+          status="$(gh api "repos/buildproveship/buildproveship/compare/main...$sha" --jq .status)"
+          [[ "$status" == "behind" || "$status" == "identical" ]] || { echo "::error::$VERSION ($sha) is not on main ($status)"; exit 1; }
+          echo "Deploying $VERSION at $sha" >>"$GITHUB_STEP_SUMMARY"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
@@ -112,14 +115,14 @@ jobs:
         env:
           REGISTRY: ${{ vars.ECR_REGISTRY }}
           ENVIRONMENT: ${{ inputs.environment }}
-          REF: ${{ inputs.ref }}
+          REF: ${{ inputs.version }}
         run: |
           set -euo pipefail
           aws ecr get-login-password | docker login --username AWS --password-stdin "$REGISTRY"
           for part in central tdm; do
             file=ops/local-stack/Dockerfile; [[ "$part" == tdm ]] && file=ops/local-stack/Dockerfile.tdm
             repo="$REGISTRY/buildproveship-$ENVIRONMENT-$part"
-            # Tags are immutable: a commit already pushed (an earlier run of the same commit) is reused, not rebuilt.
+            # Tags are immutable: a version already pushed (UAT before Production, or an earlier run) is reused, not rebuilt.
             existing="$(aws ecr describe-images --repository-name "buildproveship-$ENVIRONMENT-$part" \
               --image-ids imageTag="$REF" --query 'imageDetails[0].imageDigest' --output text 2>/dev/null || true)"
             if [[ "$existing" =~ ^sha256:[0-9a-f]{64}$ ]]; then
