@@ -1,5 +1,5 @@
 # Copy to .github/workflows/buildproveship-deploy.yml. Replace <sha> with the full commit sha of the @pamirascent/code-governance release tag.
-# Builds BuildProveShip at one commit and starts it on an environment's server. Both jobs of the reusable workflow run in the GitHub
+# Builds BuildProveShip at one release tag on main (trunk-based development, RRDPLAT-190) and starts it on an environment's server. Both jobs of the reusable workflow run in the GitHub
 # environment, so the owner approves each deploy. Needs the environment's variables (AWS_ROLE_ARN, ECR_REGISTRY, STACK_ENV) and the
 # repository secrets SOURCE_APP_ID and SOURCE_APP_PRIVATE_KEY; the repo's scripts/ and buildproveship/<environment>/ folders are used.
 name: BuildProveShip deploy
@@ -11,8 +11,8 @@ on:
         required: true
         type: choice
         options: [uat, production]
-      ref:
-        description: "buildproveship commit (full SHA) on main"
+      version:
+        description: "buildproveship release tag on main, for example v1.4.0"
         required: true
         type: string
 permissions:
@@ -26,5 +26,5 @@ jobs:
     uses: pamirascent/code-governance/.github/workflows/reusable-buildproveship-deploy.yml@<sha>
     with:
       environment: ${{ inputs.environment }}
-      ref: ${{ inputs.ref }}
+      version: ${{ inputs.version }}
     secrets: inherit

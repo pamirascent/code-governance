@@ -189,6 +189,24 @@ describe("shared callers and reusable workflows", () => {
     );
   });
 
+  test("the BuildProveShip deploy takes a release tag on main, never a branch or a bare commit (RRDPLAT-190)", () => {
+    const wf = workflow("reusable-buildproveship-deploy");
+    const inputs = wf.on.workflow_call.inputs;
+    assert.deepEqual(Object.keys(inputs), ["environment", "version"]);
+    const steps =
+      /** @type {{ name?: string; run?: string; with?: { ref?: string } }[]} */ (
+        wf.jobs.build.steps
+      );
+    const check = steps.find((step) => step.name === "Check the version");
+    assert.match(check?.run ?? "", /\^v\[0-9\]\+/);
+    assert.ok(
+      steps.some(
+        (step) => step.with?.ref === "refs/tags/${{ inputs.version }}",
+      ),
+    );
+    assert.ok(steps.some((step) => step.name === "The release tag is on main"));
+  });
+
   test("the deploy workflows keep owner approval, OIDC and concurrency", () => {
     assert.equal(
       workflow("reusable-buildproveship-deploy").jobs.deploy.environment,
