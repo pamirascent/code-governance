@@ -75,3 +75,16 @@ test("the Renovate preset groups ui-web and tokens updates and never automerges 
     [],
   );
 });
+
+test("Renovate security fixes open weekly, never at any time, and are never automerged (owner decision, 2 Dec 2026)", async () => {
+  /** @type {{ schedule: string[]; vulnerabilityAlerts: { enabled: boolean; schedule: string[]; automerge: boolean } }} */
+  const preset = JSON.parse(
+    await readFile(new URL("../default.json", import.meta.url), "utf8"),
+  );
+  assert.equal(preset.vulnerabilityAlerts.enabled, true);
+  assert.deepEqual(preset.vulnerabilityAlerts.schedule, [
+    "before 6am on monday",
+  ]);
+  assert.equal(preset.vulnerabilityAlerts.automerge, false);
+  assert.notDeepEqual(preset.vulnerabilityAlerts.schedule, preset.schedule);
+});
