@@ -1,6 +1,6 @@
 {
-  "version": "14.4.0",
-  "baseCommit": "f43ccb65b65b09133c3908500643ab3e232852cd",
+  "version": "14.4.1",
+  "baseCommit": "f5646dc361d223d2b3e33443cc1ab949923d4327",
   "classification": "routine",
-  "rationale": "14.4.0 drops the releaseready-code-quality alias (RRDSCRUM-944): sync removes the old copy and its .claude/skills stub, and skill-drift reports either one. It adds no ESLint rule and no new error-level guardrails rule; a consumer that upgrades runs sync as for every skill change, so it is routine, a minor release."
+  "rationale": "14.4.1 fixes the reusable npm release on private repos (RRDPLAT-187): the on-main step no longer fetches without credentials and uses the ref the fetch-depth: 0 checkout already wrote. It adds a test-only guard for credential-less git network calls and no ESLint rule or error-level guardrails rule, so it is routine, a patch release."
 }

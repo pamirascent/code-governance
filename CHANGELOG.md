@@ -1,5 +1,13 @@
 # Changelog
 
+## 14.4.1 (2026-12-02)
+
+The reusable npm release works on private repos again (RRDPLAT-187). Patch release: no ESLint rule and no new error-level guardrails rule.
+
+- `reusable-release-npm.yml`: "The released commit must be on main" no longer runs `git fetch origin main`. The checkout keeps no credentials, so on a private repo that fetch failed ("could not read Username") and stopped test-management's v5.0.0 release before anything was published. The step now checks against the `refs/remotes/origin/main` that the `fetch-depth: 0` checkout already wrote.
+- Guard: `test/checkout-credentials.test.js` fails any workflow or template step that runs a git network command after a `persist-credentials: false` checkout without the token header. The skill's smell table has the lesson.
+- Callers: move `uses: pamirascent/code-governance/.github/workflows/reusable-release-npm.yml@v14.4.1`.
+
 ## 14.4.0 (2026-12-02)
 
 The `releaseready-code-quality` alias is gone (RRDSCRUM-944, Design Studio audit items 3 and 4). Routine release: no ESLint rule and no new
