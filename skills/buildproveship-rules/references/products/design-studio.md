@@ -53,6 +53,10 @@ or Wix without Jira or technical knowledge.
 - 2026-12-02: The second opinion and variants run on AWS Bedrock (Claude Sonnet 5.5 for the review and mockup, Amazon
   Nova Pro for variants), metered from each plan's AI quota through the AI gateway, with the provider kept swappable;
   the owner will revisit the choice (RRDSCRUM-980).
+- 2026-12-02: Customers build screens from our component library first and use AI only for what it cannot cover, to save
+  their AI quota. The library grows slowly over time from `@buildproveship/ui-web` and the page patterns, one source and
+  never copied: a component enters only through ui-web with an owner-approved design. Design Studio offers a component
+  picker, composes AI output from library components first, and shows the quota used and saved (RRDSCRUM-995 to 999).
 
 ## Where things are
 
