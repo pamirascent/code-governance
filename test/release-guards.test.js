@@ -1,4 +1,4 @@
-// Classification: unit; Not Reviewed. Synthetic: reads this repo's own package.json, release-plan.json and reusable-ci.yml.
+// Classification: unit; Not Reviewed. Synthetic: reads this repo's own package.json and release-plan.json.
 // Guards the release and CI-speed mistakes of 30 Nov 2026 (RRDPLAT-136); it does not run a release or a workflow.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";

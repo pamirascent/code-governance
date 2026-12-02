@@ -13,7 +13,6 @@ const rules = new Set([
   "eslint-many-projects",
   "check-runs-twice",
   "test-concurrency",
-  "cache-not-restored",
   "bare-get-by-label",
   "diff-without-merge-base",
   "thin-workflows",
@@ -98,41 +97,6 @@ describe("eslint-many-projects", () => {
 });
 
 describe("check-runs-twice", () => {
-  const caller = `name: Pull request\non:\n  pull_request:\njobs:\n  ci:\n    uses: pamirascent/code-governance/.github/workflows/reusable-ci.yml@abc\n`;
-
-  test("a repo workflow that re-runs a shared check fails", async () => {
-    assert.deepEqual(
-      await hits({
-        ".github/workflows/pr.yml": caller,
-        ".github/workflows/lint.yml": `name: Lint\non:\n  pull_request:\njobs:\n  lint:\n    runs-on: ubuntu-24.04\n    steps:\n      - run: npm ci\n      - run: npm run lint\n      - run: |\n          npx tsc --noEmit\n`,
-      }),
-      [
-        "check-runs-twice .github/workflows/lint.yml:9",
-        "check-runs-twice .github/workflows/lint.yml:11",
-      ],
-    );
-  });
-
-  test("other pull-request work and non-PR workflows are fine", async () => {
-    assert.deepEqual(
-      await hits({
-        ".github/workflows/pr.yml": caller,
-        ".github/workflows/labels.yml": `on:\n  pull_request:\njobs:\n  l:\n    runs-on: ubuntu-24.04\n    steps:\n      - run: echo hi\n`,
-        ".github/workflows/nightly.yml": `on:\n  schedule:\n    - cron: "0 3 * * 1"\njobs:\n  n:\n    runs-on: ubuntu-24.04\n    steps:\n      - run: npm run lint\n`,
-      }),
-      [],
-    );
-  });
-
-  test("a repo without the shared caller may run its own checks", async () => {
-    assert.deepEqual(
-      await hits({
-        ".github/workflows/lint.yml": `on:\n  pull_request:\njobs:\n  l:\n    runs-on: ubuntu-24.04\n    steps:\n      - run: npm run lint\n`,
-      }),
-      [],
-    );
-  });
-
   test("a script that lists the same npm step twice fails", async () => {
     assert.deepEqual(
       await hits({
@@ -214,7 +178,6 @@ test("hand-written-xml-parser tests lines up to 2,000 characters and skips longe
 });
 
 describe("30 Nov 2026 slow-CI and locator guards", () => {
-  const caller = `on:\n  pull_request:\njobs:\n  ci:\n    uses: pamirascent/code-governance/.github/workflows/reusable-ci.yml@abc\n`;
   // Built from parts so this file does not match its own rule.
   const lookup = ["getBy", "Label"].join("");
 
@@ -241,33 +204,6 @@ describe("30 Nov 2026 slow-CI and locator guards", () => {
         }),
       }),
       ["test-concurrency package.json:0"],
-    );
-  });
-
-  test("a cache path the shared workflow does not restore fails, unless the caller lists it", async () => {
-    const scripts = { lint: "eslint --cache --cache-location .cache/foo ." };
-    assert.deepEqual(
-      await hits({
-        ".github/workflows/pr.yml": caller,
-        "package.json": JSON.stringify({ scripts }),
-      }),
-      ["cache-not-restored package.json:0"],
-    );
-    assert.deepEqual(
-      await hits({
-        ".github/workflows/pr.yml": `${caller}    with:\n      cache-paths: |\n        .cache/foo\n`,
-        "package.json": JSON.stringify({ scripts }),
-      }),
-      [],
-    );
-    assert.deepEqual(
-      await hits({
-        ".github/workflows/pr.yml": caller,
-        "package.json": JSON.stringify({
-          scripts: { lint: "eslint --cache --cache-location .cache/eslint ." },
-        }),
-      }),
-      [],
     );
   });
 });

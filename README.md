@@ -141,7 +141,7 @@ Cheaper CI checks (RRDPLAT-169 to 173):
   packages count). Import `@pamirascent/code-governance/affected` to build a repo's own `test:affected`.
 - Keep `.cache/tsc/` for `tsc --incremental --tsBuildInfoFile .cache/tsc/<name>.tsbuildinfo`.
 - Guardrails `tsconfig-copies-base`, `eslint-many-projects` and `check-runs-twice` fail a repo that copies the strict base,
-  builds several lint programs, or runs a check the shared workflow already runs.
+  builds several lint programs, or lists the same `npm run` step twice in one script.
 
 `npx buildproveship-hooks verify-clean` checks committed `HEAD` in a disposable local clone: normal `npm ci`
 (including lifecycle scripts), then `npm run check`. It requires a committed npm lockfile. Dependencies and generated
