@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- A release never goes backwards (RRDPLAT-190, after the 2 Dec 2026 v14.5.0 tag was pushed after v14.5.1; npm refused it, but a GitHub Release was already attached). pre-push refuses a release tag when a newer stable release of the same package is already tagged on the remote (`newerReleaseTag` in `hooks/branch-name.js`), and `release.yml` and `reusable-release-npm.yml` fail in "The tag is the newest release" before anything is attested, attached or published. Tests: `test/branch-name.test.js`, `test/hooks.test.js`, `test/thin-workflows.test.js`.
+
 ## 14.5.1 (2026-12-02)
 
 Rules only. Patch release: no ESLint rule and no new error-level guardrails rule.

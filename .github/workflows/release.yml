@@ -40,6 +40,14 @@ jobs:
         run: npm ci
       # test/hooks.test.js runs the real pre-commit hook, which needs gitleaks.
       - uses: ./.github/actions/install-gitleaks
+      # A release never goes backwards (RRDPLAT-190, the 2 Dec 2026 v14.5.0 tag pushed after v14.5.1): fail before
+      # anything is attested, attached or published when a newer stable release of the same package is already tagged.
+      - name: The tag is the newest release
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#"v"}"
+          newest="$(git tag -l "v*" | sed "s|^v||" | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1 || true)"
+          [[ -z "$newest" || "$(printf '%s\n%s\n' "$newest" "$version" | sort -V | tail -1)" == "$version" ]] || { echo "::error::v$newest is already released, so $GITHUB_REF_NAME would go backwards"; exit 1; }
       - name: Checks
         run: npm run release:check && npm run check
       # The package is owned by pamirascent, so this repo's built-in GITHUB_TOKEN (packages: write) publishes it: no stored

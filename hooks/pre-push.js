@@ -6,6 +6,7 @@ import {
   branchNameError,
   isAllowedBranch,
   isReleaseTag,
+  newerReleaseTag,
   tagNameError,
 } from "./branch-name.js";
 import { runExtensions } from "./extend.js";
@@ -102,6 +103,33 @@ export function prePush(root, refs) {
       if (onMain.status !== 0) {
         console.error(
           "pre-push: a release tag must point at a commit on origin/main. Merge first, then tag main.",
+        );
+        return 1;
+      }
+      const tag = remoteRef.replace(/^refs\/tags\//, "");
+      const remoteTags = capture(
+        "git",
+        ["ls-remote", "--tags", "--refs", "origin"],
+        {
+          cwd: root,
+        },
+      );
+      if (remoteTags.status !== 0) {
+        console.error(
+          "pre-push: could not list the remote tags, so the release order check cannot run.",
+        );
+        return 1;
+      }
+      const newer = newerReleaseTag(
+        tag,
+        remoteTags.stdout
+          .split("\n")
+          .map((line) => line.split("refs/tags/")[1] ?? "")
+          .filter(Boolean),
+      );
+      if (newer) {
+        console.error(
+          `pre-push: ${newer} is already released, so ${tag} would go backwards. Release the next version after ${newer} instead.`,
         );
         return 1;
       }
