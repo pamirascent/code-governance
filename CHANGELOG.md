@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Trunk-based development (RRDPLAT-190, owner, 2 Dec 2026). pre-push now refuses: any pushed branch not named after its Jira ticket (branches pushed before RRDPLAT-181 are no longer let through; deleting them still works), environment and release branches (`dev`, `uat`, `prod`, `develop`, `staging`, `release/*`...) with a trunk-based message, a branch that carries a commit older than 7 days (bots exempt), a tag that is not `vX.Y.Z` or `<package>@X.Y.Z`, a release tag on a commit that is not on `origin/main`, and moving or deleting a release tag. `owner-rules.md` has a "Branching and releases" section, and the shared "Git hooks are the gate" block in CLAUDE.md, AGENTS.md and the Copilot instructions says so, so `skill-drift` warns until each repo syncs. Tests: `test/hooks.test.js`, `test/branch-name.test.js`.
 - `design-studio.md` (RRDSCRUM-980, owner, 2 Dec 2026): the design quality loop for customer screens (rule checks with fixes before approval, AI second opinion with a target mockup, variants side by side, learned workspace rules); a customer's learned rules stay in their workspace and owner rules are global; the second opinion and variants run on Bedrock (Sonnet 5.5 review, Nova Pro variants), provider kept swappable.
 
 ## 14.4.2 (2026-12-02)

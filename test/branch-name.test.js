@@ -1,7 +1,11 @@
-// Classification: unit; the pre-push branch-name patterns in hooks/branch-name.js; Not Reviewed.
+// Classification: unit; the pre-push branch-name and release-tag patterns in hooks/branch-name.js; Not Reviewed.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isAllowedBranch } from "../hooks/branch-name.js";
+import {
+  isAllowedBranch,
+  isLongLivedBranch,
+  isReleaseTag,
+} from "../hooks/branch-name.js";
 
 test("a new branch needs a Jira branch name", () => {
   for (const branch of [
@@ -23,5 +27,44 @@ test("a new branch needs a Jira branch name", () => {
     "feature/RRDSCRUM-99-demo with space",
   ]) {
     assert.equal(isAllowedBranch(branch), false, branch);
+  }
+});
+
+test("environment and release branches are long-lived and never allowed (RRDPLAT-190)", () => {
+  for (const branch of [
+    "develop",
+    "dev",
+    "uat",
+    "staging",
+    "prod",
+    "production",
+    "master",
+    "release/1.4",
+    "release-2026-12",
+  ]) {
+    assert.equal(isLongLivedBranch(branch), true, branch);
+    assert.equal(isAllowedBranch(branch), false, branch);
+  }
+  assert.equal(isLongLivedBranch("feature/RRDSCRUM-99-uat-fix"), false);
+});
+
+test("release tags are vX.Y.Z or <package>@X.Y.Z (RRDPLAT-190)", () => {
+  for (const tag of [
+    "v14.4.2",
+    "v1.5.0-rc.1",
+    "@buildproveship/ui-web@2.0.0",
+    "@buildproveship/tokens@2.0.0",
+  ]) {
+    assert.equal(isReleaseTag(tag), true, tag);
+  }
+  for (const tag of [
+    "14.4.2",
+    "v1.4",
+    "uat-latest",
+    "prod",
+    "v1.4.0.1",
+    "release-1",
+  ]) {
+    assert.equal(isReleaseTag(tag), false, tag);
   }
 });
