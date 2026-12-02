@@ -1,17 +1,11 @@
 # Changelog
 
-## 14.5.2 (2026-12-02)
+## Unreleased
 
-Rules only. Patch release: no ESLint rule and no new error-level guardrails rule.
-
-Design rules from Google's target mockups of the Test Management screens (RRDSCRUM-989 to 993). The owner decided on 2 Dec 2026 that Google's versions win and that no earlier pattern is deleted: where a target differs from an older line, that line now names Google's form as the default and keeps the older form as an allowed variant. Each line names its gate in buildproveship (#929, #932, #935) or says it has none yet.
-
-- `design.md` Look: status colours mark statuses, value meanings and, in a drop zone's facts, plain facts.
-- `design.md` Words: no UUID, alias, obsolete, read-only or Unexecuted in customer copy, "test case" never "scenario", sentence-case buttons; a page may keep one primary and an empty state its own filled primary.
-- `design.md` Actions: a drop zone's sentence may carry "browse files"; a disabled control says why; one primary per flow, and Cancel at the top plus Close in the footer is allowed; no control for a switched-off feature, and the bulk bar stays visible with disabled actions and a helper line; alternative ways to add test cases are one tab row of cards; a "?" help button opens its section's explanation.
-- `design.md` Say it once: "Execution requirements" may also sit at the bottom of "Review this version".
-- `design.md` States and forms: fields draw a 3:1 border and fill and file choice uses `FileDrop`; a create page has a back link, state pill, header actions, a progress strip and two cards; a list loads on open, a failed load shows a notice row with Retry above the list (its empty state may stay), and 403, 404 and server failures have their own messages.
-- Consumers: `npx buildproveship-guardrails sync` after upgrading.
+- `design.md` (RRDSCRUM-989 to 993, owner, 2 Dec 2026: Google's target mockups of the Test Management screens win, and no earlier pattern is deleted; where a target differs from an older line, the line names Google's form as the default and keeps the older one as an allowed variant): fields draw a 3:1 border and fill and file choice uses `FileDrop`; a create page has a back link, state pill, header actions, a progress strip and two cards; a list loads on open, a failed load shows a notice row with Retry above the list (its empty state may stay), and 403, 404 and server failures have their own messages; a drop zone's sentence may carry "browse files"; one primary per flow, with Cancel at the top plus Close in the footer allowed; no control for a switched-off feature, and the bulk bar stays visible with disabled actions and a helper line; alternative ways to add test cases are one tab row of cards; a "?" help button opens its section's explanation; "Execution requirements" may sit at the bottom of "Review this version"; status colours may mark a drop zone's plain facts; customer copy avoids UUID, alias, obsolete, read-only and Unexecuted, says "test case", and buttons are sentence case. Gates in buildproveship #929, #932, #935.
+- `design-studio.md` (RRDSCRUM-995, owner, 2 Dec 2026): customers build from the component library first, AI second; the library grows through ui-web only.
+- A release never goes backwards (RRDPLAT-190, after the 2 Dec 2026 v14.5.0 tag was pushed after v14.5.1; npm refused it, but a GitHub Release was already attached). pre-push refuses a release tag when a newer stable release of the same package is already tagged on the remote (`newerReleaseTag` in `hooks/branch-name.js`), and `release.yml` and `reusable-release-npm.yml` fail in "The tag is the newest release" before anything is attested, attached or published. Tests: `test/branch-name.test.js`, `test/hooks.test.js`, `test/thin-workflows.test.js`.
+- `design.md` States and forms: an error marks only the field it is about and names it with `aria-describedby` (gate `invalid-without-its-error`); Dev's 123456 resets any address (RRDSCRUM-963).
 
 ## 14.5.1 (2026-12-02)
 

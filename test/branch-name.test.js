@@ -5,6 +5,7 @@ import {
   isAllowedBranch,
   isLongLivedBranch,
   isReleaseTag,
+  newerReleaseTag,
 } from "../hooks/branch-name.js";
 
 test("a new branch needs a Jira branch name", () => {
@@ -67,4 +68,28 @@ test("release tags are vX.Y.Z or <package>@X.Y.Z (RRDPLAT-190)", () => {
   ]) {
     assert.equal(isReleaseTag(tag), false, tag);
   }
+});
+
+test("a release tag never goes backwards, per package (RRDPLAT-190)", () => {
+  const existing = [
+    "v14.4.2",
+    "v14.5.1",
+    "v15.0.0-rc.1",
+    "@buildproveship/ui-web@2.1.0",
+    "@buildproveship/tokens@3.0.0",
+  ];
+  assert.equal(newerReleaseTag("v14.5.0", existing), "v14.5.1");
+  assert.equal(newerReleaseTag("v14.5.1", existing), undefined);
+  assert.equal(newerReleaseTag("v14.5.2", existing), undefined);
+  assert.equal(newerReleaseTag("v14.6.0", ["v14.6.0", ...existing]), undefined);
+  // A pre-release does not block the stable version, and other packages' tags do not count.
+  assert.equal(newerReleaseTag("v15.0.0", existing), undefined);
+  assert.equal(
+    newerReleaseTag("@buildproveship/ui-web@2.0.5", existing),
+    "@buildproveship/ui-web@2.1.0",
+  );
+  assert.equal(
+    newerReleaseTag("@buildproveship/ui-web@2.2.0", existing),
+    undefined,
+  );
 });

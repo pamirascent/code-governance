@@ -101,6 +101,15 @@ jobs:
       - name: Tag matches the package.json version
         if: ${{ inputs.tag-prefix != '' }}
         run: test "${TAG_PREFIX}$(node -p 'require("./package.json").version')" = "$GITHUB_REF_NAME"
+      # A release never goes backwards (RRDPLAT-190, the 2 Dec 2026 v14.5.0 tag pushed after v14.5.1): fail before
+      # anything is attested, attached or published when a newer stable release of the same package is already tagged.
+      - name: The tag is the newest release
+        if: ${{ inputs.tag-prefix != '' }}
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#"$TAG_PREFIX"}"
+          newest="$(git tag -l "${TAG_PREFIX}*" | sed "s|^${TAG_PREFIX}||" | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1 || true)"
+          [[ -z "$newest" || "$(printf '%s\n%s\n' "$newest" "$version" | sort -V | tail -1)" == "$version" ]] || { echo "::error::$TAG_PREFIX$newest is already released, so $GITHUB_REF_NAME would go backwards"; exit 1; }
       - name: Install dependencies
         run: eval "$INSTALL"
       - name: Setup

@@ -207,6 +207,22 @@ describe("shared callers and reusable workflows", () => {
     assert.ok(steps.some((step) => step.name === "The release tag is on main"));
   });
 
+  test("a release never goes backwards: both release workflows check the tag is the newest before publishing (RRDPLAT-190)", () => {
+    for (const file of ["release.yml", "reusable-release-npm.yml"]) {
+      const text = readFileSync(
+        new URL(`../.github/workflows/${file}`, import.meta.url),
+        "utf8",
+      );
+      const guard = text.indexOf("name: The tag is the newest release");
+      assert.ok(guard > 0, file);
+      assert.ok(
+        guard < text.indexOf("npm publish") ||
+          guard < text.indexOf("name: Publish"),
+        file,
+      );
+    }
+  });
+
   test("the deploy workflows keep owner approval, OIDC and concurrency", () => {
     assert.equal(
       workflow("reusable-buildproveship-deploy").jobs.deploy.environment,

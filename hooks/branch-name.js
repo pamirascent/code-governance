@@ -62,3 +62,45 @@ export function branchNameError(name) {
 export function tagNameError(name) {
   return `tag "${name}" is not a release tag. Tag main with vX.Y.Z, or <package>@X.Y.Z in a repo that publishes several packages (trunk-based development, RRDPLAT-190).`;
 }
+
+/**
+ * @param {string} tag a release tag
+ * @returns {{ prefix: string; version: number[]; stable: boolean }} the part before the version, and the version
+ */
+function splitTag(tag) {
+  const match = /^(.*?)([0-9]+)\.([0-9]+)\.([0-9]+)(-.*)?$/.exec(tag);
+  if (!match) return { prefix: tag, version: [], stable: false };
+  const [, prefix = "", major = "", minor = "", patch = "", pre] = match;
+  return {
+    prefix,
+    version: [Number(major), Number(minor), Number(patch)],
+    stable: pre === undefined,
+  };
+}
+
+/**
+ * A release never goes backwards (RRDPLAT-190): v14.5.0 pushed after v14.5.1 would make npm refuse it or, with
+ * `--tag`, hand consumers an older "latest". Compares against the stable tags of the same package only.
+ * @param {string} tag the release tag being pushed
+ * @param {string[]} existing tag names already on the remote
+ * @returns {string | undefined} the newer tag that already exists, if any
+ */
+export function newerReleaseTag(tag, existing) {
+  const pushed = splitTag(tag);
+  if (pushed.version.length === 0) return undefined;
+  /** @param {number[]} a @param {number[]} b */
+  const compare = (a, b) =>
+    (a[0] ?? 0) - (b[0] ?? 0) ||
+    (a[1] ?? 0) - (b[1] ?? 0) ||
+    (a[2] ?? 0) - (b[2] ?? 0);
+  return existing
+    .filter((name) => name !== tag && isReleaseTag(name))
+    .map((name) => ({ name, ...splitTag(name) }))
+    .filter(
+      (other) =>
+        other.prefix === pushed.prefix &&
+        other.stable &&
+        compare(other.version, pushed.version) >= 0,
+    )
+    .sort((a, b) => compare(b.version, a.version))[0]?.name;
+}
