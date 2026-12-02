@@ -32,6 +32,14 @@ These apply to every product and every agent. Product files add to them.
 - 2026-12-02: Renovate opens security fixes weekly (Monday) and every other update monthly; none is automerged. Check each
   PR out on the Mac and run `npm run check` before merging (shared preset `default.json`, `test/package.test.js`).
 
+## End-to-end tests
+
+- 2026-12-02: Scenarios before steps, for every E2E test, AI- or human-written: write the Gherkin feature file first and
+  import its scenarios into Test Management in our application. Write no step definitions, page objects or other
+  implementation until the owner has reviewed and approved those scenarios there; a scenario changed after approval
+  goes back for review before its steps change. A PR that adds or changes step code names the approved scenarios
+  (owner, RRDSCRUM-963).
+
 ## Findings and bugs
 
 - 2026-11-27: Every issue found while testing becomes a Jira Bug at once (RRDSCRUM for product, RRDPLAT for platform),
