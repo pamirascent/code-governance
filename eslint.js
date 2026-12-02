@@ -175,6 +175,75 @@ export const callerPropSyntax = [
 ];
 
 /**
+ * RRDSCRUM-963 (owner, 2 Dec 2026): ui-web keeps every old component look under `@buildproveship/ui-web/legacy` (an
+ * `XLegacy` export) or behind a `legacy` prop, so nothing is ever deleted. Product application code builds on the
+ * Recommended components only, so importing the subpath or passing `legacy` is an error there.
+ */
+export const legacyImportPatterns = [
+  {
+    group: ["@buildproveship/ui-web/legacy", "@buildproveship/ui-web/legacy/*"],
+    message:
+      "`@buildproveship/ui-web/legacy` is for the library's own catalogue: use the Recommended component from `@buildproveship/ui-web` instead",
+  },
+];
+
+export const legacySyntax = [
+  {
+    selector: "JSXAttribute[name.name='legacy']",
+    message:
+      "the `legacy` prop is deprecated and renders the old look: remove it and use the Recommended (default) look of the component",
+  },
+];
+
+/**
+ * Where the legacy gate does not apply: the ui-web library itself, its catalogue, tests and end-to-end specs.
+ * A repo adds its own with `legacyGate.ignores`.
+ */
+export const legacyGateIgnores = [
+  "**/packages/ui-web/**",
+  "packages/ui-web/**",
+  "**/catalogue/**",
+  "**/*.{test,spec}.{js,jsx,mjs,cjs,ts,tsx,mts,cts}",
+  "**/{test,tests,__tests__,e2e}/**",
+];
+
+/**
+ * @typedef {object} LegacyGateAllowance
+ * @property {string[]} files Globs of files that already use the legacy import or prop (the baseline).
+ * @property {string} reason Why the file may still use it, and the Jira key that removes it.
+ */
+
+/**
+ * @typedef {object} LegacyGateOptions
+ * @property {string[]} [ignores] Extra globs the gate skips, beside {@link legacyGateIgnores}.
+ * @property {LegacyGateAllowance[]} [allowed] The baseline: files listed here keep passing. An entry is removed in the
+ *   change that removes its last use; a new file never joins the list.
+ */
+
+/**
+ * @param {LegacyGateAllowance[]} allowed
+ */
+function checkLegacyAllowed(allowed) {
+  for (const entry of allowed) {
+    const files = /** @type {unknown} */ (entry.files);
+    if (
+      !Array.isArray(files) ||
+      files.length === 0 ||
+      files.some((f) => typeof f !== "string" || f === "")
+    ) {
+      throw new TypeError(
+        "buildproveship(): each legacyGate.allowed entry needs a non-empty files array of globs",
+      );
+    }
+    if (typeof entry.reason !== "string" || entry.reason.trim().length < 10) {
+      throw new TypeError(
+        "buildproveship(): each legacyGate.allowed entry needs a reason that names why and the ticket that removes it",
+      );
+    }
+  }
+}
+
+/**
  * @typedef {object} BuildproveshipOptions
  * @property {string} tsconfigRootDir Directory the TypeScript project service resolves tsconfig files from
  *   (pass `import.meta.dirname`).
@@ -184,6 +253,8 @@ export const callerPropSyntax = [
  *   project service may type-check with default options. Globs, at most 8 by typescript-eslint's limit.
  * @property {string[]} [project] Explicit tsconfig files instead of the project service, for repos whose files
  *   belong to tsconfigs the service cannot discover (any name other than `tsconfig.json`).
+ * @property {LegacyGateOptions} [legacyGate] Error-level ban on `@buildproveship/ui-web/legacy` and the `legacy` prop
+ *   in product application code (RRDSCRUM-963), with the baseline of files that already use them.
  */
 
 /**
@@ -204,7 +275,13 @@ export function buildproveship(options) {
     browser = react,
     allowDefaultProject = [],
     project,
+    legacyGate = {},
   } = options;
+  const legacyAllowed = legacyGate.allowed ?? [];
+  checkLegacyAllowed(legacyAllowed);
+  const syntaxBase = react
+    ? [...ownKeySyntax, ...callerPropSyntax]
+    : ownKeySyntax;
   const typeInformation = project
     ? { project, tsconfigRootDir }
     : {
@@ -303,6 +380,25 @@ export function buildproveship(options) {
           },
         ]
       : [],
+    {
+      // One no-restricted-syntax entry replaces another, so the legacy gate repeats the lists above.
+      name: "buildproveship/legacy-gate",
+      files: [...jsFiles, ...tsFiles],
+      ignores: [...legacyGateIgnores, ...(legacyGate.ignores ?? [])],
+      rules: {
+        "no-restricted-imports": ["error", { patterns: legacyImportPatterns }],
+        "no-restricted-syntax": ["error", ...syntaxBase, ...legacySyntax],
+      },
+    },
+    // The baseline: listed files keep passing until their last use is removed.
+    legacyAllowed.map((entry, index) => ({
+      name: `buildproveship/legacy-gate-baseline-${String(index)}`,
+      files: entry.files,
+      rules: {
+        "no-restricted-imports": "off",
+        "no-restricted-syntax": ["error", ...syntaxBase],
+      },
+    })),
     prettier,
   );
 }

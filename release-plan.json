@@ -1,6 +1,6 @@
 {
-  "version": "14.5.1",
-  "baseCommit": "6d5920dc704b0ebf31aed2d2b1f8d47dc80a4413",
-  "classification": "routine",
-  "rationale": "14.5.1 ships rules only: the design rules from the Google AI Mode review of every Dev screen in Dark mode (RRDSCRUM-964 to 979), including the owner's Account menu split (RRDSCRUM-978). No ESLint rule and no error-level guardrails rule, so it is routine, a patch release."
+  "version": "15.0.0",
+  "baseCommit": "254a578f6b247aa63b22b9008efdf62072d49cab",
+  "classification": "stricter-rules",
+  "rationale": "15.0.0 adds two error-level ESLint rules for product application code, the ban on the @buildproveship/ui-web/legacy import and on the legacy JSX attribute (RRDSCRUM-963), plus the onboarding rules. Every consumer clone measured 0 files for both rules today. The evidence block is added by the plan-only follow-up PR, measured on the merged main commit."
 }

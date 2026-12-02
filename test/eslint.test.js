@@ -119,4 +119,131 @@ describe("buildproveship() ESLint config", () => {
     );
     assert.deepEqual(ids, ["no-restricted-syntax"]);
   });
+
+  describe("legacy gate (RRDSCRUM-963)", () => {
+    const legacyImport =
+      'import { ButtonLegacy } from "@buildproveship/ui-web/legacy";\nexport const A = ButtonLegacy;\n';
+    const legacyProp =
+      "export const B = () => <button legacy>Save</button>;\nexport const C = () => <button legacy={true}>Save</button>;\n";
+
+    /** @param {string} file @param {string} source @param {import("../eslint.js").BuildproveshipOptions["legacyGate"]} [legacyGate] */
+    async function gateMessages(file, source, legacyGate) {
+      const cwd = join(fixtures, "react");
+      const eslint = new ESLint({
+        cwd,
+        overrideConfigFile: true,
+        overrideConfig: buildproveship({
+          tsconfigRootDir: cwd,
+          react: true,
+          legacyGate,
+        }),
+      });
+      const [result] = await eslint.lintText(source, {
+        filePath: join(cwd, file),
+      });
+      assert.ok(result);
+      return result.messages.filter(
+        (m) =>
+          m.ruleId === "no-restricted-imports" ||
+          m.ruleId === "no-restricted-syntax",
+      );
+    }
+
+    test("importing @buildproveship/ui-web/legacy is an error in product code", async () => {
+      const messages = await gateMessages("apps/web/src/a.jsx", legacyImport);
+      assert.deepEqual(
+        messages.map((m) => [m.ruleId, m.severity]),
+        [["no-restricted-imports", 2]],
+      );
+      assert.match(messages[0]?.message ?? "", /Recommended component/);
+    });
+
+    test("a legacy JSX attribute is an error, with or without a value", async () => {
+      const messages = await gateMessages("apps/web/src/b.jsx", legacyProp);
+      assert.deepEqual(
+        messages.map((m) => [m.ruleId, m.severity]),
+        [
+          ["no-restricted-syntax", 2],
+          ["no-restricted-syntax", 2],
+        ],
+      );
+    });
+
+    test("the other restricted-syntax rules still apply beside the gate", async () => {
+      const source =
+        'export const D = (props) => <button {...props} className="btn" legacy />;\n';
+      const messages = await gateMessages("apps/web/src/c.jsx", source);
+      assert.equal(messages.length, 2);
+    });
+
+    test("the ui-web library, its catalogue and tests are not gated", async () => {
+      for (const file of [
+        "packages/ui-web/src/button.jsx",
+        "apps/web/src/catalogue/legacy.jsx",
+        "apps/web/src/a.test.jsx",
+        "apps/web/test/a.jsx",
+      ]) {
+        assert.deepEqual(
+          await gateMessages(file, legacyImport + legacyProp),
+          [],
+          file,
+        );
+      }
+    });
+
+    test("legacyGate.ignores adds a skipped path", async () => {
+      const source = legacyImport;
+      assert.equal(
+        (await gateMessages("tools/a.jsx", source, { ignores: ["tools/**"] }))
+          .length,
+        0,
+      );
+    });
+
+    test("a baselined file passes; an unlisted file still fails", async () => {
+      const legacyGate = {
+        allowed: [
+          {
+            files: ["apps/web/src/old.jsx"],
+            reason: "Uses the old look until RRDSCRUM-963 follow-up moves it",
+          },
+        ],
+      };
+      assert.deepEqual(
+        await gateMessages(
+          "apps/web/src/old.jsx",
+          legacyImport + legacyProp,
+          legacyGate,
+        ),
+        [],
+      );
+      assert.equal(
+        (await gateMessages("apps/web/src/new.jsx", legacyImport, legacyGate))
+          .length,
+        1,
+      );
+    });
+
+    test("a baseline entry needs files and a reason", () => {
+      const tsconfigRootDir = fixtures;
+      assert.throws(
+        () =>
+          buildproveship({
+            tsconfigRootDir,
+            legacyGate: {
+              allowed: [{ files: [], reason: "long enough reason" }],
+            },
+          }),
+        /files array/,
+      );
+      assert.throws(
+        () =>
+          buildproveship({
+            tsconfigRootDir,
+            legacyGate: { allowed: [{ files: ["a.ts"], reason: "" }] },
+          }),
+        /reason/,
+      );
+    });
+  });
 });

@@ -48,6 +48,41 @@ Sign-up, sign-in, account recovery, the five onboarding steps, the Products swit
   invite code or link field, Create project that finishes on the server, and the current Dev pill with a live
   12-character meter on Set your password (RRDSCRUM-961, 962, 963).
 
+- 2026-12-02: Google's onboarding versions win (owner, 2 Dec 2026, 6:27 PM HKT: "Go with Google's versions, always get
+  the better designs"; RRDSCRUM-963). Where Google's onboarding mockups and specs conflict with an earlier mockup, spec or
+  rule, Google's wins.
+- 2026-12-02: The resend cooldown is 45 seconds, one shared constant that the client and the server both import; neither
+  writes the number (owner, 2 Dec 2026; RRDSCRUM-963).
+- 2026-12-02: "Too many incorrect attempts. Wait 15 minutes or request a new code." is shown only because the server
+  enforces a 15-minute lock. The 15 comes from one constant shared by the lock and the message, so the words can never
+  promise a lock the server does not apply (owner, 2 Dec 2026; RRDSCRUM-963).
+- 2026-12-02: Google's per-screen teal shades are added as named tokens. The existing teal stays as an alternative, and
+  old tokens are never deleted (owner, 2 Dec 2026; RRDSCRUM-963).
+- 2026-12-02: A name-taken error for a workspace name, and for a project name within a workspace, comes from a
+  server-side check and uses Google's exact copy; the client never guesses it (owner, 2 Dec 2026; RRDSCRUM-963).
+- 2026-12-02: Create project has no prefilled fields, uses Google's placeholders, carries one plain-words info note and
+  the back link "← Your workspace". Planned paths are static cards without buttons. Workspace tabs keep a fixed panel
+  height. The verification code is a 6-box input (owner, 2 Dec 2026; RRDSCRUM-963).
+- 2026-12-02: Accessibility on every onboarding screen (owner, 2 Dec 2026, 6:31 PM HKT: "Fix the accessibility
+  issues"; RRDSCRUM-963). Input, code-box and switch borders are at least 3:1 against their surface. Placeholder, helper,
+  muted and body text is at least 4.5:1. Focus rings are at least 3:1. Where a Google value fails, the token is adjusted
+  by the minimum needed, keeping its hue, and the tokens file records both the original and the adjusted value. The
+  adjusted values live in `@buildproveship/tokens` (`packages/tokens/src/v8.ts` in buildproveship).
+- 2026-12-02: Library variants, nothing is ever deleted (owner, 2 Dec 2026; RRDSCRUM-963).
+  - A small component keeps its name and gets a `legacy` boolean prop, marked `@deprecated`, that renders the old look.
+    The new look is the default.
+  - A component whose structure changed gets an `XLegacy` export, available only from the subpath
+    `@buildproveship/ui-web/legacy`.
+  - Tokens are never renamed or overwritten. Old values go under `legacy.*` (or a `[data-ui-version="legacy"]` scope);
+    new values get semantic names.
+  - The catalogue shows a "Recommended" group (green badge) and a collapsed "Legacy (v1)" group (amber "Legacy —
+    maintained" badge) with a prop-mapping table.
+  - Product application code never uses the legacy variants: the shared ESLint config (`buildproveship()` in
+    `@pamirascent/code-governance/eslint`, 15.0.0) fails `@buildproveship/ui-web/legacy` imports (`no-restricted-imports`)
+    and a `legacy` JSX attribute (`no-restricted-syntax`). The ui-web library, its catalogue and tests are exempt. A file
+    that already uses them is listed with a reason in `legacyGate.allowed` and leaves the list when its last use is
+    removed; a new file never joins it.
+
 ## Where things are
 
 - Dev: http://127.0.0.1:33336, Cognito pool `ap-south-1_LFrjGruGB`; start only through the repo script (RRDSCRUM-768).

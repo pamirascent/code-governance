@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 15.0.0 (unreleased)
+
+Stricter-rules release (major): two new error-level ESLint rules. Consumers: upgrade, `npx buildproveship-guardrails sync`, and list any file that already trips them in `legacyGate.allowed`.
+
+- ESLint legacy gate (RRDSCRUM-963, owner, 2 Dec 2026): `buildproveship()` now fails, in product application code, a `@buildproveship/ui-web/legacy` import (`no-restricted-imports`) and a JSX attribute named `legacy` (`no-restricted-syntax`), each with a message pointing at the Recommended component. Not applied to `packages/ui-web/**`, `catalogue/**`, tests or e2e folders. New option `legacyGate: { ignores?, allowed? }`; `allowed` is the baseline, each entry has `files` globs and a reason, and a listed file keeps passing (the other restricted-syntax rules still apply). pre-push enforces it through `npm run check` (lint). Measured on every consumer clone on the Mac: 0 files for both rules (the `legacy` prop and subpath do not exist yet). Tests: `test/eslint.test.js`.
+- `platform-and-onboarding.md` (RRDSCRUM-963, owner, 2 Dec 2026): Google's onboarding versions win; 45 s resend cooldown and 15-minute lock as shared constants; Google's teal shades as named tokens; server-side name-taken errors; Create project, tabs and 6-box code rules; accessibility contrast floors with adjusted tokens recorded; library variants (`legacy` prop, `XLegacy` from `@buildproveship/ui-web/legacy`, `legacy.*` tokens, Recommended and Legacy (v1) catalogue groups).
+
 - `design-studio.md` (RRDSCRUM-995, owner, 2 Dec 2026): customers build from the component library first, AI second; the library grows through ui-web only.
 - A release never goes backwards (RRDPLAT-190, after the 2 Dec 2026 v14.5.0 tag was pushed after v14.5.1; npm refused it, but a GitHub Release was already attached). pre-push refuses a release tag when a newer stable release of the same package is already tagged on the remote (`newerReleaseTag` in `hooks/branch-name.js`), and `release.yml` and `reusable-release-npm.yml` fail in "The tag is the newest release" before anything is attested, attached or published. Tests: `test/branch-name.test.js`, `test/hooks.test.js`, `test/thin-workflows.test.js`.
 - `design.md` States and forms: an error marks only the field it is about and names it with `aria-describedby` (gate `invalid-without-its-error`); Dev's 123456 resets any address (RRDSCRUM-963).
