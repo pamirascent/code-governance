@@ -598,6 +598,13 @@ test("pre-push allows a release tag on main only, and never moves or deletes one
   assert.notEqual(deleted.status, 0);
   assert.match(deleted.output, /cannot be deleted/);
 
+  // A release never goes backwards (the 2 Dec 2026 v14.5.0-after-v14.5.1 tag).
+  git(work, "tag", "v2.0.0");
+  git(work, "push", "--quiet", "origin", "refs/tags/v2.0.0");
+  const backwards = pushTag("v1.9.0", main);
+  assert.notEqual(backwards.status, 0);
+  assert.match(backwards.output, /v2\.0\.0 is already released/);
+
   // A commit that is not on origin/main cannot be released.
   branchWithChange(work, "feature/RRDPLAT-1-unmerged", () =>
     write(work, "src/ok.js", "export const a = 1;\n"),
