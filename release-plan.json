@@ -1,6 +1,6 @@
 {
-  "version": "14.4.2",
-  "baseCommit": "bf949f8b067f831a5a49a2f1336e8b3b598d1b4f",
+  "version": "14.5.0",
+  "baseCommit": "fc3e9a64f96897a5597c88a2d353f41567aaa90e",
   "classification": "routine",
-  "rationale": "14.4.2 ships rules and preset changes only: the owner rule that Dev runs on any machine with Docker (RRDPLAT-188), Renovate security fixes weekly and never automerged (RRDPLAT-189), the onboarding and landing-page design rules (RRDSCRUM-961 to 963) and the code-quality lessons from RRDSCRUM-938 and 944. No ESLint rule and no error-level guardrails rule, so it is routine, a patch release."
+  "rationale": "14.5.0 ships trunk-based development (RRDPLAT-190): stricter pre-push checks on branch names, branch age and release tags, the owner rule text, and the BuildProveShip deploy taking a release tag (callers pin the reusable workflow by SHA and move when they choose). It also carries the design-studio.md decisions (RRDSCRUM-980). No ESLint rule and no error-level guardrails rule, so it is routine, a minor release."
 }
