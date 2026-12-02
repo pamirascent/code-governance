@@ -58,6 +58,13 @@ or Wix without Jira or technical knowledge.
   never copied: a component enters only through ui-web with an owner-approved design. Design Studio offers a component
   picker, composes AI output from library components first, and shows the quota used and saved (RRDSCRUM-995 to 999).
 
+- 2026-12-02: Brand and Data sources belong to the workspace and work with no design project; New from Jira starts a
+  design project itself (name, Jira site, tickets, requirements summary, Propose screens). A page that needs a project
+  shows its own next step, never "Back to Design Studio" (RRDSCRUM-1031, 1033, 1038).
+- 2026-12-02: Design Studio pages follow Google's high-fidelity mockups (owner standing decision; only WCAG AA may
+  darken a colour, keeping its hue); our logo, top bar and left nav never change. A replaced look stays as a named
+  alternative, nothing deleted (RRDSCRUM-1030 to 1038).
+
 ## Where things are
 
 - New screens need a new Library version (`studio:put` only replaces); a version is capped at 1 MiB.
