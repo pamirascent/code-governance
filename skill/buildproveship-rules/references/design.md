@@ -76,6 +76,21 @@ review, Actual and Expected in Dark and Light) and the app's browser tests.
 - 2026-11-30: Metric cards in a row show a label, the value and one action ("Link a run →"); a passive status
   becomes an entry point. An empty state is one dashed-`rule` panel: a 40px icon badge, a heading, one short
   description of at most 420px and one primary action (RRDSCRUM-782, 888).
+- 2026-12-02: Every signed-in page draws the one shared top bar (project and environment once, from the shared
+  environment pill; the Account avatar with the person's initials); no page keeps an older header with the project as
+  an underlined link and the environment as text after a slash (RRDSCRUM-969 to 978).
+- 2026-12-02: A popover or menu opens anchored under its trigger, on an elevated surface, and never clips the heading
+  behind it. Status tags inside a menu ("Current", "Coming soon") are borderless text, not bordered boxes
+  (RRDSCRUM-977).
+- 2026-12-02: A menu trigger is a button with a chevron, never a bare text link. The Account menu starts with who is
+  signed in (name and email). Two items never differ only by a qualifier ("Profile settings" and "Settings"): each
+  says what it is for (RRDSCRUM-978). The Account menu lists Tutorials, Profile settings, Appearance, Project access and
+  Sign out; there is no generic "Settings" item (owner, 2 Dec 2026, RRDSCRUM-978).
+- 2026-12-02: Read-only settings are a label/value list, never disabled inputs; a page with no real action has no
+  primary button (RRDSCRUM-976).
+- 2026-12-02: A segmented control's selected option differs from its track by at least 3:1 (fill or border, WCAG
+  1.4.11) in Dark and Light, with one even inset on every side; one shared component draws every segmented control
+  (RRDSCRUM-977, 964).
 
 ## Words
 
@@ -94,6 +109,11 @@ review, Actual and Expected in Dark and Light) and the app's browser tests.
   target, in the hero and the closing section; app and account screens keep one primary (owner, RRDSCRUM-963).
 - 2026-11-30: A page has one primary action, never repeated in a table footer. A recovery action sits where the event
   is shown ("Tour skipped. Replay tour"), never only in Account settings (RRDSCRUM-888).
+- 2026-12-02: One word per thing: a page, its buttons and its empty states use the nav's word ("Test cases", so "Go to
+  test cases", never "Go to scenarios"). No implementation words in customer copy ("immutable row", "run
+  associations", "bundle", "versioned settings determine the scope") (RRDSCRUM-972 to 975, 976).
+- 2026-12-02: A heading never promises what the page cannot do: invitation-only sign-up says "Request workspace
+  access", not "Create your account" (RRDSCRUM-979).
 
 ## Say it once
 
@@ -105,6 +125,9 @@ review, Actual and Expected in Dark and Light) and the app's browser tests.
   label repeated in its rows, no list shown twice (pills, then the same words in a table), no sentence repeated in a
   card and a side panel. A heading under a switcher names the chosen option only (RRDSCRUM-785, 794, 856, 869).
 - 2026-11-29: Sibling rows say what differs ("Normal · 46%", "Limit reached · 100%") (RRDSCRUM-856).
+- 2026-12-02: An explanation shared by several pages ("Execution requirements") lives on one page (Application
+  settings) and is never repeated at the top of every page. A disclosure is a quiet text toggle, never a full-width
+  brand-colour bar. No box sits inside another box of the same surface (RRDSCRUM-972 to 976).
 
 ## Actions
 
@@ -165,6 +188,12 @@ review, Actual and Expected in Dark and Light) and the app's browser tests.
   line, status pill beside it) and, from 3 rows, "Select all (N)" in its header (RRDSCRUM-856).
 - 2026-11-29: An uploaded image shows a thumbnail and Replace (or Upload when empty); an input that imports or fetches
   has its button beside it and says what it brings in (RRDSCRUM-857).
+- 2026-12-02: A blocked state ("Execution is not configured", "Choose a test case first") is one panel that says why
+  once and offers exactly one next step; never a dead end, never four big "Unavailable" values (one quiet line says
+  why) (RRDSCRUM-971, 973, 974).
+- 2026-12-02: An empty list keeps its filter row and columns and shows its empty state inside the list body; a list
+  page puts its actions in the header row (one filled primary) and its filters in one aligned row above the list
+  (RRDSCRUM-972, 973).
 
 ## Account screens
 
@@ -256,6 +285,12 @@ marked ones (`authRuleFindings`) and warns customers as they edit; the app's bro
   (RRDSCRUM-963, extends RRDSCRUM-925).
 - 2026-12-02: A sign-in or create-account form anywhere, a landing page or mockup included, is drawn from the account
   card pattern (switch, providers, arrowed primary, joined stepper), never freshly (RRDSCRUM-963).
+- 2026-12-02: A heading focused by code after a step change (`tabIndex={-1}`) never draws a focus ring; only keyboard
+  focus does (`:focus-visible`). Sibling actions ("Request a new code", "← Back to sign in") never touch: they sit in
+  the card footer with the footer's gap. A code step shows the code field at once, never an "I have a code" button
+  first (RRDSCRUM-965 to 967).
+- 2026-12-02: The account-card gates and `account-card-browser.test.ts` run on every account card the app renders,
+  the customer IdentityPortal card included, not only the Dev portal's (RRDSCRUM-964 to 968, 979).
 
 ## Real data
 
@@ -291,6 +326,7 @@ marked ones (`authRuleFindings`) and warns customers as they edit; the app's bro
   switcher (v2 ▾ to open or compare) (RRDSCRUM-857).
 - 2026-11-29: Preview in Dev opens the real built screen, or is disabled with a tooltip until it is built
   (RRDSCRUM-826).
+- 2026-12-02: A page heading equals its nav label ("Reviews", not "Review scope and data") (RRDSCRUM-975).
 
 ## How a design moves
 
