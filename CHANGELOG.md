@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+Design rules from the owner's onboarding fix list and the landing-page review (RRDSCRUM-961, 962, 963). Rules only: no ESLint rule and no new error-level guardrails rule.
+
+- `buildproveship-rules` SKILL.md: load the owner, design and product rules before any screen, mockup, canvas or copy, also outside a repo, and name them in the reply or PR.
+- `design.md`: no uppercase eyebrows, no Draft banners, no invented prices or limits, unique step labels, live products carry the weight, repeated lists from one source, no empty segmented-control track, nothing above the account card, no onboarding stepper on recovery screens, one current Dev pill, example placeholders, a live 12-character meter, Sign in offered once, account forms from the account card pattern, arrowed onboarding primaries, one repeated call to action allowed on marketing pages only, "We couldn't reach" only for failed requests, screens published to Design Studio from code, every design through the agent gate, and the owner's 2 Dec rule that every flaw found gets a rule and a check.
+- `platform-and-onboarding.md`: the owner's 2 Dec onboarding decision.
+- `owner-rules.md`: E2E scenarios are written and approved in Test Management before any step code (owner, 2 Dec 2026).
+- Consumers: `npx buildproveship-guardrails sync` after upgrading.
+
 ## 14.4.1 (2026-12-02)
 
 The reusable npm release works on private repos again (RRDPLAT-187). Patch release: no ESLint rule and no new error-level guardrails rule.
