@@ -33,6 +33,10 @@ review, Actual and Expected in Dark and Light) and the app's browser tests.
 - 2026-11-29: Icons everywhere a meaning needs one: every side-menu item, every callout (info, warning, error,
   success), every status (spinner Generating, dot Draft and In review, warning Changes requested and Requirement
   changed, check Approved, arrows Superseded, cross Failed). A blank or filled square is a defect (RRDSCRUM-856).
+- 2026-12-02: Status colours (green, amber, red, blue) mark a status, a review state or a value's meaning (Required
+  amber, Separate approval blue, Not granted red, others neutral), and coloured dots may mark the plain facts of a
+  file a drop zone takes ("JSON manifest", "Up to 1 MiB"), as Google's target draws them (RRDSCRUM-989, 991, 992;
+  owner, 2 Dec 2026). No gate yet.
 
 ## Layout
 
@@ -109,11 +113,16 @@ review, Actual and Expected in Dark and Light) and the app's browser tests.
   target, in the hero and the closing section; app and account screens keep one primary (owner, RRDSCRUM-963).
 - 2026-11-30: A page has one primary action, never repeated in a table footer. A recovery action sits where the event
   is shown ("Tour skipped. Replay tour"), never only in Account settings (RRDSCRUM-888).
+  An empty state may hold its own filled primary even when the header has one, as Google's target draws it (owner, 2 Dec 2026: Google's target mockups win; the other form stays an allowed variant).
 - 2026-12-02: One word per thing: a page, its buttons and its empty states use the nav's word ("Test cases", so "Go to
   test cases", never "Go to scenarios"). No implementation words in customer copy ("immutable row", "run
   associations", "bundle", "versioned settings determine the scope") (RRDSCRUM-972 to 975, 976).
 - 2026-12-02: A heading never promises what the page cannot do: invitation-only sign-up says "Request workspace
   access", not "Create your account" (RRDSCRUM-979).
+- 2026-12-02: Customer copy never says UUID, alias, obsolete (outside the "Show obsolete" filter), read-only or
+  Unexecuted; a test is a "test case", never a "scenario". Every button label is sentence case ("Run selected",
+  "Link to test plan", never "Trigger Selected Runs"). Gate: `test-intake-forms.component.test.tsx` in buildproveship
+  (RRDSCRUM-989, 992, 993).
 
 ## Say it once
 
@@ -131,10 +140,14 @@ review, Actual and Expected in Dark and Light) and the app's browser tests.
 
 ## Actions
 
+"Execution requirements" may also sit as a quiet disclosure at the bottom of "Review this version" on Create a test
+case, as Google's target draws it (owner, 2 Dec 2026: Google's target mockups win; the other form stays an allowed variant).
+
 - 2026-11-29: An action is a button, never a link in a sentence. It sits next to what it acts on: row actions on the
   row ("Continue →", whole row clickable with hover), list actions (Add, See all) at the right of the list header,
   form actions in one footer bar (helper line left, Cancel and the primary right, cost stated: "It uses 1
   generation"), a note about an action directly under it (RRDSCRUM-797, 856, 857, 869).
+  A drop zone's sentence may carry its picker as a link ("Drop your file here or browse files") (owner, 2 Dec 2026: Google's target mockups win; the other form stays an allowed variant).
 - 2026-11-29: A primary action is never enabled when it would act on nothing: on a one-field form it stays disabled
   until the field has a value; a count-based action names the count and is disabled at 0 with the reason; every
   choice shows how many items it covers. A disabled or locked control says why on hover and focus ("Create a design
@@ -149,6 +162,20 @@ review, Actual and Expected in Dark and Light) and the app's browser tests.
   (RRDSCRUM-795, 800, 801, 857).
 - 2026-11-29: Batch approval still records one approval per screen, pinned to its version, by the person who confirmed
   (RRDSCRUM-802).
+- 2026-12-02: A disabled control says why in visible text; `aria-describedby` from the control to visible text that
+  explains it ("Page 1 of 1" for a disabled Next) counts. Gate: `test-intake-forms.component.test.tsx` (RRDSCRUM-993).
+- 2026-12-02: A flow has one filled primary. Its dismiss is one "Cancel" in the footer, or, as Google's target draws
+  Reconcile, Cancel at the top of the card and Close in its footer (owner, 2 Dec 2026: Google's target mockups win; the other form stays an allowed variant). Gate:
+  `test-intake-forms.component.test.tsx` (RRDSCRUM-991, 992).
+- 2026-12-02: No control for a switched-off feature: it is left out ("Run selected" only with execution, "Link to test
+  plan" only with test plans). A bulk bar is always shown, its actions disabled with one helper line until something
+  is selected, as Google's target draws it; showing it only after a selection stays an allowed variant (owner, 2 Dec
+  2026). Gate: `test-intake-forms.component.test.tsx` (RRDSCRUM-993).
+- 2026-12-02: Alternative ways to do one job ("Reconcile existing source cases", "Import source definitions", "Preview
+  BDD feature file") are one ui-web tab row, each tab one card (heading, one or two plain lines, a large drop zone, a
+  row of facts, a footer with the dismiss and an arrowed primary) (RRDSCRUM-991, 992; Google target). No gate yet.
+- 2026-12-02: A short "?" help button beside a section heading opens that section's explanation in place
+  (ui-web `HelpButton`); it never leads nowhere (RRDSCRUM-993; owner, 2 Dec 2026).
 
 ## Progress and sequences
 
@@ -194,6 +221,22 @@ review, Actual and Expected in Dark and Light) and the app's browser tests.
 - 2026-12-02: An empty list keeps its filter row and columns and shows its empty state inside the list body; a list
   page puts its actions in the header row (one filled primary) and its filters in one aligned row above the list
   (RRDSCRUM-972, 973).
+- 2026-12-02: Every text field, text area and select draws a visible border and fill, at least 3:1 against its
+  surface in Light and Dark, with one fixed spacing between label, field and hint: ui-web `Field`, `TextArea` and
+  `Select`, never a bare native control. File choice uses ui-web `FileDrop`; no visible native file input, checkbox or
+  select outside ui-web. Gates: `packages/ui-web/tests/v8-form-controls.test.tsx`,
+  `test-intake-forms.component.test.tsx` and `test-intake-native-controls.test.ts` (counts may only go down)
+  (RRDSCRUM-989, 991, 992, 993).
+- 2026-12-02: A create or edit page's heading names the action ("Create a test case") with its state pill, has a
+  "← Test cases" link to its list above it, its actions at the right of the header, one progress strip with one
+  guidance line, and the form and "Review this version" as two cards side by side (RRDSCRUM-989; Google target). A
+  form's own step rows take "+ Add step" under them; a page total ("Showing 0 of 0 test cases") needs no progress bar
+  (screen check `add-action-below-list`, `completion-without-progress`). No gate yet for the page layout.
+- 2026-12-02: A list loads when its page opens, never behind a "Browse" button. A failed load shows a notice row
+  with its message and one Retry above the list; as Google's target draws Project defects, the list may keep its
+  empty state under it (owner, 2 Dec 2026: Google's target mockups win; the other form stays an allowed variant). Each failure has its own message: 403 (your
+  role does not allow it), 404 (not found) and a server or network failure; never one "X, Y or Z is unavailable"
+  catch-all. Gate: `defect-list.component.test.tsx` in buildproveship (RRDSCRUM-990).
 
 ## Account screens
 

@@ -1,5 +1,18 @@
 # Changelog
 
+## 14.5.2 (2026-12-02)
+
+Rules only. Patch release: no ESLint rule and no new error-level guardrails rule.
+
+Design rules from Google's target mockups of the Test Management screens (RRDSCRUM-989 to 993). The owner decided on 2 Dec 2026 that Google's versions win and that no earlier pattern is deleted: where a target differs from an older line, that line now names Google's form as the default and keeps the older form as an allowed variant. Each line names its gate in buildproveship (#929, #932, #935) or says it has none yet.
+
+- `design.md` Look: status colours mark statuses, value meanings and, in a drop zone's facts, plain facts.
+- `design.md` Words: no UUID, alias, obsolete, read-only or Unexecuted in customer copy, "test case" never "scenario", sentence-case buttons; a page may keep one primary and an empty state its own filled primary.
+- `design.md` Actions: a drop zone's sentence may carry "browse files"; a disabled control says why; one primary per flow, and Cancel at the top plus Close in the footer is allowed; no control for a switched-off feature, and the bulk bar stays visible with disabled actions and a helper line; alternative ways to add test cases are one tab row of cards; a "?" help button opens its section's explanation.
+- `design.md` Say it once: "Execution requirements" may also sit at the bottom of "Review this version".
+- `design.md` States and forms: fields draw a 3:1 border and fill and file choice uses `FileDrop`; a create page has a back link, state pill, header actions, a progress strip and two cards; a list loads on open, a failed load shows a notice row with Retry above the list (its empty state may stay), and 403, 404 and server failures have their own messages.
+- Consumers: `npx buildproveship-guardrails sync` after upgrading.
+
 ## 14.5.1 (2026-12-02)
 
 Rules only. Patch release: no ESLint rule and no new error-level guardrails rule.
