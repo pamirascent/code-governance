@@ -129,40 +129,8 @@ export function eslintManyProjects(repo) {
   return findings;
 }
 
-/** A step that runs a check the shared reusable CI workflow already runs through its check command. */
-const sharedCheck =
-  /\b(?:eslint|tsc|prettier|npm\s+(?:run\s+)?(?:lint|typecheck|check(?::\w+)?|verify(?::\w+)?)|buildproveship-(?:guardrails|hooks\s+verify))\b/;
-
 /**
- * @param {string} text
- * @returns {{ line: number; command: string }[]} lines of `run:` steps (block scalars included)
- */
-function runLines(text) {
-  const lines = text.split("\n");
-  /** @type {{ line: number; command: string }[]} */
-  const runs = [];
-  for (let i = 0; i < lines.length; i++) {
-    const match = /^(\s*)(?:-\s+)?run:\s*(.*)$/.exec(lines[i] ?? "");
-    if (!match) continue;
-    const indent = (match[1] ?? "").length;
-    const inline = (match[2] ?? "").trim();
-    if (inline && !/^[|>]/.test(inline)) {
-      runs.push({ line: i + 1, command: inline });
-      continue;
-    }
-    for (let j = i + 1; j < lines.length; j++) {
-      const next = lines[j] ?? "";
-      if (next.trim() && next.search(/\S/) <= indent) break;
-      if (next.trim()) runs.push({ line: j + 1, command: next.trim() });
-    }
-  }
-  return runs;
-}
-
-/**
- * RRDPLAT-173: a repo that calls the shared `reusable-ci.yml` gets lint, type check and tests from its check command;
- * another pull-request workflow that runs them again pays for them twice. A script that lists the same `npm run`
- * step twice does the same inside one run.
+ * RRDPLAT-173: a script that lists the same `npm run` step twice runs that check twice in one run.
  *
  * @param {RepoFiles} repo
  * @returns {Finding[]}
@@ -170,30 +138,6 @@ function runLines(text) {
 export function checkRunsTwice(repo) {
   /** @type {Finding[]} */
   const findings = [];
-  const workflows = repo.paths.filter((p) =>
-    matches(p, ".github/workflows/*.{yml,yaml}"),
-  );
-  const callsShared = workflows.some((p) =>
-    /uses:\s*\S*reusable-ci\.yml/.test(repo.read(p)),
-  );
-  if (callsShared) {
-    for (const path of workflows) {
-      const text = repo.read(path);
-      const runsOnPullRequest = /\bpull_request\b/.test(text);
-      const isReusable = /\bworkflow_call\b/.test(text);
-      if (!runsOnPullRequest || isReusable) continue;
-      for (const { line, command } of runLines(text)) {
-        if (!sharedCheck.test(command)) continue;
-        findings.push({
-          rule: "check-runs-twice",
-          path,
-          line,
-          message: `"${command}" runs on pull requests, and the shared reusable-ci.yml already runs it through its check command: remove it here`,
-          text: command,
-        });
-      }
-    }
-  }
   for (const path of repo.paths.filter((p) => matches(p, "**/package.json"))) {
     const manifest = readJsonc(repo.read(path));
     const scripts =
@@ -272,9 +216,7 @@ function runsManyTestFiles(script) {
 }
 
 /**
- * 30 Nov 2026: `node --test` runs one file at a time by default, which on a 2-vCPU runner serialises the suite; and a
- * `--cache-location` the shared reusable-ci does not restore is rebuilt from nothing on every run. The shared workflow
- * restores `.cache/eslint`, `.cache/tsc` and `.cache/prettier`; any other cache path must be in the caller's `cache-paths` input.
+ * 30 Nov 2026: `node --test` runs one file at a time by default, which on a 2-vCPU runner serialises the suite.
  *
  * @param {RepoFiles} repo
  * @returns {Finding[]}
@@ -282,16 +224,6 @@ function runsManyTestFiles(script) {
 export function slowCiSettings(repo) {
   /** @type {Finding[]} */
   const findings = [];
-  const callers = repo.paths
-    .filter((p) => matches(p, ".github/workflows/*.{yml,yaml}"))
-    .map((p) => repo.read(p))
-    .filter((text) => /uses:\s*\S*reusable-ci\.yml/.test(text));
-  const restored = [
-    ".cache/eslint",
-    ".cache/tsc",
-    ".cache/prettier",
-    ...callers,
-  ];
   for (const path of repo.paths.filter((p) => matches(p, "**/package.json"))) {
     const manifest = readJsonc(repo.read(path));
     const scripts =
@@ -304,18 +236,6 @@ export function slowCiSettings(repo) {
           path,
           line: 0,
           message: `script "${name}" runs node --test without --test-concurrency (the default is 1 file at a time on a 2-vCPU runner)`,
-          text: value,
-        });
-      }
-      if (callers.length === 0) continue;
-      for (const m of value.matchAll(/--cache-location\s+(\S+)/g)) {
-        const cache = (m[1] ?? "").replace(/^\.\//, "");
-        if (restored.some((r) => r.includes(cache))) continue;
-        findings.push({
-          rule: "cache-not-restored",
-          path,
-          line: 0,
-          message: `script "${name}" writes ${cache}, which the shared reusable-ci does not restore: use .cache/eslint, .cache/tsc or .cache/prettier, or list it in the cache-paths input`,
           text: value,
         });
       }

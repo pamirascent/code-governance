@@ -42,7 +42,6 @@
               "eslint-many-projects",
               "check-runs-twice",
               "test-concurrency",
-              "cache-not-restored",
               "bare-get-by-label",
               "diff-without-merge-base",
               "thin-workflows",
