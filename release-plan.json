@@ -1,6 +1,6 @@
 {
-  "version": "14.4.1",
-  "baseCommit": "f5646dc361d223d2b3e33443cc1ab949923d4327",
+  "version": "14.4.2",
+  "baseCommit": "bf949f8b067f831a5a49a2f1336e8b3b598d1b4f",
   "classification": "routine",
-  "rationale": "14.4.1 fixes the reusable npm release on private repos (RRDPLAT-187): the on-main step no longer fetches without credentials and uses the ref the fetch-depth: 0 checkout already wrote. It adds a test-only guard for credential-less git network calls and no ESLint rule or error-level guardrails rule, so it is routine, a patch release."
+  "rationale": "14.4.2 ships rules and preset changes only: the owner rule that Dev runs on any machine with Docker (RRDPLAT-188), Renovate security fixes weekly and never automerged (RRDPLAT-189), the onboarding and landing-page design rules (RRDSCRUM-961 to 963) and the code-quality lessons from RRDSCRUM-938 and 944. No ESLint rule and no error-level guardrails rule, so it is routine, a patch release."
 }

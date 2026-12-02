@@ -1,8 +1,14 @@
 # Changelog
 
-## Unreleased
+## 14.4.2 (2026-12-02)
 
-Design rules from the owner's onboarding fix list and the landing-page review (RRDSCRUM-961, 962, 963). Rules only: no ESLint rule and no new error-level guardrails rule.
+Rules and the Renovate preset only. Patch release: no ESLint rule and no new error-level guardrails rule.
+
+- Renovate (RRDPLAT-189, owner, 2 Dec 2026): security fixes open weekly (Monday), other updates stay monthly, and nothing automerges. `default.json` sets `vulnerabilityAlerts.schedule` and `automerge: false`; guard `test/package.test.js`. The shared "Git hooks are the gate" block says so, so `skill-drift` warns until each repo syncs.
+- `owner-rules.md` (RRDPLAT-188, owner, 2 Dec 2026): Dev runs on any machine with Docker (macOS, Linux, Windows through WSL), with `BPS_` settings that have documented defaults; deploys unchanged.
+- `buildproveship-code-quality` SKILL.md: three smell → fix rows (Dev-only imports and boundary baselines, deleting a stacked PR's base branch, Mac-only Dev launch paths), and no new `RR_` setting (RRDSCRUM-938, RRDSCRUM-944, RRDPLAT-188).
+
+Design rules from the owner's onboarding fix list and the landing-page review (RRDSCRUM-961, 962, 963):
 
 - `buildproveship-rules` SKILL.md: load the owner, design and product rules before any screen, mockup, canvas or copy, also outside a repo, and name them in the reply or PR.
 - `design.md`: no uppercase eyebrows, no Draft banners, no invented prices or limits, unique step labels, live products carry the weight, repeated lists from one source, no empty segmented-control track, nothing above the account card, no onboarding stepper on recovery screens, one current Dev pill, example placeholders, a live 12-character meter, Sign in offered once, account forms from the account card pattern, arrowed onboarding primaries, one repeated call to action allowed on marketing pages only, "We couldn't reach" only for failed requests, screens published to Design Studio from code, every design through the agent gate, and the owner's 2 Dec rule that every flaw found gets a rule and a check.
