@@ -1,5 +1,19 @@
 # Changelog
 
+## 14.5.1 (2026-12-02)
+
+Rules only. Patch release: no ESLint rule and no new error-level guardrails rule.
+
+Design rules from the Google AI Mode review of every Dev screen in Dark mode (RRDSCRUM-964 to 979):
+
+- `design.md` Shell and components: one shared top bar on every signed-in page; menus anchored to their trigger with borderless status tags; menu triggers are buttons, the Account menu says who is signed in and no two items differ only by a qualifier (the Account menu splits "Settings" into Appearance and Project access, owner decision); selected segments stand out 3:1 from their track; read-only settings are a label/value list with no primary.
+- `design.md` Words: one word per thing (the nav's word), no implementation words in customer copy, no heading that promises what the page cannot do.
+- `design.md` Say it once: a shared explanation lives on one page; disclosures are quiet toggles, never brand-colour bars; no box inside a box.
+- `design.md` States and forms: a blocked state says why once with one next step; an empty list keeps its columns and filter row.
+- `design.md` Account screens: no focus ring on a heading focused by code, sibling actions never touch, a code step shows the field at once, and the account-card gates cover every account card the app renders.
+- `design.md` Navigation: a page heading equals its nav label.
+- Consumers: `npx buildproveship-guardrails sync` after upgrading.
+
 ## 14.5.0 (2026-12-02)
 
 Trunk-based development in every repo (RRDPLAT-190). Minor release: no ESLint rule and no new error-level guardrails rule. Consumers: upgrade, then `npx buildproveship-guardrails sync` so CLAUDE.md, AGENTS.md and the Copilot instructions carry the trunk-based line.
