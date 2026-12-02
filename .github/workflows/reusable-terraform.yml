@@ -6,7 +6,7 @@
 # Owner CI decision (1 Dec 2026, RRDPLAT-187): the deploy workflows live here and continuous-deployment keeps only thin callers
 # (templates/workflows/terraform.yml). The caller sets the trigger and its inputs, grants the job the permissions below (a reusable workflow
 # cannot ask for more than its caller allows) and passes `secrets: inherit`. `actions/checkout` without `repository:` checks out the
-# CALLER, so its `scripts/` and `buildproveship/<environment>/` folders are the ones used here.
+# CALLER, so its `scripts/` and `buildproveship/hosted/` folders are the ones used here.
 name: Reusable Terraform
 on:
   workflow_call:

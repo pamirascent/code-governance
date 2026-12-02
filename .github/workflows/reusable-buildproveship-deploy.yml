@@ -8,7 +8,7 @@
 # Owner CI decision (1 Dec 2026, RRDPLAT-187): the deploy workflows live here and continuous-deployment keeps only thin callers
 # (templates/workflows/buildproveship-deploy.yml). The caller sets the trigger and its inputs, grants the job the permissions below (a reusable workflow
 # cannot ask for more than its caller allows) and passes `secrets: inherit`. `actions/checkout` without `repository:` checks out the
-# CALLER, so its `scripts/` and `buildproveship/<environment>/` folders are the ones used here.
+# CALLER, so its `scripts/` and `buildproveship/hosted/` folders are the ones used here.
 name: Reusable BuildProveShip deploy
 on:
   workflow_call:
@@ -158,7 +158,8 @@ jobs:
           TDM: ${{ needs.build.outputs.tdm }}
         run: |
           set -euo pipefail
-          dir="buildproveship/$ENVIRONMENT"
+          # One Compose stack for UAT and Production (RRDPLAT-11); only STACK_ENV and the profiles differ.
+          dir="buildproveship/hosted"
           printf '%s\n' "$STACK_ENV" >"$dir/stack.env"
           stack="$(tar -czf - -C "$dir" compose.yaml compose.initialize.yaml stack.env | base64 -w0)"
           profiles=""; [[ "$ENVIRONMENT" == uat ]] && profiles="uat-mail"

@@ -207,6 +207,18 @@ describe("shared callers and reusable workflows", () => {
     assert.ok(steps.some((step) => step.name === "The release tag is on main"));
   });
 
+  test("UAT and Production deploy the same hosted stack folder; only the settings and profiles differ (RRDPLAT-11)", () => {
+    const wf = workflow("reusable-buildproveship-deploy");
+    const steps = /** @type {{ name?: string; run?: string }[]} */ (
+      wf.jobs.deploy.steps
+    );
+    const start = steps.find(
+      (step) => step.name === "Start the stack on the server",
+    );
+    assert.match(start?.run ?? "", /dir="buildproveship\/hosted"/);
+    assert.doesNotMatch(start?.run ?? "", /buildproveship\/\$ENVIRONMENT/);
+  });
+
   test("a release never goes backwards: both release workflows check the tag is the newest before publishing (RRDPLAT-190)", () => {
     for (const file of ["release.yml", "reusable-release-npm.yml"]) {
       const text = readFileSync(
