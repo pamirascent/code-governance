@@ -26,6 +26,9 @@ These apply to every product and every agent. Product files add to them.
 - 2026-12-01: A shared contract (the OpenAPI contract check, published package APIs, shared schemas) is guarded by a
   check. Whoever breaks one fixes it first: until `main` passes again, nothing else merges and the breaking change is
   fixed or reverted before any other work goes on (RRDPLAT-181).
+- 2026-12-02: Dev runs on any machine with Docker (macOS, Linux, Windows through WSL), never only on a Mac. Dev launch
+  files use `BPS_` settings with documented defaults, not Mac-only paths or commands. UAT and Production deploys are
+  unchanged (RRDPLAT-188).
 
 ## Findings and bugs
 
