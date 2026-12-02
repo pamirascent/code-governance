@@ -8,6 +8,16 @@
     },
     {
       "rule": "legacy-marker",
+      "path": "eslint.js",
+      "reason": "The legacy gate bans the @buildproveship/ui-web/legacy import and the legacy prop, so its patterns and messages name them (RRDSCRUM-963)"
+    },
+    {
+      "rule": "legacy-marker",
+      "path": "test/eslint.test.js",
+      "reason": "The legacy gate tests feed the banned legacy import and prop to the rules to prove they fail (RRDSCRUM-963)"
+    },
+    {
+      "rule": "legacy-marker",
       "path": "test/guardrails.test.js",
       "reason": "The tests feed deliberate legacy markers to the rules to prove they fail"
     },
