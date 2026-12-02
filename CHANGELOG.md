@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `design-studio.md` (RRDSCRUM-980, owner, 2 Dec 2026): the design quality loop for customer screens (rule checks with fixes before approval, AI second opinion with a target mockup, variants side by side, learned workspace rules); a customer's learned rules stay in their workspace and owner rules are global; the second opinion and variants run on Bedrock (Sonnet 5.5 review, Nova Pro variants), provider kept swappable.
+
 ## 14.4.2 (2026-12-02)
 
 Rules and the Renovate preset only. Patch release: no ESLint rule and no new error-level guardrails rule.
