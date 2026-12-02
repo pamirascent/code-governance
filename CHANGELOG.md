@@ -4,6 +4,7 @@
 
 - `design-studio.md` (RRDSCRUM-995, owner, 2 Dec 2026): customers build from the component library first, AI second; the library grows through ui-web only.
 - A release never goes backwards (RRDPLAT-190, after the 2 Dec 2026 v14.5.0 tag was pushed after v14.5.1; npm refused it, but a GitHub Release was already attached). pre-push refuses a release tag when a newer stable release of the same package is already tagged on the remote (`newerReleaseTag` in `hooks/branch-name.js`), and `release.yml` and `reusable-release-npm.yml` fail in "The tag is the newest release" before anything is attested, attached or published. Tests: `test/branch-name.test.js`, `test/hooks.test.js`, `test/thin-workflows.test.js`.
+- `design.md` States and forms: an error marks only the field it is about and names it with `aria-describedby` (gate `invalid-without-its-error`); Dev's 123456 resets any address (RRDSCRUM-963).
 
 ## 14.5.1 (2026-12-02)
 

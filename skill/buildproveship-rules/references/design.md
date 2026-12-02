@@ -182,6 +182,9 @@ review, Actual and Expected in Dark and Light) and the app's browser tests.
   try again (a refused new password stays on Set a new password). An error notice is red with the error icon, never
   the teal or blue info callout. Every such flow has a browser journey test end to end, on Dev's mock and on UAT's
   Cognito (owner, "ensure that these kind of issues dont happen for customers or me in the future"; RRDSCRUM-920).
+- 2026-12-02: An error marks only the field it is about, and that field names the error with `aria-describedby`; a
+  wrong code never outlines the password field too (owner, reset screen on Dev). Gate: `invalid-without-its-error`.
+  Dev's sign-in mock accepts 123456 for any address, so a reset on Dev never fails for a missing account (RRDSCRUM-963).
 - 2026-11-29: A one-time code is one field (`autocomplete="one-time-code"`, numeric keyboard), never one-digit boxes
   (RRDSCRUM-869).
 - 2026-11-29: Labels sit above fields. A list the person chooses from has a checkbox per row (key and title on one
