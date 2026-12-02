@@ -32,6 +32,21 @@ These apply to every product and every agent. Product files add to them.
 - 2026-12-02: Renovate opens security fixes weekly (Monday) and every other update monthly; none is automerged. Check each
   PR out on the Mac and run `npm run check` before merging (shared preset `default.json`, `test/package.test.js`).
 
+## Branching and releases (trunk-based)
+
+- 2026-12-02: Trunk-based development in every repo (RRDPLAT-190). `main` is the only long-lived branch and is always
+  releasable. Each Jira ticket gets one short-lived branch (`feature/RRDSCRUM-123-short-name`, or `bugfix/`, `hotfix/`)
+  that merges into `main` once pre-push passes, ideally within a day or two; pre-push refuses a branch that carries a
+  commit older than 7 days. Never create a `dev`, `develop`, `uat`, `staging`, `prod`, `release/*` or other
+  environment or long-lived branch.
+- 2026-12-02: Releases are tags on `main`, never branches: `vX.Y.Z`, or `<package>@X.Y.Z` in a repo that publishes several
+  packages. Dev runs `main`; UAT and Production deploy a tag, and promoting a version deploys the same tag to the next
+  environment. A release tag is never moved or deleted: fix forward with a new patch tag (RRDPLAT-190).
+- 2026-12-02: A hotfix branches from `main` (`hotfix/<KEY>-<n>-<name>`), merges, then gets a patch tag. A `release/x.y`
+  branch needs a new owner decision, and only if two versions ever need support at once (RRDPLAT-190).
+- 2026-12-02: Unfinished work is merged behind a feature flag, off by default, instead of living on a long-running branch
+  (RRDPLAT-190).
+
 ## End-to-end tests
 
 - 2026-12-02: Scenarios before steps, for every E2E test, AI- or human-written: write the Gherkin feature file first and

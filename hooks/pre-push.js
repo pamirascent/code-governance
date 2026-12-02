@@ -1,7 +1,13 @@
 import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import { branchNameError, isAllowedBranch } from "./branch-name.js";
+import {
+  MAX_BRANCH_AGE_DAYS,
+  branchNameError,
+  isAllowedBranch,
+  isReleaseTag,
+  tagNameError,
+} from "./branch-name.js";
 import { runExtensions } from "./extend.js";
 import { capture, reportTime, run, withoutGitEnv } from "./run.js";
 
@@ -40,18 +46,35 @@ export function prePush(root, refs) {
     return 1;
   }
 
+  // Release tags never move and are never deleted: an environment runs exactly the commit its tag named (RRDPLAT-190).
+  for (const { localSha, remoteRef, remoteSha } of pushes) {
+    if (!remoteRef.startsWith("refs/tags/")) continue;
+    const tag = remoteRef.replace(/^refs\/tags\//, "");
+    if (ZERO_SHA.test(localSha)) {
+      console.error(
+        `pre-push: release tag "${tag}" cannot be deleted. Fix forward with a new patch tag.`,
+      );
+      return 1;
+    }
+    if (!ZERO_SHA.test(remoteSha)) {
+      console.error(
+        `pre-push: tag "${tag}" already exists and release tags never move. Fix forward with a new patch tag.`,
+      );
+      return 1;
+    }
+    if (!isReleaseTag(tag)) {
+      console.error(`pre-push: ${tagNameError(tag)}`);
+      return 1;
+    }
+  }
+
   const toCheck = pushes.filter((push) => !ZERO_SHA.test(push.localSha)); // all-zero sha = branch deletion
   if (toCheck.length === 0) return 0;
 
-  // Only a branch new to the remote (all-zero remote sha) must follow the Jira naming, so branches pushed before the
-  // rule keep working (RRDPLAT-181).
-  for (const { remoteRef, remoteSha } of toCheck) {
+  // Every pushed branch follows the Jira naming (RRDPLAT-181), and none is a long-lived branch next to main (RRDPLAT-190).
+  for (const { remoteRef } of toCheck) {
     const branch = remoteRef.replace(/^refs\/heads\//, "");
-    if (
-      remoteRef.startsWith("refs/heads/") &&
-      ZERO_SHA.test(remoteSha) &&
-      !isAllowedBranch(branch)
-    ) {
+    if (remoteRef.startsWith("refs/heads/") && !isAllowedBranch(branch)) {
       console.error(`pre-push: ${branchNameError(branch)}`);
       return 1;
     }
@@ -68,7 +91,22 @@ export function prePush(root, refs) {
     return 1;
   }
 
-  for (const { localSha } of toCheck) {
+  for (const { localSha, remoteRef } of toCheck) {
+    if (remoteRef.startsWith("refs/tags/")) {
+      // A release is a tag on main: the tagged commit must already be on origin/main.
+      const onMain = capture(
+        "git",
+        ["merge-base", "--is-ancestor", `${localSha}^{commit}`, "origin/main"],
+        { cwd: root },
+      );
+      if (onMain.status !== 0) {
+        console.error(
+          "pre-push: a release tag must point at a commit on origin/main. Merge first, then tag main.",
+        );
+        return 1;
+      }
+      continue;
+    }
     const stale = capture(
       "git",
       ["merge-base", "--is-ancestor", "origin/main", localSha],
@@ -78,6 +116,12 @@ export function prePush(root, refs) {
       console.error(
         "pre-push: the branch is not rebased on the latest origin/main. Run: git rebase origin/main",
       );
+      return 1;
+    }
+    if (remoteRef.startsWith("refs/heads/") && isBotBranch(remoteRef)) continue;
+    const ageError = branchAgeError(root, localSha);
+    if (ageError) {
+      console.error(`pre-push: ${ageError}`);
       return 1;
     }
   }
@@ -133,6 +177,38 @@ export function prePush(root, refs) {
   if (checked !== 0) return 1;
   recordPassed(head);
   return 0;
+}
+
+/** @param {string} remoteRef */
+function isBotBranch(remoteRef) {
+  return /^refs\/heads\/(renovate|dependabot)\//.test(remoteRef);
+}
+
+/**
+ * Short-lived branches (trunk-based development, RRDPLAT-190): a branch merges into main within days, so a push that
+ * still carries a commit older than MAX_BRANCH_AGE_DAYS is refused. Split the work into smaller pull requests, or merge
+ * what is done behind a feature flag. Author dates survive a rebase, so a rebase does not reset the clock.
+ * @param {string} root
+ * @param {string} sha the commit being pushed
+ * @returns {string | undefined} why the branch is too old; undefined when it is fine
+ */
+function branchAgeError(root, sha) {
+  const dates = capture(
+    "git",
+    ["log", "--format=%at", "--no-merges", `origin/main..${sha}`],
+    { cwd: root },
+  );
+  if (dates.status !== 0) return undefined;
+  const oldest = Math.min(
+    ...dates.stdout
+      .split("\n")
+      .filter(Boolean)
+      .map((seconds) => Number(seconds) * 1000),
+  );
+  if (!Number.isFinite(oldest)) return undefined;
+  const days = Math.floor((Date.now() - oldest) / 86_400_000);
+  if (days <= MAX_BRANCH_AGE_DAYS) return undefined;
+  return `the branch carries a commit from ${days} days ago, and branches live at most ${MAX_BRANCH_AGE_DAYS} days (trunk-based development, RRDPLAT-190). Merge what is done behind a feature flag and start a new branch from main for the rest.`;
 }
 
 /**

@@ -522,7 +522,7 @@ test("the package ships the hooks bin and its files", () => {
   assert.ok(pkg.files.includes("templates"));
 });
 
-test("pre-push blocks a new branch not named after its Jira ticket, and lets existing and bot branches through", () => {
+test("pre-push blocks a branch not named after its Jira ticket, new or already pushed, and lets bot branches through", () => {
   const { work } = makeRepo();
   const head = git(work, "rev-parse", "HEAD");
   /** @param {string} branch @param {string} remoteSha */
@@ -535,10 +535,90 @@ test("pre-push blocks a new branch not named after its Jira ticket, and lets exi
   assert.notEqual(unnamed.status, 0);
   assert.match(unnamed.output, /not named after its Jira ticket/);
 
-  // A branch already on the remote was pushed before the rule (RRDPLAT-181), so it keeps working.
-  assert.equal(push("claude/fix-things", head).status, 0);
+  // Trunk-based development (RRDPLAT-190): a branch pushed before the naming rule no longer gets through either.
+  assert.notEqual(push("claude/fix-things", head).status, 0);
   assert.equal(push("renovate/node-24.x", ZERO).status, 0);
   assert.equal(push("feature/RRDSCRUM-99-demo", ZERO).status, 0);
+  // Deleting an old branch is always allowed: that is the clean-up.
+  assert.equal(
+    runHook(work, "pre-push", {
+      input: `(delete) ${ZERO} refs/heads/claude/fix-things ${head}\n`,
+    }).status,
+    0,
+  );
+});
+
+test("pre-push blocks environment and release branches next to main (RRDPLAT-190)", () => {
+  const { work } = makeRepo();
+  const head = git(work, "rev-parse", "HEAD");
+  for (const branch of [
+    "develop",
+    "dev",
+    "uat",
+    "staging",
+    "production",
+    "release/1.4",
+  ]) {
+    for (const remoteSha of [ZERO, head]) {
+      const result = runHook(work, "pre-push", {
+        input: `refs/heads/${branch} ${head} refs/heads/${branch} ${remoteSha}\n`,
+      });
+      assert.notEqual(result.status, 0, branch);
+      assert.match(
+        result.output,
+        /long-lived branch, and main is the only one/,
+        branch,
+      );
+    }
+  }
+});
+
+test("pre-push allows a release tag on main only, and never moves or deletes one (RRDPLAT-190)", () => {
+  const { work } = makeScriptedRepo();
+  const main = git(work, "rev-parse", "HEAD");
+  /** @param {string} tag @param {string} localSha @param {string} [remoteSha] */
+  const pushTag = (tag, localSha, remoteSha = ZERO) =>
+    runHook(work, "pre-push", {
+      input: `refs/tags/${tag} ${localSha} refs/tags/${tag} ${remoteSha}\n`,
+    });
+
+  assert.equal(pushTag("v1.4.0", main).status, 0);
+  assert.equal(pushTag("@buildproveship/ui-web@2.0.0", main).status, 0);
+  assert.equal(pushTag("v1.5.0-rc.1", main).status, 0);
+
+  const named = pushTag("uat-latest", main);
+  assert.notEqual(named.status, 0);
+  assert.match(named.output, /not a release tag/);
+
+  const moved = pushTag("v1.4.0", main, main);
+  assert.notEqual(moved.status, 0);
+  assert.match(moved.output, /release tags never move/);
+
+  const deleted = pushTag("v1.4.0", ZERO, main);
+  assert.notEqual(deleted.status, 0);
+  assert.match(deleted.output, /cannot be deleted/);
+
+  // A commit that is not on origin/main cannot be released.
+  branchWithChange(work, "feature/RRDPLAT-1-unmerged", () =>
+    write(work, "src/ok.js", "export const a = 1;\n"),
+  );
+  const offMain = pushTag("v1.6.0", git(work, "rev-parse", "HEAD"));
+  assert.notEqual(offMain.status, 0);
+  assert.match(offMain.output, /must point at a commit on origin\/main/);
+});
+
+test("pre-push refuses a branch that carries a commit older than a week (RRDPLAT-190)", () => {
+  const { work } = makeScriptedRepo();
+  git(work, "checkout", "--quiet", "-b", "feature/RRDPLAT-1-old", "main");
+  write(work, "src/ok.js", "export const a = 1;\n");
+  git(work, "add", ".");
+  const old = new Date(Date.now() - 10 * 86_400_000).toISOString();
+  git(work, "commit", "--quiet", "--date", old, "-m", "RRDPLAT-1: old work");
+  const result = runHook(work, "pre-push", {
+    input: pushLine(work, "feature/RRDPLAT-1-old"),
+  });
+  assert.notEqual(result.status, 0);
+  assert.match(result.output, /branches live at most 7 days/);
 });
 
 test("pre-push records the commit that passed npm run check, and only that one, for the merge guard", () => {
