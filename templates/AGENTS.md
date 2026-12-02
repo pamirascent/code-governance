@@ -26,7 +26,7 @@ The check command is `<command>`; it runs `npm run check:guardrails`, which the 
 - There is no pull-request CI. The husky hooks are the gate: pre-commit runs lint-staged (cached Prettier and ESLint on the staged files) and gitleaks; pre-push runs `npm run check`.
 - Never bypass a hook: no `--no-verify`, no `git commit -n`, no `HUSKY=0`, no `core.hooksPath` override. Claude Code refuses these commands through `.claude/settings.json`; every other agent (Codex, Copilot, local models) follows the same rule. If a hook fails, fix the cause; if the hook itself looks wrong, stop and say so.
 - Merge your own PR only after pre-push `npm run check` passed on the branch head you are merging. Hold it with the `do-not-merge` label until then. A history-preserving move uses a merge commit (`needs-merge-commit`).
-- Renovate runs once a month. Check its PR out on the Mac and run `npm run check` before merging; it never automerges.
+- Renovate runs once a month, and security fixes once a week. Check its PR out on the Mac and run `npm run check` before merging; it never automerges.
 
 ## Delivery rules
 

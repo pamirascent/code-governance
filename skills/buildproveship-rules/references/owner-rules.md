@@ -29,6 +29,8 @@ These apply to every product and every agent. Product files add to them.
 - 2026-12-02: Dev runs on any machine with Docker (macOS, Linux, Windows through WSL), never only on a Mac. Dev launch
   files use `BPS_` settings with documented defaults, not Mac-only paths or commands. UAT and Production deploys are
   unchanged (RRDPLAT-188).
+- 2026-12-02: Renovate opens security fixes weekly (Monday) and every other update monthly; none is automerged. Check each
+  PR out on the Mac and run `npm run check` before merging (shared preset `default.json`, `test/package.test.js`).
 
 ## Findings and bugs
 

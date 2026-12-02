@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "buildproveship shared Renovate preset: monthly, grouped, never automerged (there is no pull-request CI). Check each PR out on the Mac and run `npm run check` before merging. Use it with: { \"extends\": [\"github>pamirascent/code-governance\"] }",
+  "description": "buildproveship shared Renovate preset: monthly (security fixes weekly), grouped, never automerged (there is no pull-request CI). Check each PR out on the Mac and run `npm run check` before merging. Use it with: { \"extends\": [\"github>pamirascent/code-governance\"] }",
   "extends": [
     "config:recommended",
     ":semanticCommitsDisabled",
@@ -25,9 +25,11 @@
     }
   ],
   "vulnerabilityAlerts": {
+    "description": "Security fixes come weekly, not monthly, and are never automerged: check the PR out on the Mac and run `npm run check` before merging (owner decision, 2 Dec 2026).",
     "enabled": true,
-    "schedule": ["at any time"],
+    "schedule": ["before 6am on monday"],
     "minimumReleaseAge": null,
+    "automerge": false,
     "labels": ["security"]
   },
   "packageRules": [
