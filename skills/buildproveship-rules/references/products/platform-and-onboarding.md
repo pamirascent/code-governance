@@ -51,4 +51,10 @@ Sign-up, sign-in, account recovery, the five onboarding steps, the Products swit
 ## Where things are
 
 - Dev: http://127.0.0.1:33336, Cognito pool `ap-south-1_LFrjGruGB`; start only through the repo script (RRDSCRUM-768).
+- Dev on 33336 always shows the last good build of main (owner, 3 Dec 2026, RRDPLAT-192): on the owner's Mac the Dev
+  keeper (`ops/dev/dev-keeper.sh`, launchd agents `com.buildproveship.dev-main*`) runs it, restarts it and rebuilds it
+  after merges, switching only to a build that passed. Agents never stop, restart, rebuild or kill it, never
+  `pkill`/`killall` by name, never touch the keeper home (`~/.buildproveship/dev-main`), and run their own previews on
+  33337 and up (`npm run dev` picks one). Enforced by the Dev scripts' keeper guards and `.claude/settings.json` deny
+  rules in buildproveship.
 - E2E scenarios: buildproveship-product-tests, feature tree `portal-and-onboarding`.
