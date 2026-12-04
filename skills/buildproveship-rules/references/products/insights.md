@@ -24,3 +24,7 @@ data. Every number reconciles to its source and shows Verified or Unverified.
   dashboard. Our catalog KPIs start proposed and are approved by the owner (RRDSCRUM-1044).
 - 2026-12-04: Free plans have limits: upload size and rows, short source timeouts, one refresh at a time, widget caps,
   AI mapping calls per day. No raw SQL and no database connectors yet (RRDSCRUM-1044).
+- 2026-12-04: Creating a dashboard is generic, not built for ERP data (RRDSCRUM-1044): a user starts from any data of
+  their own and picks measures from its own columns. Matching to standard fields and the Manufacturing, Sales and QA
+  KPI packs are optional starting points, never a required step.
+- 2026-12-04: The owner approved the catalog KPI "Invoices raised" (invoice-count version 1) (RRDSCRUM-1050).
