@@ -28,3 +28,6 @@ data. Every number reconciles to its source and shows Verified or Unverified.
   their own and picks measures from its own columns. Matching to standard fields and the Manufacturing, Sales and QA
   KPI packs are optional starting points, never a required step.
 - 2026-12-04: The owner approved the catalog KPI "Invoices raised" (invoice-count version 1) (RRDSCRUM-1050).
+- 2026-12-04: The dashboard builder was first made for one customer's demo; it is now a general BI builder anyone can use.
+  Build and prove it on our own Test Management data first (test results, runs, defects, test case review), fed in
+  directly with nothing to match. ERP templates come later (RRDSCRUM-1044, RRDSCRUM-1079).
