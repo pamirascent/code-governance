@@ -207,6 +207,26 @@ describe("shared callers and reusable workflows", () => {
     assert.ok(steps.some((step) => step.name === "The release tag is on main"));
   });
 
+  test("the BuildProveShip images are built for ARM and x86 and joined under one tag (RRDPLAT-118, owner, 4 Dec 2026)", () => {
+    const wf = workflow("reusable-buildproveship-deploy");
+    const legs = /** @type {{ arch: string; runner: string }[]} */ (
+      wf.jobs.build.strategy.matrix.include
+    );
+    assert.deepEqual(legs.map((leg) => `${leg.arch} ${leg.runner}`).sort(), [
+      "amd64 ubuntu-24.04",
+      "arm64 ubuntu-24.04-arm",
+    ]);
+    const join = /** @type {{ id?: string; run?: string }[]} */ (
+      wf.jobs.images.steps
+    ).find((step) => step.id === "push");
+    assert.match(
+      join?.run ?? "",
+      /imagetools create -t "\$repo:\$REF" "\$repo:\$REF-arm64" "\$repo:\$REF-amd64"/,
+    );
+    assert.match(join?.run ?? "", /\*amd64\* && "\$platforms" == \*arm64\*/);
+    assert.deepEqual(wf.jobs.deploy.needs, "images");
+  });
+
   test("UAT and Production deploy the same hosted stack folder; only the settings and profiles differ (RRDPLAT-11)", () => {
     const wf = workflow("reusable-buildproveship-deploy");
     const steps = /** @type {{ name?: string; run?: string }[]} */ (
@@ -255,12 +275,17 @@ describe("shared callers and reusable workflows", () => {
     }
   });
 
-  test("the deploy callers pass every input of the reusable workflow", () => {
-    for (const [template, name] of [
+  test("the deploy callers pass every input and every secret of the reusable workflow, secrets by name", () => {
+    for (const [
+      template,
+      name,
+      options,
+    ] of /** @type {[string, string, { someInputs?: boolean }?][]} */ ([
       ["buildproveship-deploy", "reusable-buildproveship-deploy"],
       ["terraform", "reusable-terraform"],
       ["production-users", "reusable-production-users"],
-    ]) {
+      ["deploy-pages", "reusable-deploy-pages", { someInputs: true }],
+    ])) {
       const caller = parse(
         readFileSync(
           new URL(`../templates/workflows/${template}.yml`, import.meta.url),
@@ -268,19 +293,36 @@ describe("shared callers and reusable workflows", () => {
         ),
       );
       const [job] = Object.values(
-        /** @type {Record<string, { with: object, secrets: string }>} */ (
+        /** @type {Record<string, { with: object, secrets?: Record<string, string> | string }>} */ (
           caller.jobs
         ),
       );
+      if (!options?.someInputs) {
+        assert.deepEqual(
+          Object.keys(job.with).sort(),
+          Object.keys(workflow(name).on.workflow_call.inputs).sort(),
+        );
+      }
+      // `secrets: inherit` passes nothing to a workflow in another organization (4 Dec 2026: the UAT Terraform run
+      // got an empty SOURCE_APP_ID), and every caller is in another organization than this repository.
+      const declared = Object.keys(
+        workflow(name).on.workflow_call.secrets ?? {},
+      ).sort();
+      assert.notEqual(job.secrets, "inherit", template);
       assert.deepEqual(
-        Object.keys(job.with).sort(),
-        Object.keys(workflow(name).on.workflow_call.inputs).sort(),
+        Object.keys(job.secrets ?? {}).sort(),
+        declared,
+        template,
       );
-      assert.equal(job.secrets, "inherit");
-      assert.deepEqual(
-        Object.keys(caller.on.workflow_dispatch.inputs).sort(),
-        Object.keys(job.with).sort(),
-      );
+      for (const [key, value] of Object.entries(job.secrets ?? {})) {
+        assert.equal(value, `\${{ secrets.${key} }}`, template);
+      }
+      if (!options?.someInputs) {
+        assert.deepEqual(
+          Object.keys(caller.on.workflow_dispatch.inputs).sort(),
+          Object.keys(job.with).sort(),
+        );
+      }
     }
   });
 });

@@ -23,4 +23,7 @@ jobs:
       check-command: npm run check:marketing
       create-project: true
       noindex: true
-    secrets: inherit
+    # By name: `secrets: inherit` does not reach a reusable workflow in another organization.
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
