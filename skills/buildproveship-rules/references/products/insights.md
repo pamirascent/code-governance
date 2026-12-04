@@ -6,10 +6,25 @@ data. Every number reconciles to its source and shows Verified or Unverified.
 ## Rules
 
 - 2026-11-25: Dashboards are designed in Design Studio; the engine only displays them.
-- 2026-11-25: Every KPI starts proposed; a dashboard is approved only when every KPI it uses is approved.
 - 2026-11-25: Customer field matching uses AWS Bedrock with a small model; without AI, name matching pre-fills the
   manual mapping. A customer-made mapping shows Unverified until staff review it.
 - 2026-11-25: Connectors are read-only (list and get only). Never guess a vendor's API before its documentation arrives.
 - 2026-11-25: Connector builds stay deferred until a customer signs.
 - 2026-12-02: Code layout (RRDSCRUM-938): the reporting code is a shared package under `packages/`, not a product, so
   Design Studio imports it without a product-to-product import.
+- 2026-12-03: Live dashboards stay on AWS (RRDSCRUM-1044): a separate memory-capped refresh worker loads each source into
+  one DuckDB file per workspace and precomputes a snapshot per dashboard; views and share links read only the snapshot.
+  Uploaded files go to our app, not to Cloudflare R2.
+- 2026-12-03: Share links are one generic service keyed by a target kind (dashboard, release proof): a 256-bit token
+  stored only as a hash, an expiry, revoke at any time, audit events (RRDSCRUM-1053).
+- 2026-12-04: One core dashboard engine serves our own release reporting and anyone on the internet (RRDSCRUM-1044): one
+  generic records table per workspace, not one table per subject; our test data goes through the same pipeline.
+- 2026-12-04: Users make their own draft KPIs with a guided builder, stored as structured settings, never SQL or
+  AI-written code. Drafts work on the user's own dashboards at once; a KPI is approved only to share or publish a
+  dashboard. Our catalog KPIs start proposed and are approved by the owner (RRDSCRUM-1044).
+- 2026-12-04: Free plans have limits: upload size and rows, short source timeouts, one refresh at a time, widget caps,
+  AI mapping calls per day. No raw SQL and no database connectors yet (RRDSCRUM-1044).
+- 2026-12-04: Creating a dashboard is generic, not built for ERP data (RRDSCRUM-1044): a user starts from any data of
+  their own and picks measures from its own columns. Matching to standard fields and the Manufacturing, Sales and QA
+  KPI packs are optional starting points, never a required step.
+- 2026-12-04: The owner approved the catalog KPI "Invoices raised" (invoice-count version 1) (RRDSCRUM-1050).
