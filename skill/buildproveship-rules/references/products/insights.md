@@ -31,3 +31,7 @@ data. Every number reconciles to its source and shows Verified or Unverified.
 - 2026-12-04: The dashboard builder was first made for one customer's demo; it is now a general BI builder anyone can use.
   Build and prove it on our own Test Management data first (test results, runs, defects, test case review), fed in
   directly with nothing to match. ERP templates come later (RRDSCRUM-1044, RRDSCRUM-1079).
+- 2026-12-04: The owner approved three QA catalog KPIs for Test Management's own results (RRDSCRUM-1061), each
+  version 1: "Failed results" (failed-results), "Blocked results" (blocked-results) and "CI runs" (ci-runs, a retried
+  run counts once). Over Test results, pass rate (pass-rate version 1) is Passed over Passed and Failed; Blocked,
+  Unexecuted and a result with no outcome are not executed.
