@@ -1,6 +1,6 @@
 {
-  "version": "14.8.0",
-  "baseCommit": "6c8e999d57347c64928ccc6a34b4bb14a9a05ab4",
+  "version": "14.9.0",
+  "baseCommit": "19da359b0a848d4c4725f6272b33fe7ba2b371fe",
   "classification": "routine",
-  "rationale": "14.8.0 lets reusable-terraform.yml apply a UAT plan with no owner tap when the caller's scripts/terraform-plan-risk.sh exits 0 (RRDPLAT-194, Rahul 5 Dec 2026); every other verdict still opens the approval issue. No ESLint rule and no error-level guardrails rule, so it is routine, a minor release."
+  "rationale": "14.9.0 adds reusable-buildproveship-release.yml (RRDPLAT-40, Rahul 5 Dec 2026: no manual release steps): a merge to main that raises the app's package.json version tags vX.Y.Z with the run's token and starts the UAT deploy in continuous-deployment; Production stays the owner's tap. New workflow and caller template only; no ESLint or error-level guardrails rule, so it is routine, a minor release."
 }

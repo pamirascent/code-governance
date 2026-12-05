@@ -1,0 +1,88 @@
+# Releases the BuildProveShip app with no hand-pushed tag and deploys it to UAT (RRDPLAT-40, Rahul, 5 Dec 2026: "no manual
+# steps"; agents may not push tags). The caller runs this on a push to main that changes package.json. When "version" is
+# X.Y.Z, not 0.0.0 and not yet tagged, `tag` creates vX.Y.Z on the pushed commit with the run's own token, and `uat`
+# starts continuous-deployment's buildproveship-deploy.yml for UAT at that tag. Production is never started from here:
+# it stays the owner's one tap. A tag made with the run's own token starts no other workflow, so the UAT deploy is
+# started explicitly with a GitHub App token limited to Actions on continuous-deployment.
+# Owner CI decision (1 Dec 2026, RRDPLAT-187): the caller keeps only its trigger, permissions and `uses:`
+# (templates/workflows/buildproveship-release.yml).
+name: Reusable BuildProveShip release
+on:
+  workflow_call:
+    secrets:
+      DEPLOY_APP_ID:
+        description: GitHub App id installed on continuous-deployment with Actions read and write (repository secret of the caller).
+        required: false
+      DEPLOY_APP_PRIVATE_KEY:
+        required: false
+permissions:
+  contents: read
+jobs:
+  tag:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: write # create the release tag
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-tags: true # the release tags come with the checkout, so the check below needs no network call
+          sparse-checkout: package.json
+          sparse-checkout-cone-mode: false
+      - name: Tag the new version
+        id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          version="$(jq -r .version package.json)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::package.json version $version is not X.Y.Z"; exit 1; }
+          tag="v$version"
+          if [[ "$version" == 0.0.0 ]]; then
+            echo "Version 0.0.0 is never released." | tee -a "$GITHUB_STEP_SUMMARY"
+            tag=""
+          elif git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+            echo "$tag is already released; nothing to do." | tee -a "$GITHUB_STEP_SUMMARY"
+            tag=""
+          else
+            gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$SHA" --silent
+            echo "Tagged $tag on $SHA." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "tag=$tag" >>"$GITHUB_OUTPUT"
+  uat:
+    needs: tag
+    if: needs.tag.outputs.tag != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Deploy app is set up
+        env:
+          APP_ID: ${{ secrets.DEPLOY_APP_ID }}
+          APP_KEY: ${{ secrets.DEPLOY_APP_PRIVATE_KEY }}
+        run: |
+          [[ -n "$APP_ID" && -n "$APP_KEY" ]] && exit 0
+          echo "::error::The tag exists, but UAT was not deployed: set the repository secrets DEPLOY_APP_ID and DEPLOY_APP_PRIVATE_KEY (a GitHub App on continuous-deployment with Actions read and write), then re-run this job."
+          exit 1
+      - id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.DEPLOY_APP_ID }}
+          private-key: ${{ secrets.DEPLOY_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: continuous-deployment
+          permission-actions: write
+      - name: Start the UAT deploy
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          TAG: ${{ needs.tag.outputs.tag }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$OWNER/continuous-deployment/actions/workflows/buildproveship-deploy.yml/dispatches" \
+            -f ref=main -f "inputs[environment]=uat" -f "inputs[version]=$TAG" --silent
+          echo "Started the UAT deploy of $TAG: https://github.com/$OWNER/continuous-deployment/actions/workflows/buildproveship-deploy.yml" | tee -a "$GITHUB_STEP_SUMMARY"
