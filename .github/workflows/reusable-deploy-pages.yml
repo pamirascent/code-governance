@@ -1,7 +1,7 @@
 # Builds a static site and deploys it to a Cloudflare Pages project, called from a repo's thin deploy workflow
 # (templates/workflows/deploy-pages.yml). Owner CI decision (1 Dec 2026, RRDPLAT-187): the coming-soon site deploy is one of the
 # few workflows a repo keeps, and it calls this one instead of keeping steps of its own. The caller passes
-# `secrets: inherit` (CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID) and sets its own triggers, `if` and concurrency.
+# CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID by name (`secrets: inherit` does not reach another organization) and sets its own triggers, `if` and concurrency.
 name: Reusable Cloudflare Pages deploy
 on:
   workflow_call:

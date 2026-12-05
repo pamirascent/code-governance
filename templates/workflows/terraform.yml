@@ -45,4 +45,9 @@ jobs:
       ref: ${{ inputs.ref }}
       app_ref: ${{ inputs.app_ref }}
       tfvars: ${{ inputs.tfvars }}
-    secrets: inherit
+    # By name: `secrets: inherit` does not reach a reusable workflow in another organization.
+    secrets:
+      SOURCE_APP_ID: ${{ secrets.SOURCE_APP_ID }}
+      SOURCE_APP_PRIVATE_KEY: ${{ secrets.SOURCE_APP_PRIVATE_KEY }}
+      TF_BACKEND_CONFIG: ${{ secrets.TF_BACKEND_CONFIG }}
+      TF_PRIVATE_TFVARS: ${{ secrets.TF_PRIVATE_TFVARS }}

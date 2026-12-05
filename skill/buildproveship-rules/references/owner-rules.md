@@ -4,6 +4,10 @@ These apply to every product and every agent. Product files add to them.
 
 ## Order of work
 
+- 2026-12-04: Release proof MVP first: import tests, run with evidence, sign off a release, share a release proof link
+  (one generic share-link service), plus self-serve login and a Stripe payment link. It replaces the 30 Nov roadmap;
+  Design Studio and design-preview work wait until launch. The dashboard engine continues alongside, proved first on
+  our own Test Management data (RRDSCRUM-1044).
 - 2026-11-28: Work in this order, and remind the owner if he asks for something out of order: preview every design in
   Design Studio In review; preview them with stress data; fix the designs; fix onboarding; check the tests; the owner
   reviews and approves the tests; correct the implementations; finish Dev onboarding with automated E2E on Dev; then
@@ -106,8 +110,12 @@ These apply to every product and every agent. Product files add to them.
   (RRDSCRUM-768).
 - 2026-11-27: Lean hosting: one small server per environment behind Cloudflare, no open ports. Production only at the
   first customer, in its own AWS account.
-- 2026-11-28: Production at launch: sign-up is feature-flagged off; people who try are asked to email us; we create the
-  account and send a temporary password. Sign-in works.
+- 2026-12-04: Production at launch has self-serve sign-up with a 14-day trial, no card, rate-limited (RRDSCRUM-1059).
+  Replaces the 28 Nov "sign-up off, email us" plan. Payment is a Stripe link (RRDSCRUM-1060).
+- 2026-12-04: Fix UAT first, then build Production as a copy of it from the same modules (RRDPLAT-118, RRDPLAT-11).
+- 2026-12-04: The UAT and Production server may start in any Mumbai zone and on any of t4g.micro, t4g.small (ARM) or
+  t3a.micro (x86), tried in that order; the app images are built for ARM and x86 (RRDPLAT-118, after AWS refused
+  t4g.micro in one pinned zone from 30 Nov to 4 Dec). Replaces "one t4g.micro".
 
 ## E2E runs
 
