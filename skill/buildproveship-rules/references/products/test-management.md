@@ -22,3 +22,8 @@ Test cases (drafts, sources, review and approval), test libraries and the owner'
   such tags gets an AI suggestion that the customer confirms (RRDTM-155).
 - 2026-12-02: Code layout (RRDSCRUM-938): runs, plans, defects and evidence live in `products/test-management`; intake,
   drafts and source tests are a shared module under `packages/` that the shell, Design Studio, Jira and Test Management import.
+- 2026-12-05: A run's release is the name its CI upload carries (such as `v1.4.0`); release sign-off reuses that name
+  (RRDSCRUM-1087, RRDSCRUM-1057).
+- 2026-12-05: A defect counts against its Found in release, filled from the run it came from, else picked from the
+  known release names; never free text, never the Build field. The form change is designed in Design Studio first;
+  Fixed in release comes later (RRDSCRUM-1091).
