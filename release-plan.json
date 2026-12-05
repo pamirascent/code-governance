@@ -1,6 +1,6 @@
 {
-  "version": "14.9.1",
-  "baseCommit": "3ff0c1eb6415cffbd8d55a7f068f85f6b3e2e64a",
+  "version": "14.9.2",
+  "baseCommit": "5fcef1eedaff76fc341f1bbbc157b43da180dd4e",
   "classification": "routine",
-  "rationale": "14.9.1 fixes reusable-buildproveship-deploy.yml: the provenance script moved to .build/portal/apps/local-stack/provenance.js when the portal program's rootDir became the repository root (RRDSCRUM-936), so the first UAT deploy of v0.1.0 failed (RRDPLAT-118). Path fix and a guard test only; a patch release."
+  "rationale": "14.9.2 fixes reusable-buildproveship-deploy.yml: it waited for the server's deploy command with aws ssm wait command-executed, which gives up after about 100 seconds, so the first UAT deploy of v0.1.0 failed while the stack was still starting (RRDPLAT-118). It now polls the command until it ends, within the command's 900-second limit. Workflow fix and guard test only; a patch release."
 }
