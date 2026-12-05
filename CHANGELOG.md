@@ -1,5 +1,9 @@
 # Changelog
 
+## 14.9.1 (2026-12-05)
+
+- `reusable-buildproveship-deploy.yml`: run the app's provenance script from `.build/portal/apps/local-stack/provenance.js`, where it has been built since the portal program's root became the repository root (RRDSCRUM-936). The first UAT deploy of v0.1.0 failed with "Cannot find module .build/portal/local-stack/provenance.js" (RRDPLAT-118). Guard: `test/thin-workflows.test.js` requires the path the app's own Dockerfile uses.
+
 ## Unreleased
 
 - New `reusable-buildproveship-release.yml` (RRDPLAT-40, Rahul, 5 Dec 2026: no manual release steps, and agents may not push tags): a merge to main that raises the app's `package.json` version to an untagged X.Y.Z (never 0.0.0) tags `vX.Y.Z` on that commit with the run's own token, then starts continuous-deployment's `buildproveship-deploy.yml` for UAT at that tag with a GitHub App token limited to Actions on continuous-deployment. Production is never started from here. Caller: `templates/workflows/buildproveship-release.yml`, with repository secrets `DEPLOY_APP_ID` and `DEPLOY_APP_PRIVATE_KEY`. Guard: `test/buildproveship-release.test.js`.

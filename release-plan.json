@@ -1,6 +1,6 @@
 {
-  "version": "14.9.0",
-  "baseCommit": "19da359b0a848d4c4725f6272b33fe7ba2b371fe",
+  "version": "14.9.1",
+  "baseCommit": "3ff0c1eb6415cffbd8d55a7f068f85f6b3e2e64a",
   "classification": "routine",
-  "rationale": "14.9.0 adds reusable-buildproveship-release.yml (RRDPLAT-40, Rahul 5 Dec 2026: no manual release steps): a merge to main that raises the app's package.json version tags vX.Y.Z with the run's token and starts the UAT deploy in continuous-deployment; Production stays the owner's tap. New workflow and caller template only; no ESLint or error-level guardrails rule, so it is routine, a minor release."
+  "rationale": "14.9.1 fixes reusable-buildproveship-deploy.yml: the provenance script moved to .build/portal/apps/local-stack/provenance.js when the portal program's rootDir became the repository root (RRDSCRUM-936), so the first UAT deploy of v0.1.0 failed (RRDPLAT-118). Path fix and a guard test only; a patch release."
 }
