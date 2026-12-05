@@ -277,6 +277,31 @@ describe("shared callers and reusable workflows", () => {
     }
   });
 
+  // RRDPLAT-194 (Rahul, 5 Dec 2026): a plan the caller's plan-risk script calls safe applies with no issue; any other
+  // verdict, an error included, still asks the owner, and an unchecked plan never applies.
+  test("a Terraform apply skips the owner only when the plan-risk script says safe", () => {
+    /** @type {{ name?: string, id?: string, if?: string, run?: string }[]} */
+    const steps = workflow("reusable-terraform").jobs.terraform.steps;
+    const riskIndex = steps.findIndex((s) => s.id === "risk");
+    const riskRun = String(steps[riskIndex]?.run);
+    assert.ok(riskRun.includes("scripts/terraform-plan-risk.sh"));
+    assert.match(
+      riskRun,
+      /safe=\$\(\[\[ "\$code" == 0 \]\]/,
+      "only exit 0 is safe",
+    );
+    const ask = steps.find((s) => s.name === "Ask the owner");
+    assert.match(String(ask?.if), /steps\.risk\.outputs\.safe != 'true'/);
+    const applyIndex = steps.findIndex((s) => s.name === "Apply");
+    const condition = String(steps[applyIndex]?.if).replace(/\s+/g, " ");
+    assert.match(condition, /inputs\.action == 'approved'/);
+    assert.match(
+      condition,
+      /inputs\.action == 'apply' && steps\.risk\.outputs\.safe == 'true'/,
+    );
+    assert.ok(riskIndex >= 0 && riskIndex < applyIndex);
+  });
+
   // RRDPLAT-118 (owner, 5 Dec 2026): two 30-minute polling windows passed unseen. An apply now opens an issue and ends;
   // the approver's own comment starts the apply, which re-plans and applies only the plan he approved.
   test("a Terraform apply never waits on a runner, and only the approver's own approve starts it", () => {

@@ -1,6 +1,6 @@
 {
-  "version": "14.7.0",
-  "baseCommit": "99dbf2a735b909164a48942559e8ed996f535035",
+  "version": "14.8.0",
+  "baseCommit": "6c8e999d57347c64928ccc6a34b4bb14a9a05ab4",
   "classification": "routine",
-  "rationale": "14.7.0 changes how reusable-terraform.yml gets the owner's approval (RRDPLAT-118, owner 5 Dec 2026): an apply opens an issue and ends, and his approve comment starts a run that applies only the plan he approved, instead of a runner polling for 30 minutes. New optional input approval_issue and action approved; callers copy the new template. No ESLint rule and no error-level guardrails rule, so it is routine, a minor release."
+  "rationale": "14.8.0 lets reusable-terraform.yml apply a UAT plan with no owner tap when the caller's scripts/terraform-plan-risk.sh exits 0 (RRDPLAT-194, Rahul 5 Dec 2026); every other verdict still opens the approval issue. No ESLint rule and no error-level guardrails rule, so it is routine, a minor release."
 }

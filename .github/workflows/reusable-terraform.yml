@@ -4,7 +4,9 @@
 # owner (the caller's scripts/terraform-approval.sh), then ends: nothing waits (Rahul, 5 Dec 2026, RRDPLAT-118, after two
 # 30-minute polling windows passed unseen). His "approve" comment on that issue makes the caller run this workflow again
 # with action "approved": it reads the request from the issue, plans again and applies only if the plan's digest equals
-# the one he approved. The plan file is never uploaded: saved plans hold sensitive inputs in plain text (cloud-platform
+# the one he approved. A UAT plan that the caller's scripts/terraform-plan-risk.sh calls safe (no delete, no replace,
+# nothing security-sensitive or costly) applies at once with no issue (RRDPLAT-194, Rahul, 5 Dec 2026: safe UAT steps run
+# by themselves). A script decides, never AI, and anything else still waits for the owner. The plan file is never uploaded: saved plans hold sensitive inputs in plain text (cloud-platform
 # RRDSCRUM-733).
 # Owner CI decision (1 Dec 2026, RRDPLAT-187): the deploy workflows live here and continuous-deployment keeps only thin callers
 # (templates/workflows/terraform.yml). The caller sets the trigger and its inputs, grants the job the permissions below (a reusable workflow
@@ -229,8 +231,26 @@ jobs:
           echo "changes=$([[ "$code" == 2 ]] && echo true || echo false)" >>"$GITHUB_OUTPUT"
           echo "digest=$(bash "$GITHUB_WORKSPACE/cd/scripts/terraform-approval.sh" digest tfplan)" >>"$GITHUB_OUTPUT"
           { echo "### Plan for \`$ROOT\` at \`$REF\`"; echo '```'; tail -n 200 plan.txt; echo '```'; } >>"$GITHUB_STEP_SUMMARY"
-      - name: Ask the owner
+      # Fails closed: any exit but 0 (safe), including an input error, sends the plan to the owner.
+      - id: risk
+        name: Safe to apply without the owner
         if: inputs.action == 'apply' && steps.plan.outputs.changes == 'true'
+        env:
+          ROOT: ${{ needs.route.outputs.root }}
+        run: |
+          set -euo pipefail
+          umask 077
+          terraform show -json tfplan >plan.json
+          set +e
+          verdict="$(bash "$GITHUB_WORKSPACE/cd/scripts/terraform-plan-risk.sh" "$ROOT" plan.json 2>&1)"
+          code=$?
+          set -e
+          rm -f plan.json
+          echo "safe=$([[ "$code" == 0 ]] && echo true || echo false)" >>"$GITHUB_OUTPUT"
+          echo "verdict=${verdict//$'\n'/ }" >>"$GITHUB_OUTPUT"
+          echo "Plan risk: $verdict" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Ask the owner
+        if: inputs.action == 'apply' && steps.plan.outputs.changes == 'true' && steps.risk.outputs.safe != 'true'
         env:
           APPROVER: ${{ vars.APPROVER }}
           GH_TOKEN: ${{ github.token }}
@@ -240,9 +260,10 @@ jobs:
           APP_REF: ${{ needs.route.outputs.app_ref }}
           TFVARS: ${{ needs.route.outputs.tfvars }}
           DIGEST: ${{ steps.plan.outputs.digest }}
+          VERDICT: ${{ steps.risk.outputs.verdict }}
         run: |
           set -euo pipefail
-          tail -n 200 plan.txt >approval.txt
+          { echo "Why this needs you: ${VERDICT:-the plan-risk check did not run}"; echo; tail -n 200 plan.txt; } >approval.txt
           url="$(bash "$GITHUB_WORKSPACE/cd/scripts/terraform-approval.sh" open approval.txt)"
           echo "Waiting for the owner's approve on $url (no runner waits)" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: No changes to approve
@@ -263,7 +284,9 @@ jobs:
           echo "::error::the plan differs from the approved one"
           exit 1
       - name: Apply
-        if: inputs.action == 'approved' && steps.plan.outputs.changes == 'true'
+        if: >-
+          steps.plan.outputs.changes == 'true' && (inputs.action == 'approved'
+          || (inputs.action == 'apply' && steps.risk.outputs.safe == 'true'))
         run: terraform apply -input=false -lock-timeout=5m -no-color tfplan
       - name: Close the approval issue
         if: always() && inputs.action == 'approved' && inputs.approval_issue > 0
@@ -280,4 +303,4 @@ jobs:
           bash "$GITHUB_WORKSPACE/cd/scripts/terraform-approval.sh" close "${{ inputs.approval_issue }}" "$msg"
       - name: Remove private files
         if: always()
-        run: rm -f backend.s3.tfbackend private.auto.tfvars public.auto.tfvars plan.txt tfplan approval.txt
+        run: rm -f backend.s3.tfbackend private.auto.tfvars public.auto.tfvars plan.txt plan.json tfplan approval.txt
