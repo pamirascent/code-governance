@@ -50,6 +50,10 @@ These apply to every product and every agent. Product files add to them.
   branch needs a new owner decision, and only if two versions ever need support at once (RRDPLAT-190).
 - 2026-12-02: Unfinished work is merged behind a feature flag, off by default, instead of living on a long-running branch
   (RRDPLAT-190).
+- 2026-12-05: Agents push their own branches and merge their own PRs once pre-push passes, without handing the push or
+  merge to the owner. Never `--admin`, never a force-push or push to `main`, never a secret, never a local `terraform
+apply` or `destroy`. The one-tap human gate stays only for Prod deploys and Terraform applies, and an agent never
+  approves either (RRDPLAT-191).
 
 ## End-to-end tests
 
