@@ -352,6 +352,27 @@ marked ones (`authRuleFindings`) and warns customers as they edit; the app's bro
 - 2026-12-02: The account-card gates and `account-card-browser.test.ts` run on every account card the app renders,
   the customer IdentityPortal card included, not only the Dev portal's (RRDSCRUM-964 to 968, 979).
 
+## Website and signed-out pages
+
+- 2026-12-05: buildproveship.com is a marketing page with one call to action, "Start free trial" with "14 days, no
+  card", in the hero and the closing section, and a small "Sign in" text link at the top right; the top bar holds no
+  other button and no theme switch. Sections in order: hero (the outcome, "Prove every release is ready", and a real
+  product screenshot), How it works in the four MVP steps (Import tests, Run with evidence, Sign off, Share proof),
+  who it is for (Build = Dev, Prove = QA, Ship = DevOps), a sample proof page anyone can open without an account,
+  trust (security and where data lives), pricing (one plan plus the trial), FAQ, and a final call to action (owner,
+  5 Dec 2026, RRDSCRUM-1094).
+- 2026-12-05: The website keeps the earlier site's key messages: "You can vibe code it. But can you trust it?", from
+  "it works" to "it's ready", "Missing evidence is not a passing result" and "People decide what ships" (owner,
+  RRDSCRUM-1094).
+- 2026-12-05: Sign up and Sign in are separate pages, each one card with a single form: no marketing text, side
+  panel, step rail or account switch. The other page is one top-bar link ("Sign in" on Sign up, "Start free trial"
+  on Sign in). For these two pages this replaces the rail and context panel of the account card and the Words rule
+  "Sign up and Sign in have their own heading and side panel"; the steps after sign-up keep the account card
+  (owner, 5 Dec 2026, RRDSCRUM-1094).
+- 2026-12-05: The website shows only what the product does today: no grid of planned products, and a sign-in
+  provider that is not live is a Coming soon button. Trust, pricing and FAQ state only facts the owner has given
+  (RRDSCRUM-1094, 1019).
+
 ## Real data
 
 - 2026-11-28: Every list and table holds up with 0 items, 1,000+ items and long text: the Empty, Many and Long text
