@@ -1,6 +1,6 @@
 {
-  "version": "14.5.1",
-  "baseCommit": "6d5920dc704b0ebf31aed2d2b1f8d47dc80a4413",
+  "version": "14.7.0",
+  "baseCommit": "99dbf2a735b909164a48942559e8ed996f535035",
   "classification": "routine",
-  "rationale": "14.5.1 ships rules only: the design rules from the Google AI Mode review of every Dev screen in Dark mode (RRDSCRUM-964 to 979), including the owner's Account menu split (RRDSCRUM-978). No ESLint rule and no error-level guardrails rule, so it is routine, a patch release."
+  "rationale": "14.7.0 changes how reusable-terraform.yml gets the owner's approval (RRDPLAT-118, owner 5 Dec 2026): an apply opens an issue and ends, and his approve comment starts a run that applies only the plan he approved, instead of a runner polling for 30 minutes. New optional input approval_issue and action approved; callers copy the new template. No ESLint rule and no error-level guardrails rule, so it is routine, a minor release."
 }

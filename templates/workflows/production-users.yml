@@ -26,4 +26,3 @@ jobs:
     with:
       action: ${{ inputs.action }}
       email: ${{ inputs.email }}
-    secrets: inherit
