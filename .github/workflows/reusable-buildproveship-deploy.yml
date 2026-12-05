@@ -102,7 +102,7 @@ jobs:
           npm run build
           # The runner's tool cache ships npm world-writable (mode 777); the app refuses to build with a writable npm.
           chmod go-w "$(realpath "$(dirname "$(command -v node)")/../lib/node_modules/npm/bin/npm-cli.js")"
-          node .build/portal/local-stack/provenance.js --prepare || {
+          node .build/portal/apps/local-stack/provenance.js --prepare || {
             # The app hides the reason; show what its checks look at: a clean tree and a non-writable npm.
             echo "::group::provenance diagnostics"
             git status --porcelain --untracked-files=all | head -n 40

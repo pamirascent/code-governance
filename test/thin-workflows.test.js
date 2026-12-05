@@ -227,6 +227,21 @@ describe("shared callers and reusable workflows", () => {
     assert.deepEqual(wf.jobs.deploy.needs, "images");
   });
 
+  test("the deploy runs the app's provenance script where the app builds it (RRDPLAT-118, v0.1.0 UAT deploy)", () => {
+    // buildproveship builds it at .build/portal/apps/local-stack/provenance.js (its Dockerfile verifies with the same
+    // path); the old .build/portal/local-stack path made the first UAT deploy fail with MODULE_NOT_FOUND.
+    const run = /** @type {{ run?: string }[]} */ (
+      workflow("reusable-buildproveship-deploy").jobs.build.steps
+    )
+      .map((step) => step.run ?? "")
+      .join("\n");
+    assert.match(
+      run,
+      /node \.build\/portal\/apps\/local-stack\/provenance\.js --prepare/,
+    );
+    assert.doesNotMatch(run, /\.build\/portal\/local-stack\//);
+  });
+
   test("UAT and Production deploy the same hosted stack folder; only the settings and profiles differ (RRDPLAT-11)", () => {
     const wf = workflow("reusable-buildproveship-deploy");
     const steps = /** @type {{ name?: string; run?: string }[]} */ (
