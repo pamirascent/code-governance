@@ -35,3 +35,6 @@ data. Every number reconciles to its source and shows Verified or Unverified.
   version 1: "Failed results" (failed-results), "Blocked results" (blocked-results) and "CI runs" (ci-runs, a retried
   run counts once). Over Test results, pass rate (pass-rate version 1) is Passed over Passed and Failed; Blocked,
   Unexecuted and a result with no outcome are not executed.
+- 2026-12-05: The owner approved in writing the generic creation screens as Gemini reviewed them: "Check your columns"
+  (cds-map v6) and "Add a chart" (dsd-kpi v6), Dev Design Studio Library put-dsd-kpi-84. A summary or preview panel
+  beside the builder keeps its own height; the breadcrumb is the way back from a setup step (RRDSCRUM-1079).
