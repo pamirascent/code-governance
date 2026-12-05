@@ -349,6 +349,11 @@ describe("shared callers and reusable workflows", () => {
       ["terraform", "reusable-terraform"],
       ["production-users", "reusable-production-users"],
       ["deploy-pages", "reusable-deploy-pages", { someInputs: true }],
+      [
+        "buildproveship-release",
+        "reusable-buildproveship-release",
+        { someInputs: true },
+      ],
     ])) {
       const caller = parse(
         readFileSync(
