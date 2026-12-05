@@ -242,6 +242,14 @@ describe("shared callers and reusable workflows", () => {
     assert.doesNotMatch(run, /\.build\/portal\/local-stack\//);
   });
 
+  test("the deploy waits for the server's command to end, not for the AWS CLI waiter's 100 seconds (RRDPLAT-118)", () => {
+    const start = /** @type {{ name?: string; run?: string }[]} */ (
+      workflow("reusable-buildproveship-deploy").jobs.deploy.steps
+    ).find((step) => step.name === "Start the stack on the server");
+    assert.doesNotMatch(start?.run ?? "", /aws ssm wait command-executed/);
+    assert.match(start?.run ?? "", /InProgress/);
+  });
+
   test("UAT and Production deploy the same hosted stack folder; only the settings and profiles differ (RRDPLAT-11)", () => {
     const wf = workflow("reusable-buildproveship-deploy");
     const steps = /** @type {{ name?: string; run?: string }[]} */ (

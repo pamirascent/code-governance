@@ -1,5 +1,9 @@
 # Changelog
 
+## 14.9.2 (2026-12-05)
+
+- `reusable-buildproveship-deploy.yml`: wait for the server's deploy command by polling its status until it ends (up to its 900-second limit) instead of `aws ssm wait command-executed`, which gives up after about 100 seconds; the first UAT deploy of v0.1.0 failed with "Max attempts exceeded" while the stack was still starting (RRDPLAT-118). Guard: `test/thin-workflows.test.js`.
+
 ## 14.9.1 (2026-12-05)
 
 - `reusable-buildproveship-deploy.yml`: run the app's provenance script from `.build/portal/apps/local-stack/provenance.js`, where it has been built since the portal program's root became the repository root (RRDSCRUM-936). The first UAT deploy of v0.1.0 failed with "Cannot find module .build/portal/local-stack/provenance.js" (RRDPLAT-118). Guard: `test/thin-workflows.test.js` requires the path the app's own Dockerfile uses.
