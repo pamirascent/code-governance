@@ -136,8 +136,8 @@ review, Actual and Expected in Dark and Light) and the app's browser tests.
 
 - 2026-11-30: The logo appears once per screen (the top bar); value panels and cards never repeat it. No developer
   notes in user copy ("illustration, not live results") (RRDSCRUM-900).
-- 2026-11-30: An environment or mode state ("Preview · Execution disabled") is a pill in the top bar beside the
-  theme choice, never a loose sentence above the page (RRDSCRUM-902).
+- 2026-11-30: An environment or mode state ("Preview · Execution disabled") is a pill in the top bar, never a loose
+  sentence above the page (RRDSCRUM-902).
 - 2026-11-29: Each piece of context appears once on a screen: no title or product repeated in the eyebrow, no group
   label repeated in its rows, no list shown twice (pills, then the same words in a table), no sentence repeated in a
   card and a side panel. A heading under a switcher names the chosen option only (RRDSCRUM-785, 794, 856, 869).
@@ -363,6 +363,11 @@ marked ones (`authRuleFindings`) and warns customers as they edit; the app's bro
 
 - 2026-11-28: Every design ships in Dark and Light, both drawn and checked before review. The default is System
   (RRDSCRUM-631).
+- 2026-12-05: The theme switch never sits in the top bar of the sign-in page or any signed-out page. Signed out
+  (public, sign-in, sign-up, onboarding) the page follows the device (System), with at most a small theme icon in
+  the footer. Signed in, the choice lives in Account settings > Appearance with a quick switch in the account menu,
+  and is saved to the account so it follows the person to every device. Choices are System, Light and Dark;
+  System is the default (owner, 5 Dec 2026, RRDSCRUM-1093).
 - 2026-11-29: The app matches the approved palette exactly; colours exist only as semantic tokens. Themes (palette,
   accent, Dark/Light/System) switch with no reload, and a customer's brand becomes a theme once it passes AA
   (RRDSCRUM-823, 824).
