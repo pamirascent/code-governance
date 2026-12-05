@@ -270,8 +270,47 @@ describe("shared callers and reusable workflows", () => {
     );
     for (const name of Object.keys(deployWorkflows)) {
       const wf = workflow(name);
-      assert.equal(wf.concurrency["cancel-in-progress"], false);
+      // Terraform's group is the root, known only after the route job reads it (from the approval issue when approved).
+      const concurrency = wf.concurrency ?? wf.jobs.terraform.concurrency;
+      assert.equal(concurrency["cancel-in-progress"], false);
       assert.equal(wf.permissions["id-token"], "write");
+    }
+  });
+
+  // RRDPLAT-118 (owner, 5 Dec 2026): two 30-minute polling windows passed unseen. An apply now opens an issue and ends;
+  // the approver's own comment starts the apply, which re-plans and applies only the plan he approved.
+  test("a Terraform apply never waits on a runner, and only the approver's own approve starts it", () => {
+    const wf = workflow("reusable-terraform");
+    const text = JSON.stringify(wf);
+    assert.ok(!text.includes("owner-approval.sh"), "no polling approval step");
+    assert.ok(wf.jobs.terraform["timeout-minutes"] <= 25);
+    const steps = wf.jobs.terraform.steps.map(
+      (/** @type {{ name?: string }} */ s) => s.name,
+    );
+    assert.ok(
+      steps.includes("Ask the owner") &&
+        steps.includes("Same plan as approved"),
+    );
+    const check = wf.jobs.route.steps.find(
+      (/** @type {{ name?: string }} */ s) =>
+        s.name === "The approver approved",
+    );
+    assert.match(check.env.VIA_APP, /performed_via_github_app/);
+    assert.match(check.env.COMMENTER, /comment\.user\.login/);
+    const caller = parse(
+      readFileSync(
+        new URL("../templates/workflows/terraform.yml", import.meta.url),
+        "utf8",
+      ),
+    );
+    assert.deepEqual(caller.on.issue_comment.types, ["created"]);
+    const condition = caller.jobs.terraform.if;
+    for (const part of [
+      "github.event.comment.user.login == vars.APPROVER",
+      "github.event.comment.performed_via_github_app == null",
+      "github.event.issue.user.login == 'github-actions[bot]'",
+    ]) {
+      assert.ok(condition.includes(part), part);
     }
   });
 
@@ -318,9 +357,13 @@ describe("shared callers and reusable workflows", () => {
         assert.equal(value, `\${{ secrets.${key} }}`, template);
       }
       if (!options?.someInputs) {
+        // Inputs filled from the event rather than the run form (Terraform's approval_issue) are left out.
         assert.deepEqual(
           Object.keys(caller.on.workflow_dispatch.inputs).sort(),
-          Object.keys(job.with).sort(),
+          Object.entries(job.with)
+            .filter(([, value]) => String(value).includes("inputs."))
+            .map(([key]) => key)
+            .sort(),
         );
       }
     }

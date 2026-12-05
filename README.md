@@ -85,7 +85,7 @@ output stay in each repo because they differ by runtime.
 ```
 
 Monthly (first Monday of the month before 06:00 Hong Kong time), never automerged: check each PR out on the Mac and run `npm run check` before merging. 3-day minimum release age, pinned versions and action digests, grouped
-non-major dev updates, one group for lint/format/typecheck tooling, security updates weekly (Monday, never automerged). `@buildproveship/ui-web` and `@buildproveship/tokens` get their own PR at any time and never automerge (check the PR out on the Mac and run `npm run check` before merging), so an app does not fall behind the design system. Renovate needs the
+non-major dev updates, one group for lint/format/typecheck tooling, security updates weekly (Monday, never automerged). `@buildproveship/ui-web` and `@buildproveship/tokens` get their own PR at any time and never automerge (check the PR out on the Mac and run `npm run check` before merging), so an app does not fall behind the design system. A new `@pamirascent/code-governance` release (package or shared-workflow tag) also opens its own pin PR at once, majors included, and never automerges (RRDPLAT-40). Renovate needs the
 [Renovate GitHub App](https://github.com/apps/renovate) installed on the `buildproveship` organisation.
 
 ## Local quality gates
@@ -170,7 +170,7 @@ the full commit sha of a release tag:
 - [`reusable-nightly.yml`](.github/workflows/reusable-nightly.yml): the full E2E (`npm run check:full`), by hand only (`workflow_dispatch`): E2E runs only during testing cycles and for E2E tickets, never per pull request, on `main` or on a schedule.
 - [`reusable-release-npm.yml`](.github/workflows/reusable-release-npm.yml): publishes npm packages to GitHub Packages from the `release` environment (the owner approves), after `npm run check` and an optional packed-consumer e2e. Caller: `templates/workflows/release-npm.yml`.
 - [`reusable-deploy-pages.yml`](.github/workflows/reusable-deploy-pages.yml): builds a static site and deploys it to Cloudflare Pages (the coming-soon site). Caller: `templates/workflows/deploy-pages.yml`, passing the two Cloudflare secrets by name.
-- [`reusable-buildproveship-deploy.yml`](.github/workflows/reusable-buildproveship-deploy.yml), [`reusable-terraform.yml`](.github/workflows/reusable-terraform.yml) and [`reusable-production-users.yml`](.github/workflows/reusable-production-users.yml): the BuildProveShip build and server deploy, a cloud-platform Terraform plan or apply, and Production sign-in account management. Every job runs in a GitHub environment, so the owner approves; AWS comes from the environment's OIDC role. Callers (continuous-deployment): `templates/workflows/buildproveship-deploy.yml`, `terraform.yml` and `production-users.yml`, passing each secret the reusable workflow declares by name (`secrets: inherit` does not cross organizations) and the job's permissions. The reusable workflow checks out the caller, so the caller's `scripts/` are used.
+- [`reusable-buildproveship-deploy.yml`](.github/workflows/reusable-buildproveship-deploy.yml), [`reusable-terraform.yml`](.github/workflows/reusable-terraform.yml) and [`reusable-production-users.yml`](.github/workflows/reusable-production-users.yml): the BuildProveShip build and server deploy, a cloud-platform Terraform plan or apply, and Production sign-in account management. Every job runs in a GitHub environment and AWS comes from the environment's OIDC role. A Terraform `apply` plans, opens an approval issue and ends; the owner's own `approve` comment on it (typed by him, not posted through a GitHub App) starts a run that plans again and applies only if the plan is the one he approved, so no runner waits and there is no time limit (the caller's `scripts/terraform-approval.sh`). Callers (continuous-deployment): `templates/workflows/buildproveship-deploy.yml`, `terraform.yml` and `production-users.yml`, passing each secret the reusable workflow declares by name (`secrets: inherit` does not cross organizations) and the job's permissions. The reusable workflow checks out the caller, so the caller's `scripts/` are used.
 - [`reusable-attested-publish.yml`](.github/workflows/reusable-attested-publish.yml): publishes a package to GitHub Packages from another repository's attested release tarball, after verifying the attestation, package name and version (package-publisher). Caller: `templates/workflows/attested-publish.yml`.
 - `secret-expiry.yml` and `infra-drift.yml` are this repo's own weekly alerts; no other repo needs them, so they are not reusable.
 - [`templates/copilot-setup-steps.yml`](templates/copilot-setup-steps.yml): the Copilot coding agent's environment
@@ -274,9 +274,11 @@ by Git, and `main` and checkout-history shorthand are rejected before remote ope
 
 ## Releasing
 
-Bump `version` in `package.json`, add a `CHANGELOG.md` entry, merge, then push a tag `vX.Y.Z` on `main`. The Release
-workflow checks that the tag matches `package.json`, runs `npm run check` and publishes with the workflow's
-`GITHUB_TOKEN`. Use semver: a new error-level rule is a major release.
+Bump `version` in `package.json` and add a `CHANGELOG.md` entry in the pull request, then merge it. The Release
+workflow runs when a merge to `main` changes `package.json`: if `vX.Y.Z` is not tagged yet, it runs `npm run check`,
+creates the tag on the merged commit and publishes with the workflow's `GITHUB_TOKEN`. Nobody pushes a release tag by
+hand (RRDPLAT-40). If a release fails, fix the cause and use "Run workflow" on `main`. Use semver: a new error-level
+rule is a major release.
 
 ## Licence
 

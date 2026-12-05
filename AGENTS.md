@@ -30,7 +30,7 @@ The check command is `npm run check`; it runs `npm run check:guardrails`, which 
   upgrading.
 - A new error-level rule (ESLint or guardrails) is a major release; a fix or a narrower rule is a minor or patch.
   Measure a new rule against every consumer repo before releasing it, and list the counts in the PR.
-- Release: bump `version`, add a `CHANGELOG.md` entry, merge, push tag `vX.Y.Z` on `main`.
+- Release: bump `version` and add a `CHANGELOG.md` entry in the PR; merging it tags `vX.Y.Z` and publishes (`release.yml`, RRDPLAT-40). Nobody pushes a release tag by hand.
 
 ## Delivery rules
 
@@ -46,4 +46,5 @@ The check command is `npm run check`; it runs `npm run check:guardrails`, which 
 - Trunk-based development (RRDPLAT-190): `main` is the only long-lived branch. One short-lived branch per Jira ticket (`feature/<KEY>-<n>-<name>`, `bugfix/`, `hotfix/`) merges into `main` within days; unfinished work hides behind a feature flag. Never create `dev`, `uat`, `prod`, `develop`, `staging` or `release/*` branches. Releases are tags on `main` (`vX.Y.Z` or `<package>@X.Y.Z`) that never move; environments deploy a tag. Pre-push enforces all of this.
 - Never bypass a hook: no `--no-verify`, no `git commit -n`, no `HUSKY=0`, no `core.hooksPath` override. Claude Code refuses these commands through `.claude/settings.json`; every other agent (Codex, Copilot, local models) follows the same rule. If a hook fails, fix the cause; if the hook itself looks wrong, stop and say so.
 - Merge your own PR only after pre-push `npm run check` passed on the branch head you are merging. Hold it with the `do-not-merge` label until then. A history-preserving move uses a merge commit (`needs-merge-commit`).
+- Agents push and merge their own work (RRDPLAT-191, owner, 5 Dec 2026): push your own short-lived branch and merge your own PR with `gh pr merge` once the rule above holds; do not hand the push or merge to Rahul. Never merge with `--admin`, never force-push or push to `main`, never commit a secret, and never run `terraform apply` or `terraform destroy`. The one-tap human gate stays only for Prod deploys and Terraform applies, and an agent never approves either: no GitHub environment review, no `approve` comment on a Terraform approval issue, no Prod `workflow_dispatch`. On Rahul's Mac the Claude Code auto-mode rules for this live in `~/.claude/settings.json` (`autoMode`), which only Rahul edits; the global `core.hooksPath` hooks there run each repo's `.husky/` hooks, so run `npm ci` in a fresh clone or worktree before committing.
 - Renovate runs once a month, and security fixes once a week. Check its PR out on the Mac and run `npm run check` before merging; it never automerges.

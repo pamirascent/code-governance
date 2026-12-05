@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Agents push and merge their own PRs (RRDPLAT-191, Rahul, 5 Dec 2026): `AGENTS.md` and `CLAUDE.md` say an agent pushes its own branch and merges its own PR once pre-push `npm run check` passed, never with `--admin`, never to `main`, never with secrets or a local `terraform apply`/`destroy`; the human gate stays only for Prod deploys and Terraform applies, which an agent never approves.
+- Renovate preset (`default.json`): a new `@pamirascent/code-governance` package or shared-workflow tag opens its pin PR in each consumer as soon as it is released, majors included, in the group "code-governance release"; never automerged (RRDPLAT-40, Rahul, 5 Dec 2026). Guard: `scripts/check-renovate-policy.js` (`npm run renovate:check`).
+- `release.yml` tags and publishes this package by itself (RRDPLAT-40, Rahul, 5 Dec 2026: automate the release path, no hand-pushed tags). It runs when a merge to `main` changes `package.json`; a short `version` job stops when `vX.Y.Z` is already tagged, otherwise `publish` runs the checks, creates the tag on the merged commit with the built-in token, then attests, attaches and publishes. "Run workflow" on `main` retries a failed release. Guard: `test/release-auto-tag.test.js`.
+
+## 14.7.0 (2026-12-05)
+
+- `reusable-terraform.yml`: an apply no longer waits on a runner for the owner (RRDPLAT-118, Rahul, 5 Dec 2026, after two 30-minute approval windows for the UAT server passed unseen). `apply` plans, opens an approval issue with the plan and its digest through the caller's `scripts/terraform-approval.sh`, and ends; with no changes it opens nothing. The owner's own `approve` comment on that issue starts the caller again (`issue_comment`), and the new action `approved` reads the request from the issue, plans again and applies only if the new plan's digest equals the approved one; otherwise it closes the issue and asks for a new apply. Comments posted through a GitHub App (an AI agent acting for the owner) do not count. There is no time limit, the job timeout drops from 55 to 25 minutes, the plan file is still never stored, and concurrency is per root at job level. Callers: copy the new `issue_comment` trigger, job `if:` and `approval_issue` input from `templates/workflows/terraform.yml`, and add `scripts/terraform-approval.sh` (continuous-deployment). Guard: `test/thin-workflows.test.js`.
+
 ## 14.6.0 (2026-12-05)
 
 - `reusable-buildproveship-deploy.yml` builds the app images natively on an ARM and an x86 runner and joins them under the version tag (RRDPLAT-118, owner, 4 Dec 2026: the server is whichever of t4g ARM or t3a x86 AWS has capacity for, after AWS refused t4g.micro in Mumbai from 30 Nov to 4 Dec). A version already pushed for one architecture only is refused: release a new version. The deploy job now needs the new `images` job. Guard: `test/thin-workflows.test.js`.
