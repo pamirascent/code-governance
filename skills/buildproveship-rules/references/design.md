@@ -335,6 +335,9 @@ marked ones (`authRuleFindings`) and warns customers as they edit; the app's bro
 - 2026-12-02: Every account screen uses the one current environment pill ("Dev environment · Mock accounts and test
   data"), from one shared component, fully inside the viewport at every window size and zoom; no screen keeps an
   older header (RRDSCRUM-963).
+- 2026-12-05: The environment pill names the environment the server says it is in, never a label written into the
+  page: Dev "Dev environment · Mock accounts and test data", UAT "UAT environment · Test data", Production no pill
+  (owner card, RRDSCRUM-1092).
 - 2026-12-02: A field's placeholder is an example of the value ("Paste the invitation link or code"), never an
   instruction or note that reads as static text. A field that takes a code also accepts the link that carries it
   (RRDSCRUM-963).
