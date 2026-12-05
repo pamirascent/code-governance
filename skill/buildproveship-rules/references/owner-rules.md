@@ -116,6 +116,9 @@ These apply to every product and every agent. Product files add to them.
 - 2026-12-04: The UAT and Production server may start in any Mumbai zone and on any of t4g.micro, t4g.small (ARM) or
   t3a.micro (x86), tried in that order; the app images are built for ARM and x86 (RRDPLAT-118, after AWS refused
   t4g.micro in one pinned zone from 30 Nov to 4 Dec). Replaces "one t4g.micro".
+- 2026-12-05: An owner approval never keeps a runner waiting and wastes no CI time or cost: a Terraform apply opens an
+  approval issue and ends, and Rahul's own "approve" comment, whenever he gets to it, runs the apply of the plan he saw
+  (RRDPLAT-118, after two 30-minute polling windows passed unseen). Replaces the 30 Nov polling approval for Terraform.
 
 ## E2E runs
 

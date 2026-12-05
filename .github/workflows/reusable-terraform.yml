@@ -1,8 +1,11 @@
 # Plan or apply one Terraform root of noisegatemusicstudio/cloud-platform (owner rule, 30 Nov 2026: every apply runs
-# from this repository). The job runs in the GitHub environment named by the root's first folder, so the owner's
-# approval gates it (scripts/owner-approval.sh: an issue that waits for his "approve"), and AWS credentials come from that environment's OIDC role (no stored keys). Run "plan" first and
-# read its summary; run "apply" only after the owner has approved that plan. The plan file is never uploaded: saved
-# plans hold sensitive inputs in plain text (cloud-platform RRDSCRUM-733).
+# from this repository). The job runs in the GitHub environment named by the root's first folder, and AWS credentials come
+# from that environment's OIDC role (no stored keys). "plan" only plans. "apply" plans and opens an approval issue for the
+# owner (the caller's scripts/terraform-approval.sh), then ends: nothing waits (Rahul, 5 Dec 2026, RRDPLAT-118, after two
+# 30-minute polling windows passed unseen). His "approve" comment on that issue makes the caller run this workflow again
+# with action "approved": it reads the request from the issue, plans again and applies only if the plan's digest equals
+# the one he approved. The plan file is never uploaded: saved plans hold sensitive inputs in plain text (cloud-platform
+# RRDSCRUM-733).
 # Owner CI decision (1 Dec 2026, RRDPLAT-187): the deploy workflows live here and continuous-deployment keeps only thin callers
 # (templates/workflows/terraform.yml). The caller sets the trigger and its inputs, grants the job the permissions below (a reusable workflow
 # cannot ask for more than its caller allows) and passes each declared secret by name (`secrets: inherit` does not cross organizations). `actions/checkout` without `repository:` checks out the
@@ -12,17 +15,24 @@ on:
   workflow_call:
     inputs:
       root:
-        description: "cloud-platform root, for example environments/uat/identity"
-        required: true
+        description: "cloud-platform root, for example environments/uat/identity (empty for approved: read from the issue)"
+        required: false
         type: string
+        default: ""
       action:
-        description: "plan, or apply after the owner approved the plan"
+        description: "plan; apply (plan, then ask the owner on an issue); or approved (the owner's approve comment on that issue)"
         required: true
         type: string
       ref:
-        description: "cloud-platform commit (full SHA) to run"
-        required: true
+        description: "cloud-platform commit (full SHA) to run (empty for approved: read from the issue)"
+        required: false
         type: string
+        default: ""
+      approval_issue:
+        description: "approved only: the approval issue the owner commented approve on"
+        required: false
+        type: number
+        default: 0
       app_ref:
         description: "identity roots only: buildproveship commit (full SHA) whose Cognito trigger packages to deploy"
         required: false
@@ -49,26 +59,59 @@ permissions:
   contents: read
   packages: read # npm ci: GitHub Packages accepts this run's own token once each package grants this repository read
   id-token: write
-  issues: write # the owner-approval issue
-concurrency:
-  group: terraform-${{ inputs.root }}
-  cancel-in-progress: false
+  issues: write # the approval issue
 jobs:
   route:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 2
     outputs:
       environment: ${{ steps.env.outputs.environment }}
+      root: ${{ steps.request.outputs.root || inputs.root }}
+      ref: ${{ steps.request.outputs.ref || inputs.ref }}
+      app_ref: ${{ steps.request.outputs.app_ref || inputs.app_ref }}
+      tfvars: ${{ steps.request.outputs.tfvars || inputs.tfvars }}
+      digest: ${{ steps.request.outputs.digest }}
     steps:
+      # approved: only the approver's own exact "approve", typed by him (not posted through a GitHub App such as an AI
+      # agent), on an open request the Actions bot wrote. The caller's job `if:` filters the same so other comments cost nothing.
+      - name: The approver approved
+        if: inputs.action == 'approved'
+        env:
+          APPROVER: ${{ vars.APPROVER }}
+          EVENT: ${{ github.event_name }}
+          COMMENTER: ${{ github.event.comment.user.login }}
+          VIA_APP: ${{ github.event.comment.performed_via_github_app.slug }}
+          BODY: ${{ github.event.comment.body }}
+          ISSUE: ${{ inputs.approval_issue }}
+        run: |
+          set -euo pipefail
+          [[ "$EVENT" == issue_comment ]] || { echo "::error::approved runs only from an approval comment"; exit 1; }
+          [[ -n "$APPROVER" && "$COMMENTER" == "$APPROVER" ]] || { echo "::error::only $APPROVER approves"; exit 1; }
+          [[ -z "$VIA_APP" ]] || { echo "::error::an approval posted through the $VIA_APP app does not count"; exit 1; }
+          body="$(tr '[:upper:]' '[:lower:]' <<<"$BODY" | tr -d '[:space:]')"
+          [[ "$body" == approve || "$body" == approved ]] || { echo "::error::the comment is not approve"; exit 1; }
+          [[ "$ISSUE" =~ ^[1-9][0-9]*$ ]] || { echo "::error::approval_issue is missing"; exit 1; }
+      - if: inputs.action == 'approved'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: cd
+          persist-credentials: false
+          sparse-checkout: scripts
+      - id: request
+        name: Read the approved request
+        if: inputs.action == 'approved'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash cd/scripts/terraform-approval.sh read "${{ inputs.approval_issue }}"
       - id: env
         env:
-          ROOT: ${{ inputs.root }}
-          REF: ${{ inputs.ref }}
-          APP_REF: ${{ inputs.app_ref }}
+          ROOT: ${{ steps.request.outputs.root || inputs.root }}
+          REF: ${{ steps.request.outputs.ref || inputs.ref }}
+          APP_REF: ${{ steps.request.outputs.app_ref || inputs.app_ref }}
           ACTION: ${{ inputs.action }}
         run: |
           set -euo pipefail
-          [[ "$ACTION" == plan || "$ACTION" == apply ]] || { echo "::error::action must be plan or apply"; exit 1; }
+          [[ "$ACTION" =~ ^(plan|apply|approved)$ ]] || { echo "::error::action must be plan, apply or approved"; exit 1; }
           [[ "$REF" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::ref must be a full commit SHA"; exit 1; }
           case "$ROOT" in
             environments/uat/*) echo "environment=uat" >>"$GITHUB_OUTPUT" ;;
@@ -82,11 +125,14 @@ jobs:
   terraform:
     needs: route
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 55 # includes up to 30 minutes waiting for the owner
+    timeout-minutes: 25 # nothing waits for the owner
     environment: ${{ needs.route.outputs.environment }}
+    concurrency:
+      group: terraform-${{ needs.route.outputs.root }}
+      cancel-in-progress: false
     defaults:
       run:
-        working-directory: cloud-platform/${{ inputs.root }}
+        working-directory: cloud-platform/${{ needs.route.outputs.root }}
     steps:
       - id: source
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
@@ -102,36 +148,36 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: noisegatemusicstudio/cloud-platform
-          ref: ${{ inputs.ref }}
+          ref: ${{ needs.route.outputs.ref }}
           token: ${{ steps.source.outputs.token }}
           path: cloud-platform
           persist-credentials: false
       # Identity roots deploy the Cognito triggers (pre-token-generation and password-reset cutoff) as
       # zips built from the application at app_ref; their paths are passed as Terraform variables.
       - id: app
-        if: endsWith(inputs.root, '/identity')
+        if: endsWith(needs.route.outputs.root, '/identity')
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           app-id: ${{ secrets.SOURCE_APP_ID }}
           private-key: ${{ secrets.SOURCE_APP_PRIVATE_KEY }}
           # The whole org (read-only): npm ci reads @buildproveship packages published from several repositories.
           owner: buildproveship
-      - if: endsWith(inputs.root, '/identity')
+      - if: endsWith(needs.route.outputs.root, '/identity')
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: buildproveship/buildproveship
-          ref: ${{ inputs.app_ref }}
+          ref: ${{ needs.route.outputs.app_ref }}
           token: ${{ steps.app.outputs.token }}
           path: app
           persist-credentials: false
-      - if: endsWith(inputs.root, '/identity')
+      - if: endsWith(needs.route.outputs.root, '/identity')
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
           registry-url: https://npm.pkg.github.com
           scope: "@buildproveship"
       - name: Build the Cognito trigger packages
-        if: endsWith(inputs.root, '/identity')
+        if: endsWith(needs.route.outputs.root, '/identity')
         working-directory: app
         env:
           NODE_AUTH_TOKEN: ${{ github.token }}
@@ -157,7 +203,7 @@ jobs:
         env:
           BACKEND: ${{ secrets.TF_BACKEND_CONFIG }}
           TFVARS: ${{ secrets.TF_PRIVATE_TFVARS }}
-          PUBLIC_TFVARS: ${{ inputs.tfvars }}
+          PUBLIC_TFVARS: ${{ needs.route.outputs.tfvars }}
         run: |
           set -euo pipefail
           umask 077
@@ -166,25 +212,72 @@ jobs:
           # Non-secret inputs from the run form, such as a pool's IDs on an identity root's second apply.
           printf '%s\n' "$PUBLIC_TFVARS" | tr ';' '\n' >public.auto.tfvars
       - run: terraform init -input=false -backend-config=backend.s3.tfbackend
-      - name: Plan
+      - id: plan
+        name: Plan
+        env:
+          ROOT: ${{ needs.route.outputs.root }}
+          REF: ${{ needs.route.outputs.ref }}
         run: |
           set -euo pipefail
-          terraform plan -input=false -lock-timeout=5m -no-color -out=tfplan | tee plan.txt
-          { echo '### Plan for `${{ inputs.root }}` at `${{ inputs.ref }}`'; echo '```'; tail -n 200 plan.txt; echo '```'; } >>"$GITHUB_STEP_SUMMARY"
-      # The owner approves this exact plan; apply then uses the saved plan, so nothing else can be applied.
-      - name: Owner approval
-        if: inputs.action == 'apply'
+          # -detailed-exitcode: 0 no changes, 2 changes, 1 error.
+          set +e
+          terraform plan -input=false -lock-timeout=5m -no-color -detailed-exitcode -out=tfplan >plan.txt
+          code=$?
+          set -e
+          cat plan.txt
+          [[ "$code" == 0 || "$code" == 2 ]] || exit "$code"
+          echo "changes=$([[ "$code" == 2 ]] && echo true || echo false)" >>"$GITHUB_OUTPUT"
+          echo "digest=$(bash "$GITHUB_WORKSPACE/cd/scripts/terraform-approval.sh" digest tfplan)" >>"$GITHUB_OUTPUT"
+          { echo "### Plan for \`$ROOT\` at \`$REF\`"; echo '```'; tail -n 200 plan.txt; echo '```'; } >>"$GITHUB_STEP_SUMMARY"
+      - name: Ask the owner
+        if: inputs.action == 'apply' && steps.plan.outputs.changes == 'true'
         env:
           APPROVER: ${{ vars.APPROVER }}
           GH_TOKEN: ${{ github.token }}
-          TITLE: "${{ needs.route.outputs.environment }}: apply ${{ inputs.root }} at ${{ inputs.ref }}"
+          ENVIRONMENT: ${{ needs.route.outputs.environment }}
+          ROOT: ${{ needs.route.outputs.root }}
+          REF: ${{ needs.route.outputs.ref }}
+          APP_REF: ${{ needs.route.outputs.app_ref }}
+          TFVARS: ${{ needs.route.outputs.tfvars }}
+          DIGEST: ${{ steps.plan.outputs.digest }}
         run: |
           set -euo pipefail
-          { echo '```'; tail -n 200 plan.txt; echo '```'; } >approval.md
-          "$GITHUB_WORKSPACE/cd/scripts/owner-approval.sh" "$TITLE" approval.md
+          tail -n 200 plan.txt >approval.txt
+          url="$(bash "$GITHUB_WORKSPACE/cd/scripts/terraform-approval.sh" open approval.txt)"
+          echo "Waiting for the owner's approve on $url (no runner waits)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: No changes to approve
+        if: inputs.action != 'plan' && steps.plan.outputs.changes != 'true'
+        run: echo "No changes; nothing to apply." | tee -a "$GITHUB_STEP_SUMMARY"
+      # The owner approved a plan with this digest; a fresh plan is applied only if it is the same plan.
+      - name: Same plan as approved
+        if: inputs.action == 'approved' && steps.plan.outputs.changes == 'true'
+        env:
+          APPROVED: ${{ needs.route.outputs.digest }}
+          PLANNED: ${{ steps.plan.outputs.digest }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$APPROVED" == "$PLANNED" ]] && exit 0
+          bash "$GITHUB_WORKSPACE/cd/scripts/terraform-approval.sh" close "${{ inputs.approval_issue }}" \
+            "The plan changed since you approved it, so nothing was applied. Start a new apply to see the new plan."
+          echo "::error::the plan differs from the approved one"
+          exit 1
       - name: Apply
-        if: inputs.action == 'apply'
+        if: inputs.action == 'approved' && steps.plan.outputs.changes == 'true'
         run: terraform apply -input=false -lock-timeout=5m -no-color tfplan
+      - name: Close the approval issue
+        if: always() && inputs.action == 'approved' && inputs.approval_issue > 0
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OUTCOME: ${{ job.status }}
+          CHANGES: ${{ steps.plan.outputs.changes }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          state="$(gh api "repos/$GITHUB_REPOSITORY/issues/${{ inputs.approval_issue }}" --jq .state)" || exit 0
+          [[ "$state" == open ]] || exit 0
+          if [[ "$OUTCOME" == success && "$CHANGES" != true ]]; then msg="Nothing to apply: the plan has no changes now. $RUN"
+          elif [[ "$OUTCOME" == success ]]; then msg="Applied: $RUN"; else msg="The apply failed, nothing more will run from this issue: $RUN"; fi
+          bash "$GITHUB_WORKSPACE/cd/scripts/terraform-approval.sh" close "${{ inputs.approval_issue }}" "$msg"
       - name: Remove private files
         if: always()
-        run: rm -f backend.s3.tfbackend private.auto.tfvars public.auto.tfvars plan.txt tfplan approval.md
+        run: rm -f backend.s3.tfbackend private.auto.tfvars public.auto.tfvars plan.txt tfplan approval.txt

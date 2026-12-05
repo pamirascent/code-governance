@@ -1,6 +1,6 @@
 # Copy to .github/workflows/terraform.yml. Replace <sha> with the full commit sha of the @pamirascent/code-governance release tag.
-# Plans or applies one root of the cloud-platform repository. The job runs in the GitHub environment named by the root, so the owner's
-# approval gates it. Needs the environment's variables and secrets (TF_ROLE_ARN, APPROVER, TF_BACKEND_CONFIG, TF_PRIVATE_TFVARS) and the
+# Plans or applies one root of the cloud-platform repository, in the GitHub environment named by the root. "apply" opens an approval
+# issue and ends; the owner's "approve" comment on it runs the apply (the repo's scripts/terraform-approval.sh). Needs the environment's variables and secrets (TF_ROLE_ARN, APPROVER, TF_BACKEND_CONFIG, TF_PRIVATE_TFVARS) and the
 # repository secrets SOURCE_APP_ID and SOURCE_APP_PRIVATE_KEY; the repo's scripts/ folder is used.
 name: Terraform
 on:
@@ -11,7 +11,7 @@ on:
         required: true
         type: string
       action:
-        description: "plan, or apply after the owner approved the plan"
+        description: "plan, or apply: plan and ask the owner on an issue; his approve comment runs the apply"
         required: true
         type: choice
         options: [plan, apply]
@@ -29,19 +29,34 @@ on:
         required: false
         type: string
         default: ""
+  # The owner's "approve" comment on an approval issue starts the apply (scripts/terraform-approval.sh). Every other
+  # comment is filtered out by the job's `if:` below, so it starts no runner and costs nothing.
+  issue_comment:
+    types: [created]
 permissions:
   contents: read
 jobs:
   terraform:
+    # A dispatch, or the approver's own "approve" on an approval issue the Actions bot opened. A comment posted through
+    # a GitHub App (an AI agent acting for the approver) does not count; the reusable workflow checks all of this again.
+    if: >-
+      github.event_name == 'workflow_dispatch' || (github.event.issue.pull_request == null
+      && github.event.issue.state == 'open'
+      && github.event.issue.user.login == 'github-actions[bot]'
+      && startsWith(github.event.issue.title, 'Apply Terraform:')
+      && github.event.comment.user.login == vars.APPROVER
+      && github.event.comment.performed_via_github_app == null
+      && contains(fromJSON('["approve","Approve","approved","Approved"]'), github.event.comment.body))
     permissions:
       contents: read
       packages: read
       id-token: write
-      issues: write # the owner-approval issue
+      issues: write # the approval issue
     uses: pamirascent/code-governance/.github/workflows/reusable-terraform.yml@<sha>
     with:
       root: ${{ inputs.root }}
-      action: ${{ inputs.action }}
+      action: ${{ github.event_name == 'issue_comment' && 'approved' || inputs.action }}
+      approval_issue: ${{ github.event.issue.number || 0 }}
       ref: ${{ inputs.ref }}
       app_ref: ${{ inputs.app_ref }}
       tfvars: ${{ inputs.tfvars }}

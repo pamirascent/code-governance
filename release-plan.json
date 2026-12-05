@@ -1,6 +1,6 @@
 {
-  "version": "14.6.0",
-  "baseCommit": "254a578f6b247aa63b22b9008efdf62072d49cab",
+  "version": "14.7.0",
+  "baseCommit": "99dbf2a735b909164a48942559e8ed996f535035",
   "classification": "routine",
-  "rationale": "14.6.0 builds the BuildProveShip app images for ARM and x86 and joins them under one tag (RRDPLAT-118, owner 4 Dec 2026: the server may be t4g or t3a), and the caller templates pass secrets by name instead of secrets: inherit. Plus the 3 and 4 Dec owner rules (insights, owner-rules). No ESLint rule and no error-level guardrails rule, so it is routine, a minor release for the new deploy behaviour."
+  "rationale": "14.7.0 changes how reusable-terraform.yml gets the owner's approval (RRDPLAT-118, owner 5 Dec 2026): an apply opens an issue and ends, and his approve comment starts a run that applies only the plan he approved, instead of a runner polling for 30 minutes. New optional input approval_issue and action approved; callers copy the new template. No ESLint rule and no error-level guardrails rule, so it is routine, a minor release."
 }
