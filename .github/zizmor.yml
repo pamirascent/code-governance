@@ -5,7 +5,7 @@ rules:
       # local "./" path is the form every tool understands.
       - pr.yml:45
       - pr.yml:60
-      - release.yml:42
+      - release.yml:76
       - copilot-setup-steps.yml:23
   github-env:
     ignore:

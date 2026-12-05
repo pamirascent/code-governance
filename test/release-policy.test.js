@@ -231,8 +231,8 @@ test("publishing never uses a stored publish token; it attests the tarball and p
         s.uses?.startsWith("actions/attest-build-provenance@"),
       ),
   );
-  assert.equal(workflow.permissions.attestations, "write");
-  assert.equal(workflow.permissions.packages, "write");
+  assert.equal(workflow.jobs.publish.permissions.attestations, "write");
+  assert.equal(workflow.jobs.publish.permissions.packages, "write");
   const publish = steps[names.indexOf("Publish to GitHub Packages")];
   assert.match(publish.run, /npm publish/);
   assert.equal(publish.env.NODE_AUTH_TOKEN, "${{ github.token }}");
