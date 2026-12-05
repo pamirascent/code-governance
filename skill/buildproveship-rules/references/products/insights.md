@@ -31,3 +31,6 @@ data. Every number reconciles to its source and shows Verified or Unverified.
 - 2026-12-04: The dashboard builder was first made for one customer's demo; it is now a general BI builder anyone can use.
   Build and prove it on our own Test Management data first (test results, runs, defects, test case review), fed in
   directly with nothing to match. ERP templates come later (RRDSCRUM-1044, RRDSCRUM-1079).
+- 2026-12-05: The owner approved in writing the generic creation screens as Gemini reviewed them: "Check your columns"
+  (cds-map v6) and "Add a chart" (dsd-kpi v6), Dev Design Studio Library put-dsd-kpi-84. A summary or preview panel
+  beside the builder keeps its own height; the breadcrumb is the way back from a setup step (RRDSCRUM-1079).
