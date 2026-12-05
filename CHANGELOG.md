@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Agents push and merge their own PRs (RRDPLAT-191, Rahul, 5 Dec 2026): `AGENTS.md` and `CLAUDE.md` say an agent pushes its own branch and merges its own PR once pre-push `npm run check` passed, never with `--admin`, never to `main`, never with secrets or a local `terraform apply`/`destroy`; the human gate stays only for Prod deploys and Terraform applies, which an agent never approves.
 - Renovate preset (`default.json`): a new `@pamirascent/code-governance` package or shared-workflow tag opens its pin PR in each consumer as soon as it is released, majors included, in the group "code-governance release"; never automerged (RRDPLAT-40, Rahul, 5 Dec 2026). Guard: `scripts/check-renovate-policy.js` (`npm run renovate:check`).
 - `release.yml` tags and publishes this package by itself (RRDPLAT-40, Rahul, 5 Dec 2026: automate the release path, no hand-pushed tags). It runs when a merge to `main` changes `package.json`; a short `version` job stops when `vX.Y.Z` is already tagged, otherwise `publish` runs the checks, creates the tag on the merged commit with the built-in token, then attests, attaches and publishes. "Run workflow" on `main` retries a failed release. Guard: `test/release-auto-tag.test.js`.
 
