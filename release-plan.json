@@ -1,6 +1,6 @@
 {
-  "version": "14.9.2",
-  "baseCommit": "5fcef1eedaff76fc341f1bbbc157b43da180dd4e",
+  "version": "14.10.0",
+  "baseCommit": "6b43d2d73401c0744c92bebfc03ffa7fbb8e1cb5",
   "classification": "routine",
-  "rationale": "14.9.2 fixes reusable-buildproveship-deploy.yml: it waited for the server's deploy command with aws ssm wait command-executed, which gives up after about 100 seconds, so the first UAT deploy of v0.1.0 failed while the stack was still starting (RRDPLAT-118). It now polls the command until it ends, within the command's 900-second limit. Workflow fix and guard test only; a patch release."
+  "rationale": "14.10.0: reusable-buildproveship-deploy.yml places the hosted stack's three nonsecret settings files on the server (central.json and tdm.json from the caller's buildproveship/hosted/settings/<environment>/, features.json from the app's release tag), which the first UAT deploy of v0.1.0 found missing (RRDPLAT-118). Callers add the two files; no ESLint or error-level guardrails rule, so routine, a minor release."
 }

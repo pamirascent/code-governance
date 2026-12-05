@@ -250,6 +250,35 @@ describe("shared callers and reusable workflows", () => {
     assert.match(start?.run ?? "", /InProgress/);
   });
 
+  test("the deploy ships the stack's three settings files with the Compose files (RRDPLAT-118)", () => {
+    const steps =
+      /** @type {{ name?: string; run?: string; with?: Record<string, string> }[]} */ (
+        workflow("reusable-buildproveship-deploy").jobs.deploy.steps
+      );
+    const start = steps.find(
+      (step) => step.name === "Start the stack on the server",
+    );
+    assert.match(
+      start?.run ?? "",
+      /settings\/\$ENVIRONMENT\/central\.json" "\$dir\/settings\/\$ENVIRONMENT\/tdm\.json"/,
+    );
+    assert.match(
+      start?.run ?? "",
+      /app\/config\/features\.\$ENVIRONMENT\.json" "\$dir\/config\/features\.json"/,
+    );
+    assert.match(
+      start?.run ?? "",
+      /compose\.initialize\.yaml stack\.env config \|/,
+    );
+    assert.ok(
+      steps.some(
+        (step) =>
+          step.with?.ref === "refs/tags/${{ inputs.version }}" &&
+          step.with?.["sparse-checkout"] === "config",
+      ),
+    );
+  });
+
   test("UAT and Production deploy the same hosted stack folder; only the settings and profiles differ (RRDPLAT-11)", () => {
     const wf = workflow("reusable-buildproveship-deploy");
     const steps = /** @type {{ name?: string; run?: string }[]} */ (

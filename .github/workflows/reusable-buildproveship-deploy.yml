@@ -184,6 +184,21 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # The app's reviewed feature settings for this environment, from the same release tag as the images.
+      - id: source
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.SOURCE_APP_ID }}
+          private-key: ${{ secrets.SOURCE_APP_PRIVATE_KEY }}
+          owner: buildproveship
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: buildproveship/buildproveship
+          ref: refs/tags/${{ inputs.version }}
+          token: ${{ steps.source.outputs.token }}
+          path: app
+          persist-credentials: false
+          sparse-checkout: config
       - name: Sign in to AWS (OIDC)
         env:
           ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
@@ -201,7 +216,13 @@ jobs:
           # One Compose stack for UAT and Production (RRDPLAT-11); only STACK_ENV and the profiles differ.
           dir="buildproveship/hosted"
           printf '%s\n' "$STACK_ENV" >"$dir/stack.env"
-          stack="$(tar -czf - -C "$dir" compose.yaml compose.initialize.yaml stack.env | base64 -w0)"
+          # The three nonsecret settings files the stack mounts (RRDPLAT-118: the first v0.1.0 deploy found none):
+          # central.json and tdm.json reviewed in the caller's repository per environment, features.json from the
+          # app's release tag. Readable by the containers' user; no secrets in any of them.
+          install -d -m 0755 "$dir/config"
+          install -m 0644 "$dir/settings/$ENVIRONMENT/central.json" "$dir/settings/$ENVIRONMENT/tdm.json" "$dir/config/"
+          install -m 0644 "app/config/features.$ENVIRONMENT.json" "$dir/config/features.json"
+          stack="$(tar -czf - -C "$dir" compose.yaml compose.initialize.yaml stack.env config | base64 -w0)"
           profiles=""; [[ "$ENVIRONMENT" == uat ]] && profiles="uat-mail"
           # The idle and budget stops switch the server off; the deploy switches it back on (owner, 1 Dec 2026).
           read -r id state < <(aws ec2 describe-instances --filters "Name=tag:Name,Values=buildproveship-$ENVIRONMENT-server" \
