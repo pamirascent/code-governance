@@ -49,6 +49,8 @@ review, Actual and Expected in Dark and Light) and the app's browser tests.
   856).
 - 2026-11-29: Cards side by side in a row are the same height, with their actions pinned to the bottom on one line
   (RRDSCRUM-856, 869).
+- 2026-12-05: A summary or preview panel (`<aside>`) beside a form keeps its own height and stays in view while the
+  form scrolls; peer cards in a row still match (owner decision, RRDSCRUM-1079).
 - 2026-12-02: A segmented control has no empty track: its options share the track's width equally (`grid`, one
   column each), or the track hugs the options (`inline-flex`, `width: fit-content`). Never a full-width track with the
   options pressed to the left (RRDSCRUM-963).
