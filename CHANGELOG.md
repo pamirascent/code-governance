@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `release.yml` tags and publishes this package by itself (RRDPLAT-40, Rahul, 5 Dec 2026: automate the release path, no hand-pushed tags). It runs when a merge to `main` changes `package.json`; a short `version` job stops when `vX.Y.Z` is already tagged, otherwise `publish` runs the checks, creates the tag on the merged commit with the built-in token, then attests, attaches and publishes. "Run workflow" on `main` retries a failed release. Guard: `test/release-auto-tag.test.js`.
+
 ## 14.7.0 (2026-12-05)
 
 - `reusable-terraform.yml`: an apply no longer waits on a runner for the owner (RRDPLAT-118, Rahul, 5 Dec 2026, after two 30-minute approval windows for the UAT server passed unseen). `apply` plans, opens an approval issue with the plan and its digest through the caller's `scripts/terraform-approval.sh`, and ends; with no changes it opens nothing. The owner's own `approve` comment on that issue starts the caller again (`issue_comment`), and the new action `approved` reads the request from the issue, plans again and applies only if the new plan's digest equals the approved one; otherwise it closes the issue and asks for a new apply. Comments posted through a GitHub App (an AI agent acting for the owner) do not count. There is no time limit, the job timeout drops from 55 to 25 minutes, the plan file is still never stored, and concurrency is per root at job level. Callers: copy the new `issue_comment` trigger, job `if:` and `approval_issue` input from `templates/workflows/terraform.yml`, and add `scripts/terraform-approval.sh` (continuous-deployment). Guard: `test/thin-workflows.test.js`.

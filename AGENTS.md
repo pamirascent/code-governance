@@ -30,7 +30,7 @@ The check command is `npm run check`; it runs `npm run check:guardrails`, which 
   upgrading.
 - A new error-level rule (ESLint or guardrails) is a major release; a fix or a narrower rule is a minor or patch.
   Measure a new rule against every consumer repo before releasing it, and list the counts in the PR.
-- Release: bump `version`, add a `CHANGELOG.md` entry, merge, push tag `vX.Y.Z` on `main`.
+- Release: bump `version` and add a `CHANGELOG.md` entry in the PR; merging it tags `vX.Y.Z` and publishes (`release.yml`, RRDPLAT-40). Nobody pushes a release tag by hand.
 
 ## Delivery rules
 

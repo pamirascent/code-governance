@@ -274,9 +274,11 @@ by Git, and `main` and checkout-history shorthand are rejected before remote ope
 
 ## Releasing
 
-Bump `version` in `package.json`, add a `CHANGELOG.md` entry, merge, then push a tag `vX.Y.Z` on `main`. The Release
-workflow checks that the tag matches `package.json`, runs `npm run check` and publishes with the workflow's
-`GITHUB_TOKEN`. Use semver: a new error-level rule is a major release.
+Bump `version` in `package.json` and add a `CHANGELOG.md` entry in the pull request, then merge it. The Release
+workflow runs when a merge to `main` changes `package.json`: if `vX.Y.Z` is not tagged yet, it runs `npm run check`,
+creates the tag on the merged commit and publishes with the workflow's `GITHUB_TOKEN`. Nobody pushes a release tag by
+hand (RRDPLAT-40). If a release fails, fix the cause and use "Run workflow" on `main`. Use semver: a new error-level
+rule is a major release.
 
 ## Licence
 

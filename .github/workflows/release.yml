@@ -1,21 +1,57 @@
-# Publishes @pamirascent/code-governance to GitHub Packages when a vX.Y.Z tag is pushed.
-# The tag must match package.json "version".
+# Publishes @pamirascent/code-governance to GitHub Packages when a merge to main raises package.json "version"
+# (RRDPLAT-40, owner decision 5 Dec 2026: no hand-pushed release tags). The `version` job reads the version and stops
+# when its tag already exists, so a merge that does not bump it costs one short job. `publish` runs the checks, then
+# creates the tag vX.Y.Z on the merged commit, then attests, attaches and publishes. Re-run a failed release with
+# "Run workflow" on main.
 name: Release
 on:
   push:
-    tags: ["v*.*.*"]
+    branches: [main]
+    paths: [package.json]
+  workflow_dispatch:
 permissions:
-  contents: write # attach the tarball to the Release
-  id-token: write # sign the build attestation
-  attestations: write
-  packages: write # publish with the built-in token; no stored publish credential
+  contents: read
 concurrency:
   group: release
   cancel-in-progress: false
 jobs:
+  version:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    outputs:
+      tag: ${{ steps.untagged.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-tags: true # the release tags come with the checkout, so the step below needs no network call
+          sparse-checkout: package.json
+          sparse-checkout-cone-mode: false
+      - name: Untagged version
+        id: untagged
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="v$(jq -r .version package.json)"
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::package.json version $tag is not X.Y.Z"; exit 1; }
+          if git rev-parse -q --verify "refs/tags/$tag" > /dev/null; then
+            echo "$tag is already released; nothing to publish"
+            tag=""
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
   publish:
+    needs: version
+    if: needs.version.outputs.tag != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    permissions:
+      contents: write # create the tag and attach the tarball to the Release
+      id-token: write # sign the build attestation
+      attestations: write
+      packages: write # publish with the built-in token; no stored publish credential
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -34,8 +70,6 @@ jobs:
           package-manager-cache: false
           registry-url: https://npm.pkg.github.com
           scope: "@pamirascent"
-      - name: Tag matches package.json version
-        run: test "v$(node -p 'require("./package.json").version')" = "$GITHUB_REF_NAME"
       - name: Install dependencies
         run: npm ci
       # test/hooks.test.js runs the real pre-commit hook, which needs gitleaks.
@@ -45,11 +79,17 @@ jobs:
       - name: The tag is the newest release
         run: |
           set -euo pipefail
-          version="${GITHUB_REF_NAME#"v"}"
+          version="${TAG#"v"}"
           newest="$(git tag -l "v*" | sed "s|^v||" | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1 || true)"
-          [[ -z "$newest" || "$(printf '%s\n%s\n' "$newest" "$version" | sort -V | tail -1)" == "$version" ]] || { echo "::error::v$newest is already released, so $GITHUB_REF_NAME would go backwards"; exit 1; }
+          [[ -z "$newest" || "$(printf '%s\n%s\n' "$newest" "$version" | sort -V | tail -1)" == "$version" ]] || { echo "::error::v$newest is already released, so $TAG would go backwards"; exit 1; }
       - name: Checks
         run: npm run release:check && npm run check
+      # Only after the checks pass. A tag never moves (the "release tags" ruleset), so it is created once, on the
+      # merged commit, with the built-in token: no person and no stored credential pushes it.
+      - name: Create the release tag
+        run: gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$(git rev-parse HEAD)" --silent
+        env:
+          GH_TOKEN: ${{ github.token }}
       # The package is owned by pamirascent, so this repo's built-in GITHUB_TOKEN (packages: write) publishes it: no stored
       # publish token and no relay. The tarball is packed once, attested, attached to the Release and published from the
       # same file, so the attestation covers exactly what was published.
@@ -59,7 +99,7 @@ jobs:
         with:
           subject-path: ${{ runner.temp }}/package/*.tgz
       - name: Attach the tarball to the Release
-        run: gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP"/package/*.tgz --verify-tag --title "$GITHUB_REF_NAME" --notes "Published to GitHub Packages as @pamirascent/code-governance."
+        run: gh release create "$TAG" "$RUNNER_TEMP"/package/*.tgz --verify-tag --title "$TAG" --notes "Published to GitHub Packages as @pamirascent/code-governance."
         env:
           GH_TOKEN: ${{ github.token }}
       - name: Publish to GitHub Packages
