@@ -1,6 +1,6 @@
 {
-  "version": "14.5.1",
-  "baseCommit": "6d5920dc704b0ebf31aed2d2b1f8d47dc80a4413",
+  "version": "14.6.0",
+  "baseCommit": "254a578f6b247aa63b22b9008efdf62072d49cab",
   "classification": "routine",
-  "rationale": "14.5.1 ships rules only: the design rules from the Google AI Mode review of every Dev screen in Dark mode (RRDSCRUM-964 to 979), including the owner's Account menu split (RRDSCRUM-978). No ESLint rule and no error-level guardrails rule, so it is routine, a patch release."
+  "rationale": "14.6.0 builds the BuildProveShip app images for ARM and x86 and joins them under one tag (RRDPLAT-118, owner 4 Dec 2026: the server may be t4g or t3a), and the caller templates pass secrets by name instead of secrets: inherit. Plus the 3 and 4 Dec owner rules (insights, owner-rules). No ESLint rule and no error-level guardrails rule, so it is routine, a minor release for the new deploy behaviour."
 }

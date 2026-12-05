@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 14.6.0 (2026-12-05)
 
 - `reusable-buildproveship-deploy.yml` builds the app images natively on an ARM and an x86 runner and joins them under the version tag (RRDPLAT-118, owner, 4 Dec 2026: the server is whichever of t4g ARM or t3a x86 AWS has capacity for, after AWS refused t4g.micro in Mumbai from 30 Nov to 4 Dec). A version already pushed for one architecture only is refused: release a new version. The deploy job now needs the new `images` job. Guard: `test/thin-workflows.test.js`.
 - Caller templates pass each secret by name instead of `secrets: inherit`, which passes nothing to a reusable workflow in another organization (4 Dec 2026: the UAT Terraform run got an empty `SOURCE_APP_ID`). Callers: copy the `secrets:` block from `templates/workflows/`. Guard: `test/thin-workflows.test.js`.
