@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Renovate preset (`default.json`): a new `@pamirascent/code-governance` package or shared-workflow tag opens its pin PR in each consumer as soon as it is released, majors included, in the group "code-governance release"; never automerged (RRDPLAT-40, Rahul, 5 Dec 2026). Guard: `scripts/check-renovate-policy.js` (`npm run renovate:check`).
 - `release.yml` tags and publishes this package by itself (RRDPLAT-40, Rahul, 5 Dec 2026: automate the release path, no hand-pushed tags). It runs when a merge to `main` changes `package.json`; a short `version` job stops when `vX.Y.Z` is already tagged, otherwise `publish` runs the checks, creates the tag on the merged commit with the built-in token, then attests, attaches and publishes. "Run workflow" on `main` retries a failed release. Guard: `test/release-auto-tag.test.js`.
 
 ## 14.7.0 (2026-12-05)

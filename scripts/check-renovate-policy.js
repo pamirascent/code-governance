@@ -112,6 +112,29 @@ for (const { manager, depType, currentValue, newVersion } of runtimeCases) {
     `node ${currentValue} still covers ${newVersion}`,
   );
 }
+// Our own releases (RRDPLAT-40): the package and the shared-workflow tag open their pin PR at once, never automerged.
+for (const [manager, datasource, name] of [
+  ["npm", "npm", "@pamirascent/code-governance"],
+  ["github-actions", "github-tags", "pamirascent/code-governance"],
+]) {
+  for (const updateType of ["patch", "minor", "major", "digest"]) {
+    const effective = await applyPackageRules({
+      ...config,
+      depName: name,
+      packageName: name,
+      depType: manager === "npm" ? "devDependencies" : "action",
+      manager,
+      datasource,
+      updateType,
+    });
+    const where = `${name} (${manager}, ${updateType})`;
+    assert.equal(effective.groupName, "code-governance release", where);
+    assert.deepEqual(effective.schedule, ["at any time"], where);
+    assert.equal(effective.minimumReleaseAge, null, where);
+    assert.equal(effective.automerge, false, where);
+    assert.equal(effective.dependencyDashboardApproval, false, where);
+  }
+}
 console.log(
-  "Renovate policy: internal caret ranges and external pins pass the actual guardrails (18 cases); Node.js runtime ranges stay ranges (3 cases).",
+  "Renovate policy: internal caret ranges and external pins pass the actual guardrails (18 cases); Node.js runtime ranges stay ranges (3 cases); code-governance releases open their pin PR at once (8 cases).",
 );

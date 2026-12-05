@@ -85,7 +85,7 @@ output stay in each repo because they differ by runtime.
 ```
 
 Monthly (first Monday of the month before 06:00 Hong Kong time), never automerged: check each PR out on the Mac and run `npm run check` before merging. 3-day minimum release age, pinned versions and action digests, grouped
-non-major dev updates, one group for lint/format/typecheck tooling, security updates weekly (Monday, never automerged). `@buildproveship/ui-web` and `@buildproveship/tokens` get their own PR at any time and never automerge (check the PR out on the Mac and run `npm run check` before merging), so an app does not fall behind the design system. Renovate needs the
+non-major dev updates, one group for lint/format/typecheck tooling, security updates weekly (Monday, never automerged). `@buildproveship/ui-web` and `@buildproveship/tokens` get their own PR at any time and never automerge (check the PR out on the Mac and run `npm run check` before merging), so an app does not fall behind the design system. A new `@pamirascent/code-governance` release (package or shared-workflow tag) also opens its own pin PR at once, majors included, and never automerges (RRDPLAT-40). Renovate needs the
 [Renovate GitHub App](https://github.com/apps/renovate) installed on the `buildproveship` organisation.
 
 ## Local quality gates
