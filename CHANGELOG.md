@@ -1,5 +1,9 @@
 # Changelog
 
+## 14.10.0 (2026-12-05)
+
+- `reusable-buildproveship-deploy.yml` places the hosted stack's three nonsecret settings files on the server: `central.json` and `tdm.json` from the caller's `buildproveship/hosted/settings/<environment>/`, and `features.json` from the app's `config/features.<environment>.json` at the release tag (sparse checkout with the source app token). The first UAT deploy of v0.1.0 stopped with "bind source path does not exist: /opt/buildproveship/config/central.json" (RRDPLAT-118). Callers: add the two files per environment. Guard: `test/thin-workflows.test.js`.
+
 ## 14.9.2 (2026-12-05)
 
 - `reusable-buildproveship-deploy.yml`: wait for the server's deploy command by polling its status until it ends (up to its 900-second limit) instead of `aws ssm wait command-executed`, which gives up after about 100 seconds; the first UAT deploy of v0.1.0 failed with "Max attempts exceeded" while the stack was still starting (RRDPLAT-118). Guard: `test/thin-workflows.test.js`.
