@@ -1,5 +1,9 @@
 # Changelog
 
+## 14.11.0 (2026-12-06)
+
+- `reusable-buildproveship-deploy.yml` checks the sign-in setup before it starts the stack (RRDPLAT-197, Rahul, 6 Dec 2026: every bug we hit must never reach him or a customer again). The new step "Check the sign-in setup" runs the caller's `scripts/check-sign-in-setup.sh` on `STACK_ENV`. That script confirms that the Cognito pool's token trigger adds the app's scopes for the app's own client, and the deploy stops when it doesn't. UAT's trigger had no client ID, so every sign-in ended in "We couldn't reach" after a correct password. Callers: add the script (continuous-deployment); the deploy role needs read-only `cognito-idp:DescribeUserPool` and `lambda:GetFunctionConfiguration` on the trigger (cloud-platform `modules/deploy-access`). Guard: `test/thin-workflows.test.js`.
+
 ## 14.10.0 (2026-12-05)
 
 - `reusable-buildproveship-deploy.yml` places the hosted stack's three nonsecret settings files on the server: `central.json` and `tdm.json` from the caller's `buildproveship/hosted/settings/<environment>/`, and `features.json` from the app's `config/features.<environment>.json` at the release tag (sparse checkout with the source app token). The first UAT deploy of v0.1.0 stopped with "bind source path does not exist: /opt/buildproveship/config/central.json" (RRDPLAT-118). Callers: add the two files per environment. Guard: `test/thin-workflows.test.js`.

@@ -1,6 +1,6 @@
 {
-  "version": "14.10.0",
-  "baseCommit": "6b43d2d73401c0744c92bebfc03ffa7fbb8e1cb5",
+  "version": "14.11.0",
+  "baseCommit": "54c7842296275b612025b81d2d4f191b779fb409",
   "classification": "routine",
-  "rationale": "14.10.0: reusable-buildproveship-deploy.yml places the hosted stack's three nonsecret settings files on the server (central.json and tdm.json from the caller's buildproveship/hosted/settings/<environment>/, features.json from the app's release tag), which the first UAT deploy of v0.1.0 found missing (RRDPLAT-118). Callers add the two files; no ESLint or error-level guardrails rule, so routine, a minor release."
+  "rationale": "14.11.0: reusable-buildproveship-deploy.yml checks the sign-in setup (the caller's scripts/check-sign-in-setup.sh) before it starts the stack, after UAT's token trigger with no client broke every sign-in (RRDPLAT-197). Callers add the script and a read-only deploy-role grant; no ESLint or error-level guardrails rule, so routine, a minor release."
 }
