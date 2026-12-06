@@ -29,3 +29,5 @@ Test cases (drafts, sources, review and approval), test libraries and the owner'
   Fixed in release comes later (RRDSCRUM-1091).
 - 2026-12-06: Picking a defect's Found in release is optional when the run named none. The defect saves without one
   and dashboards show it under No release until someone sets it (RRDSCRUM-1091).
+- 2026-12-06: The Author a test case form states its limits: the release name is up to 32 characters, and a
+  failed run is retried 0 to 3 times, 1 by default (owner decision, RRDSCRUM-1108).
