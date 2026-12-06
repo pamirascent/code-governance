@@ -278,3 +278,55 @@ jobs:
           status="$(aws ssm get-command-invocation --command-id "$command_id" --instance-id "$id" --query Status --output text)"
           [[ "$status" == Success ]]
           rm -f "$dir/stack.env"
+  # The website's four public pages in a real browser once the stack runs (RRDSCRUM-1132): the landing page, the
+  # sample proof, Sign in and Sign up, in Light and Dark, signed out. UAT showed a Sign in card at full width, a grey
+  # heading and the workspace's capability notice above the page, and an earlier deploy that ran out of disk kept
+  # serving the old page; this job fails the deploy on any of them. It runs the app's own `npm run smoke:website` from
+  # the release tag against the environment's public origin, reads only public pages and signs in to nothing. A tag
+  # from before the script (a rollback) skips with a notice.
+  website:
+    needs: deploy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: ${{ inputs.environment }}
+    steps:
+      - id: source
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.SOURCE_APP_ID }}
+          private-key: ${{ secrets.SOURCE_APP_PRIVATE_KEY }}
+          owner: buildproveship
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: buildproveship/buildproveship
+          ref: refs/tags/${{ inputs.version }}
+          token: ${{ steps.source.outputs.token }}
+          path: app
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          registry-url: https://npm.pkg.github.com
+          scope: "@buildproveship"
+      - name: Check the public pages
+        working-directory: app
+        env:
+          NODE_AUTH_TOKEN: ${{ github.token }}
+          STACK_ENV: ${{ vars.STACK_ENV }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if ! jq -e '.scripts["smoke:website"]' package.json >/dev/null; then
+            echo "::notice::$VERSION has no website check (npm run smoke:website); skipped"
+            exit 0
+          fi
+          origin="$(printf '%s\n' "$STACK_ENV" | sed -n 's/^BPS_PUBLIC_ORIGIN=//p' | tail -n 1 | tr -d "\"'")"
+          [[ "$origin" =~ ^https://[^/]+$ ]] || { echo "::error::STACK_ENV has no BPS_PUBLIC_ORIGIN such as https://uat.example.com"; exit 1; }
+          # The stack has just started: wait up to 3 minutes for the site to answer before checking it.
+          for _ in $(seq 1 36); do
+            curl -fsS -o /dev/null "$origin/" && break
+            sleep 5
+          done
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          npm run smoke:website -- "$origin"

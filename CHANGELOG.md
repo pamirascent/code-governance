@@ -1,5 +1,9 @@
 # Changelog
 
+## 14.13.0 (2026-12-06)
+
+- `reusable-buildproveship-deploy.yml` checks the website's four public pages after every deploy (RRDSCRUM-1132, Rahul, 6 Dec 2026: fix the Sign in and Sign up bugs on UAT and add an after-deploy check). The new job `website` runs once the stack has started. It runs the app's own `npm run smoke:website` from the release tag against `BPS_PUBLIC_ORIGIN` in `STACK_ENV`, in a real browser, signed out, in Light and Dark. It checks the landing page, the sample proof, Sign in and Sign up: each heading, the brand mark and its contrast, no capability notice, and the 440px card headed in the website ink. UAT showed a full-width card, a grey heading and the workspace's notice above Sign in, and a deploy that ran out of disk kept serving the old page. A release tag from before the script (a rollback) skips with a notice. Callers: none to change; the job uses the existing source app secrets and `STACK_ENV`. Guard: `test/thin-workflows.test.js`.
+
 ## 14.12.0 (2026-12-06)
 
 - One `npm run check` at a time per machine (RRDPLAT-211). Pre-push and `buildproveship-hooks verify` take a machine-wide lock (`~/.cache/bps-check.lock`); a second check waits (up to 90 min) and says what it waits for, a lock left by a process that is gone is taken over, and a check's own nested pushes do not wait on it. Several agent sessions checking at once had driven the owner's Mac to load 70, so pushes of sound code failed on test timeouts. Code-quality skill: agents run checks with `npx buildproveship-hooks verify`. Guard: `test/check-lock.test.js`.
