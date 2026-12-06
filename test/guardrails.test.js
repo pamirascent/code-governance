@@ -525,12 +525,13 @@ describe("buildproveship-guardrails rules", () => {
   test("readme-dated-history: dated headings, status lines and ticket headings", async () => {
     const hits = await rulesHit({
       "README.md":
-        "# RRDPLAT-34 local stack\n\n## Usage\n\n## Migration status — 15 November 2026\n\nStatus as of 2026-11-12: green\n\n## Install\n",
+        "# RRDPLAT-34 local stack\n\n## Usage\n\n## Migration status — 15 November 2026\n\nStatus as of 2026-11-12: green\n\n## Install\n\n## BPSDS-12 library\n",
     });
     assert.deepEqual(hits, [
       "readme-dated-history README.md:1",
       "readme-dated-history README.md:5",
       "readme-dated-history README.md:7",
+      "readme-dated-history README.md:11",
     ]);
   });
 

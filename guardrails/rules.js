@@ -764,7 +764,7 @@ function readmeHistory(repo) {
       },
       {
         rule: "readme-dated-history",
-        pattern: /^#{1,6} .*\b(?:RRD[A-Z]*|RRDSCRUM|RRDPLAT|RRDMOBILE)-\d+\b/,
+        pattern: /^#{1,6} .*\b(?:RRD|BPS)[A-Z]*-\d+\b/,
         message:
           "ticket heading in a README: move ticket history to CHANGELOG.md or docs/history/ and name the section for what the code does",
       },

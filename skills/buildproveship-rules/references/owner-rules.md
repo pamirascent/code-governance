@@ -126,6 +126,11 @@ for the owner (RRDPLAT-210).
   clients) or `product-platform` (CI, infrastructure, repos, brand, agents; cross-cutting). Work that also touches
   other products adds an `also-<product>` label for each, for example `also-jira-app`. Never invent another product
   label; ask the owner first. The "Open tickets with no product" filter must stay empty.
+- 2026-12-06: Each product has its own Jira space; create a ticket in its product's space (RRDPLAT-218). Portal
+  `RRDSCRUM`, Platform `RRDPLAT`, Test Management `RRDTM`, Test Data `RRDTDM`, Insights `RRDINS`, Design Studio `BPSDS`,
+  Runs and Evidence `BPSRUN`, Jira App `BPSJIRA`, QA Community `BPSCOM`, Code Quality `BPSCQ`, Custom Apps `BPSAPP`,
+  Visual Testing `BPSVT`. The product label stays. Open tickets moved on 6 Dec 2026 and their old keys redirect; the
+  old-to-new key map is in Confluence (RRDOCS). Done tickets stay in their old space as history.
 
 ## Brand and wording
 
