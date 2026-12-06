@@ -261,6 +261,24 @@ describe("shared callers and reusable workflows", () => {
     assert.match(steps[check]?.run ?? "", /scripts\/check-sign-in-setup\.sh/);
   });
 
+  test("after the stack starts, the deploy checks the website's public pages with the app's own script at the release tag (RRDSCRUM-1132)", () => {
+    const wf = workflow("reusable-buildproveship-deploy");
+    const job =
+      /** @type {{ needs?: string; environment?: string; steps: { name?: string; run?: string; with?: Record<string, string> }[] }} */ (
+        wf.jobs.website
+      );
+    assert.equal(job.needs, "deploy");
+    const checkout = job.steps.find(
+      (step) => step.with?.repository === "buildproveship/buildproveship",
+    );
+    assert.equal(checkout?.with?.ref, "refs/tags/${{ inputs.version }}");
+    const check = job.steps.find(
+      (step) => step.name === "Check the public pages",
+    );
+    assert.match(check?.run ?? "", /BPS_PUBLIC_ORIGIN/);
+    assert.match(check?.run ?? "", /npm run smoke:website -- "\$origin"/);
+  });
+
   test("the deploy ships the stack's three settings files with the Compose files (RRDPLAT-118)", () => {
     const steps =
       /** @type {{ name?: string; run?: string; with?: Record<string, string> }[]} */ (

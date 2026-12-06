@@ -1,6 +1,6 @@
 {
-  "version": "14.12.0",
-  "baseCommit": "1e82f7eb0fd375a4730e59428deaef006a54dff8",
+  "version": "14.13.0",
+  "baseCommit": "24486cc98376468af7c59e371d1645e187d75184",
   "classification": "routine",
-  "rationale": "14.12.0: pre-push and buildproveship-hooks verify take a machine-wide lock so one npm run check runs at a time (RRDPLAT-211); no ESLint or error-level guardrails rule, so routine, a minor release."
+  "rationale": "14.13.0: the BuildProveShip deploy checks the website's four public pages after the stack starts, with the app's own npm run smoke:website (RRDSCRUM-1132); a new deploy job, no ESLint or error-level guardrails rule, so routine, a minor release."
 }
