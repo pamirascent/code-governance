@@ -28,9 +28,12 @@ test("packed lint-staged export preserves root and nested ownership through real
   env.PATH = `${source}/node_modules/.bin:${env.PATH}`;
   const results = [];
   try {
+    // `npm pack` runs `prepare` (the hook installer) in this checkout; packing must not touch the developer's own
+    // hook setup, and the installer refuses on a machine with a global core.hooksPath (RRDPLAT-211).
     const pack = spawnSync("npm", ["pack", "--pack-destination", base], {
       cwd: source,
       encoding: "utf8",
+      env: { ...process.env, HUSKY: "0" },
     });
     assert.equal(pack.status, 0, pack.stdout + pack.stderr);
     const archive = readdirSync(base).find((name) => name.endsWith(".tgz"));
