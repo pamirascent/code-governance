@@ -382,6 +382,13 @@ marked ones (`authRuleFindings`) and warns customers as they edit; the app's bro
   states are drawn before approval, and Design Studio previews Normal and Stress (RRDSCRUM-739).
 - 2026-11-28: Long lists have search, filters, sort, paging and a total; titles truncate cleanly. Every empty state
   names the next action and offers it, visible in Dark and Light (RRDSCRUM-782).
+- 2026-12-06: A label beside a value (a meter, a stat, a key and value row) keeps its whole words: the value wraps or
+  moves under it, and the label never shrinks to one letter per line. Nothing inside a card reaches past its edge: a
+  card's content column is at most the card's width, and a long chip or version name is cut with an ellipsis and read
+  whole on hover. Test it with the longest real value, counts in the thousands, in Dark and Light. Guard: ui-web Meter
+  stylesheet test and Design Studio `overview-status-browser.e2e.test.ts` (RRDSCRUM-1085).
+- 2026-12-06: The sample company in code, tests, designs and Dev data is "Pamir Ascent Pvt Limited"; the retired
+  sample names never come back, in stored Dev data either (RRDSCRUM-1104, RRDSCRUM-1085 follow-up).
 
 ## Themes
 
