@@ -38,3 +38,14 @@ data. Every number reconciles to its source and shows Verified or Unverified.
 - 2026-12-05: The owner approved in writing the generic creation screens as Gemini reviewed them: "Check your columns"
   (cds-map v6) and "Add a chart" (dsd-kpi v6), Dev Design Studio Library put-dsd-kpi-84. A summary or preview panel
   beside the builder keeps its own height; the breadcrumb is the way back from a setup step (RRDSCRUM-1079).
+- 2026-12-06: The owner approved four QA catalog KPIs for the Test Management templates (RRDSCRUM-1090), one card
+  each, all version 1:
+  - "Open defects" (open-defects) counts defects whose status is Open, by the date they were raised.
+  - "Slowest features" (slowest-features) is the average duration in seconds of each feature's results (latest attempt
+    per CI run), slowest first, top 10, with results that have no duration left out.
+  - "Test cases by review status" (test-cases-by-review-status) counts current cases at their latest revision, Reviewed
+    or Not reviewed, with obsolete cases left out.
+  - "Cases not run in the newest release" (cases-not-run) counts current cases with no result from the newest release a
+    CI upload named, never-run cases included. Checking an older or picked release is not in version 1.
+    "Defects found" over the Defects feed counts every defect raised. "Open defects by feature" waits until defects carry
+    a feature.
