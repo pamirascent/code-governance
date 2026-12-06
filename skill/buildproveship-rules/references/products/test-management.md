@@ -27,3 +27,5 @@ Test cases (drafts, sources, review and approval), test libraries and the owner'
 - 2026-12-05: A defect counts against its Found in release, filled from the run it came from, else picked from the
   known release names; never free text, never the Build field. The form change is designed in Design Studio first;
   Fixed in release comes later (RRDSCRUM-1091).
+- 2026-12-06: Picking a defect's Found in release is optional when the run named none. The defect saves without one
+  and dashboards show it under No release until someone sets it (RRDSCRUM-1091).
