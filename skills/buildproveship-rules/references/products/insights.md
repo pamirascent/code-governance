@@ -49,3 +49,12 @@ data. Every number reconciles to its source and shows Verified or Unverified.
     CI upload named, never-run cases included. Checking an older or picked release is not in version 1.
     "Defects found" over the Defects feed counts every defect raised. "Open defects by feature" waits until defects carry
     a feature.
+
+## Temporary exceptions and deferred scope
+
+Each entry is a deliberate gap between a design and the code. Do not "fix" it; delete the entry in the ticket that
+closes it (owner, 6 Dec 2026, after consulting Gemini).
+
+- 2026-12-06: **Defects template card:** shows 2 charts, "Defects found per release" and "Open defects by
+  severity". Do not add the third designed chart, "Open defects by feature", until defects carry a feature. Exit:
+  RRDSCRUM-1112, whose done list deletes this entry. (Owner card "Two charts for now", RRDSCRUM-1079.)
