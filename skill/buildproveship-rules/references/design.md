@@ -154,6 +154,8 @@ review, Actual and Expected in Dark and Light) and the app's browser tests.
   unresolved"), owner-review remark or placeholder status badge ("Policy pending") appears in a screen. A status
   message states the real state and the next action ("We couldn't confirm the save." with Retry). Gate:
   `internal-note-on-screen` in buildproveship `design-lint/review-rules.ts` (Gemini review, RRDSCRUM-1108, 1109).
+- 2026-12-06: No approval note ("Approved by Rahul on …", "Not in any approved design") or Jira key appears in a
+  screen. Gates: `internal-note-on-screen`, `design-note-on-screen` (Gemini review, RRDSCRUM-1166).
 
 ## Actions
 
@@ -224,6 +226,12 @@ case, as Google's target draws it (owner, 2 Dec 2026: Google's target mockups wi
 - 2026-12-06: An access-denied or error state is never a dead end: it offers a way back ("Back to test cases") and,
   where it helps, Request access. It hides the page actions the person cannot use (Create, Import) and the details it
   says are hidden (title, path, owner, breadcrumbs). Gate: `dead-end-state` (Gemini review, RRDSCRUM-1107, 1109).
+- 2026-12-06: A state's own name ("Denied", "Stale", "Uncertain") is never shown as a label above its heading; the
+  heading says what happened. Gate: `state-name-eyebrow` (Gemini review, RRDSCRUM-1166).
+- 2026-12-06: A loading state always shows a spinner, progress bar or a skeleton that mirrors the loaded layout; it is
+  never a blank page. Gate: `blank-loading-state` (Gemini review, RRDSCRUM-1166).
+- 2026-12-06: Every part of a state describes the record that state shows: a footer or summary never names another
+  run or another count. Gate: `run-id-mismatch` (Gemini review, RRDSCRUM-1166).
 - 2026-12-02: "We couldn't reach …" means a request failed to reach us, nothing else. A step that stops before any
   request, or a server refusal, says what actually happened, and its Retry sends the request again (RRDSCRUM-961).
 - 2026-11-29: Never stack two full-width callouts; a second message is a quiet one-line note with its icon
