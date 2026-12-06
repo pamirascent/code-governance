@@ -203,6 +203,17 @@ jobs:
         env:
           ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
         run: scripts/aws-oidc-login.sh "$ROLE_ARN" "deploy-${{ github.run_id }}" ap-south-1
+      # Stops the deploy before it changes anything when sign-in cannot work: the pool's token trigger must add the
+      # app's scopes for the app's own client (RRDPLAT-197: UAT's trigger had no client, and every sign-in failed).
+      # Read only; the caller's scripts/check-sign-in-setup.sh decides.
+      - name: Check the sign-in setup
+        env:
+          STACK_ENV: ${{ vars.STACK_ENV }}
+        run: |
+          set -euo pipefail
+          env_file="$(mktemp)"
+          printf '%s\n' "$STACK_ENV" >"$env_file"
+          bash scripts/check-sign-in-setup.sh "$env_file"
       # stack.env holds only nonsecret settings (origins, pool and client ids, table names), kept as the environment
       # variable STACK_ENV; secrets stay in SSM and are read by the app with the instance role.
       - name: Start the stack on the server

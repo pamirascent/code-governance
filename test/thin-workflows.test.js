@@ -250,6 +250,17 @@ describe("shared callers and reusable workflows", () => {
     assert.match(start?.run ?? "", /InProgress/);
   });
 
+  test("the deploy checks the sign-in setup before it starts the stack (RRDPLAT-197)", () => {
+    const steps = /** @type {{ name?: string; run?: string }[]} */ (
+      workflow("reusable-buildproveship-deploy").jobs.deploy.steps
+    );
+    const names = steps.map((step) => step.name);
+    const check = names.indexOf("Check the sign-in setup");
+    assert.ok(check > names.indexOf("Sign in to AWS (OIDC)"));
+    assert.ok(check < names.indexOf("Start the stack on the server"));
+    assert.match(steps[check]?.run ?? "", /scripts\/check-sign-in-setup\.sh/);
+  });
+
   test("the deploy ships the stack's three settings files with the Compose files (RRDPLAT-118)", () => {
     const steps =
       /** @type {{ name?: string; run?: string; with?: Record<string, string> }[]} */ (
