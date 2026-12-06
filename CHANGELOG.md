@@ -1,5 +1,9 @@
 # Changelog
 
+## 14.14.0 (2026-12-06)
+
+- Jira has one space per product (RRDPLAT-218, Rahul, 6 Dec 2026). The README ticket-heading guard (`readme-dated-history`) now also catches the new `BPS*` keys (`BPSDS`, `BPSRUN`, `BPSJIRA`, `BPSCOM`, `BPSCQ`, `BPSAPP`, `BPSVT`), not only `RRD*` ones. The owner rules' "Jira tickets" section names each product's space. Consumer counts: the new keys were created today, so no consumer README has a heading with one. Guard: `test/guardrails.test.js`.
+
 ## 14.13.0 (2026-12-06)
 
 - `reusable-buildproveship-deploy.yml` checks the website's four public pages after every deploy (RRDSCRUM-1132, Rahul, 6 Dec 2026: fix the Sign in and Sign up bugs on UAT and add an after-deploy check). The new job `website` runs once the stack has started. It runs the app's own `npm run smoke:website` from the release tag against `BPS_PUBLIC_ORIGIN` in `STACK_ENV`, in a real browser, signed out, in Light and Dark. It checks the landing page, the sample proof, Sign in and Sign up: each heading, the brand mark and its contrast, no capability notice, and the 440px card headed in the website ink. UAT showed a full-width card, a grey heading and the workspace's notice above Sign in, and a deploy that ran out of disk kept serving the old page. A release tag from before the script (a rollback) skips with a notice. Callers: none to change; the job uses the existing source app secrets and `STACK_ENV`. Guard: `test/thin-workflows.test.js`.
