@@ -64,6 +64,10 @@ or Wix without Jira or technical knowledge.
 - 2026-12-02: Design Studio pages follow Google's high-fidelity mockups (owner standing decision; only WCAG AA may
   darken a colour, keeping its hue); our logo, top bar and left nav never change. A replaced look stays as a named
   alternative, nothing deleted (RRDSCRUM-1030 to 1038).
+- 2026-12-06: A start-up migration of saved versions (such as the bps- rename) copies only what keeps the current
+  screens drawn correctly, never every version a wider "in use" list finds, so it always fits the 100-per-kind limit.
+  Before its PR merges it is dry-run on a VACUUM INTO copy of the real Dev store, and a refusal names its counts
+  (RRDSCRUM-1169, after a Dev start was blocked by 27 needless successors).
 
 ## Where things are
 
