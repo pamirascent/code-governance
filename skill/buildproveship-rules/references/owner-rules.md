@@ -86,6 +86,36 @@ apply` or `destroy`. The one-tap human gate stays only for Prod deploys and Terr
   check's window sizes and zoom. Approving a design makes it the baseline; only the design owner accepts a difference,
   never an agent. The same applies to customers' designs (RRDSCRUM-836).
 
+## Official SDKs and libraries
+
+Applies to every agent. The guards that enforce these rules, and which rules also go into the rules the product
+gives customers' coding agents, are proposed in `docs/official-sdk-guards.md` in pamirascent/code-governance and wait
+for the owner (RRDPLAT-210).
+
+- 2026-12-06: Always use the official SDK, library or supported method; never custom code for a job one already does.
+  Before writing a client, parser, auth flow, crypto envelope, router, wait loop or digest, name in the PR the official
+  option you checked. Custom code found doing such a job is logged as a Bug for repair, with a guard (owner,
+  RRDPLAT-210).
+- 2026-12-06: Cloud and code-host APIs go through their SDKs (AWS SDK v3 / boto3, Octokit), never `aws`, `gh`, `az`
+  or `gcloud` run from application code (RRDSCRUM-1120, RRDPLAT-205, RRDPLAT-209).
+- 2026-12-06: Sign-in uses a certified library: Amplify Auth or `openid-client` for OAuth, PKCE and OIDC; Cognito
+  tokens are verified with `aws-jwt-verify`, other JWTs with `jose`. Never hand-build an authorize URL, token
+  request, PKCE challenge, claim check or token decode (RRDSCRUM-1121, RRDSCRUM-1122).
+- 2026-12-06: One client per external API, from the vendor's SDK or generated from the vendor's own OpenAPI spec, with
+  the SDK's own retry and rate-limit handling; webhooks are verified with the vendor's package (RRDSCRUM-363,
+  RRDSCRUM-1123).
+- 2026-12-06: Inputs are validated against the contract (OpenAPI with Ajv) or a zod schema, never with hand-written
+  key lists and `typeof` chains (RRDSCRUM-1124).
+- 2026-12-06: Formats are parsed with a maintained library (`csv-parse`, `yaml`, `@cucumber/gherkin`,
+  `@atlaskit/adf-utils`), never a hand-written parser (RRDPLAT-205, RRDSCRUM-1123).
+- 2026-12-06: Web pages route through `react-router`, never hand-written `hashchange` listeners (RRDSCRUM-1125).
+- 2026-12-06: Browser tests wait with Playwright's auto-waiting, web-first assertions, `expect.poll`, `toPass` and
+  `page.clock`, never `waitForTimeout`, sleeps or hand poll loops (RRDPLAT-206).
+- 2026-12-06: A digest of structured data uses RFC 8785 canonical JSON (`canonicalDigest` from test-management, or
+  `canonicalize`), never `JSON.stringify` of an object or a hand-written canonicaliser (RRDPLAT-207).
+- 2026-12-06: Encryption uses a standard envelope (jose JWE, or AWS KMS), never a hand-composed cipher format
+  (RRDTDM-42).
+
 ## Jira tickets
 
 - 2026-11-29: Every Jira ticket (RRDSCRUM, RRDTM, RRDTDM, RRDINS, BPS, RRDPLAT, RRDAPI, RRDWEB, RRDMOBILE, RRDPT)
