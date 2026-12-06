@@ -168,6 +168,10 @@ their one source: repos point here and never restate them.
       Two dots, or `origin/main HEAD`, count main's newer commits as yours (`diff-without-merge-base`).
     - Before you push, run the repo's check command once (named in its `AGENTS.md`). Fix every finding it prints in
       one commit, then push once.
+    - On a machine other agents share (the owner's Mac), run the full check through `npx buildproveship-hooks verify`,
+      never raw `npm run check`: verify and pre-push take one machine-wide lock, so checks run one at a time instead of
+      overloading the machine and failing on unrelated test timeouts (RRDPLAT-211). Never delete the lock folder while
+      its owner process is alive.
 
 ## Before you say "done"
 

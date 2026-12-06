@@ -1,5 +1,9 @@
 # Changelog
 
+## 14.12.0 (2026-12-06)
+
+- One `npm run check` at a time per machine (RRDPLAT-211). Pre-push and `buildproveship-hooks verify` take a machine-wide lock (`~/.cache/bps-check.lock`); a second check waits (up to 90 min) and says what it waits for, a lock left by a process that is gone is taken over, and a check's own nested pushes do not wait on it. Several agent sessions checking at once had driven the owner's Mac to load 70, so pushes of sound code failed on test timeouts. Code-quality skill: agents run checks with `npx buildproveship-hooks verify`. Guard: `test/check-lock.test.js`.
+
 ## 14.11.0 (2026-12-06)
 
 - `reusable-buildproveship-deploy.yml` checks the sign-in setup before it starts the stack (RRDPLAT-197, Rahul, 6 Dec 2026: every bug we hit must never reach him or a customer again). The new step "Check the sign-in setup" runs the caller's `scripts/check-sign-in-setup.sh` on `STACK_ENV`. That script confirms that the Cognito pool's token trigger adds the app's scopes for the app's own client, and the deploy stops when it doesn't. UAT's trigger had no client ID, so every sign-in ended in "We couldn't reach" after a correct password. Callers: add the script (continuous-deployment); the deploy role needs read-only `cognito-idp:DescribeUserPool` and `lambda:GetFunctionConfiguration` on the trigger (cloud-platform `modules/deploy-access`). Guard: `test/thin-workflows.test.js`.

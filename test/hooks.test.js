@@ -42,6 +42,8 @@ function cleanEnv() {
   for (const [name, value] of Object.entries(process.env)) {
     if (!name.startsWith("GIT_") && name !== "CI") env[name] = value;
   }
+  // Fixture pushes take their own check lock, never the machine's (RRDPLAT-211).
+  env["BPS_CHECK_LOCK_DIR"] = join(fixtureRoot, "check.lock");
   return env;
 }
 

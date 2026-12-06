@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { affectedProjects, affectedTests } from "./affected.js";
 import { changedFiles } from "./changed-files.js";
+import { withCheckLock } from "./check-lock.js";
 import { commitMsg } from "./commit-msg.js";
 import { install } from "./install.js";
 import { lint } from "./lint.js";
@@ -19,7 +20,7 @@ const USAGE = `buildproveship-hooks <command>
   pre-push              not main, Jira branch name, rebased on origin/main, then the repo's npm run check (the gate)
   lint [eslint args]    ESLint with a persistent cache: changed files on a pull request, everything elsewhere
   affected tests|projects <tsconfig…>  print the test files, or the tsconfig projects, the PR's changes can affect
-  verify                npm run check, the same check pre-push runs
+  verify                npm run check, the same check pre-push runs (agents use this: one check at a time per machine)
   verify-clean          install and check committed HEAD in a disposable clone
   claude-no-bypass      Claude Code PreToolUse hook: refuse commands that bypass the git hooks (reads the hook JSON on stdin)`;
 
@@ -66,9 +67,12 @@ switch (command) {
     process.exitCode = verifyClean(root);
     break;
   case "verify":
-    process.exitCode =
-      spawnSync("npm", ["run", "check"], { cwd: root, stdio: "inherit" })
-        .status ?? 1;
+    process.exitCode = withCheckLock(
+      `verify ${root}`,
+      (env) =>
+        spawnSync("npm", ["run", "check"], { cwd: root, env, stdio: "inherit" })
+          .status ?? 1,
+    );
     break;
   default:
     console.error(USAGE);
