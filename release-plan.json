@@ -1,6 +1,6 @@
 {
-  "version": "14.13.0",
-  "baseCommit": "24486cc98376468af7c59e371d1645e187d75184",
+  "version": "14.14.0",
+  "baseCommit": "4a78198240f10df0446a063b2b4c762bf9b07f66",
   "classification": "routine",
-  "rationale": "14.13.0: the BuildProveShip deploy checks the website's four public pages after the stack starts, with the app's own npm run smoke:website (RRDSCRUM-1132); a new deploy job, no ESLint or error-level guardrails rule, so routine, a minor release."
+  "rationale": "14.14.0: the README ticket-heading guard also catches the new per-product Jira keys (BPS*), and the owner rules name each product's Jira space (RRDPLAT-218); a widened pattern in an existing rule whose new keys appear in no consumer README yet, so routine, a minor release."
 }
