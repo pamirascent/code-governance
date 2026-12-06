@@ -51,6 +51,9 @@ review, Actual and Expected in Dark and Light) and the app's browser tests.
   (RRDSCRUM-856, 869).
 - 2026-12-05: A summary or preview panel (`<aside>`) beside a form keeps its own height and stays in view while the
   form scrolls; peer cards in a row still match (owner decision, RRDSCRUM-1079).
+- 2026-12-06: A layout that stacks at 390 px keeps each value's label (column headers become row labels), shows no
+  debug outlines, and never cuts a title mid-sentence without an ellipsis and a way to read it all. An empty state
+  uses a meaningful icon, never a solid colour block (Gemini review, RRDSCRUM-1107).
 - 2026-12-02: A segmented control has no empty track: its options share the track's width equally (`grid`, one
   column each), or the track hugs the options (`inline-flex`, `width: fit-content`). Never a full-width track with the
   options pressed to the left (RRDSCRUM-963).
@@ -145,8 +148,19 @@ review, Actual and Expected in Dark and Light) and the app's browser tests.
 - 2026-12-02: An explanation shared by several pages ("Execution requirements") lives on one page (Application
   settings) and is never repeated at the top of every page. A disclosure is a quiet text toggle, never a full-width
   brand-colour bar. No box sits inside another box of the same surface (RRDSCRUM-972 to 976).
+- 2026-12-06: The project and environment are shown once, in the top bar; the page description never repeats them
+  as a breadcrumb line (Gemini review, RRDSCRUM-1105).
+- 2026-12-06: No design-preview, synthetic-data or prototype notice, unresolved engineering note ("length limit
+  unresolved"), owner-review remark or placeholder status badge ("Policy pending") appears in a screen. A status
+  message states the real state and the next action ("We couldn't confirm the save." with Retry). Gate:
+  `internal-note-on-screen` in buildproveship `design-lint/review-rules.ts` (Gemini review, RRDSCRUM-1108, 1109).
 
 ## Actions
+
+- 2026-12-06: Actions in one list follow one pattern, verb first and naming the thing ("Review test cases", "Review
+  failures", "Record decision"), never a mix of "Review", "Open run" and "Open". A form's submit sits with Cancel in
+  its footer, never floating alone. A secondary table action (Clear selection) keeps its control type and place in
+  every state (Gemini review, RRDSCRUM-1105, 1107, 1108).
 
 "Execution requirements" may also sit as a quiet disclosure at the bottom of "Review this version" on Create a test
 case, as Google's target draws it (owner, 2 Dec 2026: Google's target mockups win; the other form stays an allowed variant).
@@ -207,6 +221,9 @@ case, as Google's target draws it (owner, 2 Dec 2026: Google's target mockups wi
 - 2026-11-29: Every state keeps the screen's frame: heading, mode switcher, field labels and placeholders. Only the
   message and the part it is about change (RRDSCRUM-869).
 - 2026-11-29: A failed load hides what it could not load and offers Try again (RRDSCRUM-869).
+- 2026-12-06: An access-denied or error state is never a dead end: it offers a way back ("Back to test cases") and,
+  where it helps, Request access. It hides the page actions the person cannot use (Create, Import) and the details it
+  says are hidden (title, path, owner, breadcrumbs). Gate: `dead-end-state` (Gemini review, RRDSCRUM-1107, 1109).
 - 2026-12-02: "We couldn't reach …" means a request failed to reach us, nothing else. A step that stops before any
   request, or a server refusal, says what actually happened, and its Retry sends the request again (RRDSCRUM-961).
 - 2026-11-29: Never stack two full-width callouts; a second message is a quiet one-line note with its icon
@@ -361,6 +378,10 @@ marked ones (`authRuleFindings`) and warns customers as they edit; the app's bro
   states are drawn before approval, and Design Studio previews Normal and Stress (RRDSCRUM-739).
 - 2026-11-28: Long lists have search, filters, sort, paging and a total; titles truncate cleanly. Every empty state
   names the next action and offers it, visible in Dark and Light (RRDSCRUM-782).
+- 2026-12-06: Sample rows are distinct records; a list never shows the same row twice. Counts agree everywhere in a
+  state: side menu, cards and main content (Empty shows 0 or no count). "Page x of y" matches "Showing a–b of n", and
+  Next is disabled on the last page. Gates: `repeated-list-row`, `pager-mismatch` (Gemini review, RRDSCRUM-1105,
+  1107).
 
 ## Themes
 
