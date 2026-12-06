@@ -47,6 +47,10 @@ Sign-up, sign-in, account recovery, the five onboarding steps, the Products swit
   recovery screens, footers on the card's bottom edge, arrowed primaries, Google, LinkedIn and GitHub on both tabs, an
   invite code or link field, Create project that finishes on the server, and the current Dev pill with a live
   12-character meter on Set your password (RRDSCRUM-961, 962, 963).
+- 2026-12-06: The approved website sign-in and sign-up pages (RRDSCRUM-1095) are the only designs for those two
+  pages. Their error states (wrong password, too many tries, not verified, no connection and the rest) are added as
+  new versions of the website screens, and the older portal signin and signup screens are retired; verify, setup and
+  complete stay (owner decision, RRDSCRUM-1148).
 
 ## Where things are
 
