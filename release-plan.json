@@ -1,6 +1,6 @@
 {
-  "version": "14.15.0",
-  "baseCommit": "2e5560d519b805c06d27227d04b4be7fb1cc5f7f",
+  "version": "14.15.1",
+  "baseCommit": "b11f4da502883be7e6b703b3b5a9a14752fcb13a",
   "classification": "routine",
-  "rationale": "14.15.0: the Renovate preset keeps caret ranges for @pamirascent/code-governance and keeps shared-workflow tags as tags (RRDPLAT-483); no ESLint or error-level guardrails rule, so routine, a minor release."
+  "rationale": "14.15.1: owner rules text only (design.md: full-product Sign in and Sign up carry a brand panel, RRDSCRUM-1175); no checker change, so a patch."
 }
