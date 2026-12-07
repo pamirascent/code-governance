@@ -15,6 +15,11 @@ assert.ok(found, "suppressionsAndArgv is in the rule list");
 const rule = found;
 const limitMs = 5000;
 
+// The fastest of three runs is the cost measure (RRDPLAT-505): one run on a busy machine took 5.3 s once for ~30 ms of
+// work (Rahul's Mac, 7 Dec 2026, whole suite 745 s), because a pause from another process lands inside it. The old
+// code is slow on every run, so the fastest of three still fails it; the limit is unchanged.
+const runs = 3;
+
 /** @param {Record<string, string>} files */
 function run(files) {
   const paths = Object.keys(files);
@@ -23,9 +28,15 @@ function run(files) {
     tracked: paths,
     read: (/** @type {string} */ p) => files[p] ?? "",
   };
-  const started = performance.now();
-  const findings = rule(repo, {});
-  return { findings, ms: performance.now() - started };
+  let ms = Infinity;
+  /** @type {ReturnType<typeof rule>} */
+  let findings = [];
+  for (let i = 0; i < runs; i++) {
+    const started = performance.now();
+    findings = rule(repo, {});
+    ms = Math.min(ms, performance.now() - started);
+  }
+  return { findings, ms };
 }
 
 test("files that cannot hold a directive are not parsed", () => {
@@ -40,7 +51,7 @@ test("files that cannot hold a directive are not parsed", () => {
   assert.deepEqual(findings, []);
   assert.ok(
     ms < limitMs,
-    `took ${String(Math.round(ms))} ms on 100 generated files`,
+    `fastest of ${String(runs)} runs took ${String(Math.round(ms))} ms on 100 generated files`,
   );
 });
 
@@ -58,6 +69,6 @@ test("line numbers are found once per file, not once per comment per directive",
   );
   assert.ok(
     ms < limitMs,
-    `took ${String(Math.round(ms))} ms on 3,001 directives`,
+    `fastest of ${String(runs)} runs took ${String(Math.round(ms))} ms on 3,001 directives`,
   );
 });
