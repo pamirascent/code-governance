@@ -42,3 +42,6 @@ Test cases (drafts, sources, review and approval), test libraries and the owner'
   (Environment unavailable, Test data unavailable, Dependency failed, Blocked by defect, Not applicable, Out of scope)
   and an optional "Why is it blocked?" free text, up to 1,000 characters. The step does not save without a Reason
   (owner decision, 00:21 UTC, RRDSCRUM-1136, design manual-runner v2).
+- 2026-12-07: A release proof share link lasts 14 days by default, as the design shows: Copy share link on the proof
+  page makes a 14-day link. The share-link service offers release proofs 7, 14, 30 or 90 days; live dashboards keep 7,
+  30 or 90 and their own default (owner decision, 02:09 UTC, RRDSCRUM-1058, design release-proof v7).
