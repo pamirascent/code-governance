@@ -397,6 +397,12 @@ marked ones (`authRuleFindings`) and warns customers as they edit; the app's bro
   on Sign in). For these two pages this replaces the rail and context panel of the account card and the Words rule
   "Sign up and Sign in have their own heading and side panel"; the steps after sign-up keep the account card
   (owner, 5 Dec 2026, RRDSCRUM-1094).
+- 2026-12-07: On the full product (every feature on: Dev on main), Sign in and Sign up carry a brand panel beside
+  the form: Build, Prove, Ship, one headline, the four MVP steps, a sample proof and "You can vibe code it. But can
+  you trust it?". The panel uses the night tokens in both themes and moves under the form on narrow screens; the form
+  card, its states and the top-bar link stay as above. The MVP feature set (release Dev, UAT, Production) keeps the
+  single form with no panel until the owner says otherwise. This narrows the 2026-12-05 "no side panel" rule to the
+  MVP (owner, 7 Dec 2026, RRDSCRUM-1175).
 - 2026-12-05: The website shows only what the product does today: no grid of planned products, and a sign-in
   provider that is not live is a Coming soon button. Trust, pricing and FAQ state only facts the owner has given
   (RRDSCRUM-1094, 1019).
