@@ -1,6 +1,6 @@
 {
-  "version": "14.15.2",
-  "baseCommit": "da1b6df1fbb1213c69a961f65f449c93b0fc1a60",
+  "version": "14.15.3",
+  "baseCommit": "785b08e93ea8d07f00c376c7cb911cac92617943",
   "classification": "routine",
-  "rationale": "14.15.2: owner rules text and docs only (work continues without Claude: docs/working-without-claude.md, AGENTS.md, copilot-instructions.md, RRDPLAT-504); no checker change, so a patch."
+  "rationale": "14.15.3: owner rules text only (platform-and-onboarding.md, RRDSCRUM-963 onboarding decisions of 2 Dec 2026); no checker change, so a patch."
 }
