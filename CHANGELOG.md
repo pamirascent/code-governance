@@ -1,5 +1,9 @@
 # Changelog
 
+## 14.15.2 (2026-12-07)
+
+- Owner rules, `platform-and-onboarding.md` (RRDSCRUM-963, Rahul, 2 Dec 2026): Google's onboarding versions win; the 45-second resend cooldown and the 15-minute lock are each one shared constant; Google's teal shades become named tokens; name-taken errors come from the server; Create project, workspace tabs and the 6-box code; contrast floors (3:1 borders and focus, 4.5:1 text) with original and adjusted token values recorded. Rules text only; no checker change. The 2 Dec "library variants" rule and its ESLint legacy gate (stale PR 194) are not carried over: the product removes legacy code instead of keeping it.
+
 ## 14.15.1 (2026-12-07)
 
 - Owner rules, design.md "Website and signed-out pages": on the full product Sign in and Sign up carry a brand panel beside the form; the MVP feature set keeps the single form (RRDSCRUM-1175, Rahul, 7 Dec 2026). Rules text only; no checker change.
