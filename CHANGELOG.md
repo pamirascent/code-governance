@@ -1,8 +1,13 @@
 # Changelog
 
-## 14.15.2 (2026-12-07)
+## 14.15.3 (2026-12-07)
 
 - Owner rules, `platform-and-onboarding.md` (RRDSCRUM-963, Rahul, 2 Dec 2026): Google's onboarding versions win; the 45-second resend cooldown and the 15-minute lock are each one shared constant; Google's teal shades become named tokens; name-taken errors come from the server; Create project, workspace tabs and the 6-box code; contrast floors (3:1 borders and focus, 4.5:1 text) with original and adjusted token values recorded. Rules text only; no checker change. The 2 Dec "library variants" rule and its ESLint legacy gate (stale PR 194) are not carried over: the product removes legacy code instead of keeping it.
+
+## 14.15.2 (2026-12-07)
+
+- Owner rules, "Agents working together": work never depends on Claude; `docs/working-without-claude.md` says how any agent (Copilot, Codex/ChatGPT, local models) picks up work, checks, merges, checks the Dev keeper and asks for approvals; `AGENTS.md` links it and `.github/copilot-instructions.md` points to `AGENTS.md` (RRDPLAT-504, Rahul, 7 Dec 2026). Docs and rules text only; no checker change.
+- `test/suppression-scan-cost.test.js` measures the fastest of three runs, with the same 5,000 ms limit: a single run on a busy Mac took 5.3 s for about 30 ms of work (RRDPLAT-505).
 
 ## 14.15.1 (2026-12-07)
 
