@@ -48,3 +48,8 @@ Test cases (drafts, sources, review and approval), test libraries and the owner'
 - 2026-12-07: A test case with no test data may be reviewed. Its review binds an empty data review and asks no data
   source. A case that names a data reference with no reviewed row is refused with the reason (400), never reported as
   a storage outage (owner decision, 02:44 UTC, RRDSCRUM-1174).
+- 2026-12-07: The MVP feature set (config/features.uat.json, shared by UAT and the release Dev) reviews test cases.
+  Reviewing a case is case authoring, never behind test-data review (dataReview); where no test data source is set up,
+  a case that names test data is refused with the reason (400). Manual defects are in the MVP too, and turn on once
+  hosted central has a defects store; billing stays off until Stripe is set up; every other flag is unchanged (owner
+  decision, 03:09 UTC, BPSRUN-18).
