@@ -100,12 +100,14 @@
       "rangeStrategy": "replace"
     },
     {
-      "description": "Our own releases reach consumers at once (RRDPLAT-40, owner, 5 Dec 2026: automate the release path): a new @pamirascent/code-governance package or shared-workflow tag opens its pin PR as soon as release.yml publishes it, majors included, in its own group. Never automerged: check the PR out on the Mac and run `npm run check` before merging. Last, so the monthly and digest schedules above do not hold it back.",
+      "description": "Our own releases reach consumers at once (RRDPLAT-40, owner, 5 Dec 2026: automate the release path): a new @pamirascent/code-governance package or shared-workflow tag opens its update PR as soon as release.yml publishes it, majors included, in its own group. The package keeps a caret range and a workflow tag stays a tag (RRDPLAT-483: an exact pin broke consumers' own guards; AGENTS.md: published ^ versions only). Never automerged: check the PR out on the Mac and run `npm run check` before merging. Last, so the monthly and digest schedules above do not hold it back.",
       "matchPackageNames": [
         "@pamirascent/code-governance",
         "pamirascent/code-governance"
       ],
       "groupName": "code-governance release",
+      "rangeStrategy": "bump",
+      "pinDigests": false,
       "schedule": ["at any time"],
       "minimumReleaseAge": null,
       "dependencyDashboardApproval": false,

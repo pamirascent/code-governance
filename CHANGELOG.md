@@ -1,5 +1,9 @@
 # Changelog
 
+## 14.15.0 (2026-12-07)
+
+- Renovate preset: a new code-governance release keeps the consumer's caret range (`^X.Y.Z`, `rangeStrategy: "bump"`) and a shared-workflow tag stays a tag (`pinDigests: false`) (RRDPLAT-483). The exact pin and SHA refs contradicted "published ^ versions only" and failed buildproveship's own guards, so every release PR needed hand edits. Guard: `scripts/check-renovate-policy.js` (`npm run renovate:check`).
+
 ## 14.14.0 (2026-12-06)
 
 - Jira has one space per product (RRDPLAT-218, Rahul, 6 Dec 2026). The README ticket-heading guard (`readme-dated-history`) now also catches the new `BPS*` keys (`BPSDS`, `BPSRUN`, `BPSJIRA`, `BPSCOM`, `BPSCQ`, `BPSAPP`, `BPSVT`), not only `RRD*` ones. The owner rules' "Jira tickets" section names each product's space. Consumer counts: the new keys were created today, so no consumer README has a heading with one. Guard: `test/guardrails.test.js`.

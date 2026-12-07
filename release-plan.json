@@ -1,6 +1,6 @@
 {
-  "version": "14.14.0",
-  "baseCommit": "4a78198240f10df0446a063b2b4c762bf9b07f66",
+  "version": "14.15.0",
+  "baseCommit": "2e5560d519b805c06d27227d04b4be7fb1cc5f7f",
   "classification": "routine",
-  "rationale": "14.14.0: the README ticket-heading guard also catches the new per-product Jira keys (BPS*), and the owner rules name each product's Jira space (RRDPLAT-218); a widened pattern in an existing rule whose new keys appear in no consumer README yet, so routine, a minor release."
+  "rationale": "14.15.0: the Renovate preset keeps caret ranges for @pamirascent/code-governance and keeps shared-workflow tags as tags (RRDPLAT-483); no ESLint or error-level guardrails rule, so routine, a minor release."
 }
