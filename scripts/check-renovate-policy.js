@@ -43,7 +43,9 @@ for (const depType of ["dependencies", "devDependencies"]) {
       manager: "npm",
       datasource: "npm",
     });
-    const internal = name.startsWith("@buildproveship/");
+    // Internal packages, code-governance included, keep caret ranges (AGENTS.md: published ^ versions only); an exact
+    // pin broke consumers' own guards (buildproveship scripts/shared-config.test.ts, RRDPLAT-483).
+    const internal = /^@(buildproveship|pamirascent)\//.test(name);
     assert.equal(
       effective.rangeStrategy,
       internal ? "bump" : "pin",
@@ -133,6 +135,8 @@ for (const [manager, datasource, name] of [
     assert.equal(effective.minimumReleaseAge, null, where);
     assert.equal(effective.automerge, false, where);
     assert.equal(effective.dependencyDashboardApproval, false, where);
+    // A shared-workflow tag stays a tag (`@vX.Y.Z`) where the caller wrote a tag: consumers guard that form.
+    assert.equal(effective.pinDigests, false, where);
   }
 }
 console.log(
