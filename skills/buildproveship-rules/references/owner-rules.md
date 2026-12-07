@@ -36,6 +36,13 @@ These apply to every product and every agent. Product files add to them.
 - 2026-12-02: Renovate opens security fixes weekly (Monday) and every other update monthly; none is automerged. Check each
   PR out on the Mac and run `npm run check` before merging (shared preset `default.json`, `test/package.test.js`).
 
+- 2026-12-07: Work never depends on Claude. Any agent (Copilot, Codex/ChatGPT, local models) carries on from
+  `AGENTS.md`, these plain Markdown rules, Jira filter 10094 "Start here" and the Confluence handover RRDOCS 31916034
+  ("Working without Claude"). Every Claude-only step has a plain equivalent: a Claude thread or card is a Jira comment
+  and a question to Rahul with a recommended option; a Mac Remote Control session is whoever has a shell on the Mac.
+  `.claude/` holds Claude Code wiring only, never a rule another agent needs. Each repo has a
+  `.github/copilot-instructions.md` that points to `AGENTS.md` (Rahul, 7 Dec 2026, RRDPLAT-504).
+
 ## Branching and releases (trunk-based)
 
 - 2026-12-02: Trunk-based development in every repo (RRDPLAT-190). `main` is the only long-lived branch and is always

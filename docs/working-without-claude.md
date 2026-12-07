@@ -1,0 +1,35 @@
+# Working without Claude (RRDPLAT-504)
+
+Any agent (GitHub Copilot, Codex/ChatGPT, local models) can carry on the work. Nothing below needs Claude, a Claude
+session, a Claude "thread", a decision "card" or a Claude Remote Control session on the Mac.
+
+- **Rules:** read `AGENTS.md` in the repo. The design, product and code-quality rules are plain Markdown in
+  `skills/buildproveship-rules/SKILL.md` and `skills/buildproveship-code-quality/SKILL.md` (source:
+  pamirascent/code-governance `skill/`). `.claude/` only holds Claude Code wiring (a hook that blocks hook bypasses);
+  every other agent follows the same rule by hand: no `--no-verify`, `-n`, `HUSKY=0` or `core.hooksPath` override.
+- **What to work on:** Jira filter 10094 "Start here"
+  (https://noisegatemusicstudios.atlassian.net/issues/?filter=10094), in rank order; read each ticket's Agent brief
+  first. Current state: the Confluence handover page 31916034, section 19
+  (https://noisegatemusicstudios.atlassian.net/wiki/spaces/RRDOCS/pages/31916034). Comment on the ticket as you start,
+  progress and finish.
+- **Check:** in a clean clone, `npm ci` (needs a GitHub Packages token for `@buildproveship` and `@pamirascent`; on
+  Rahul's Mac use `npm ci --ignore-scripts` for check-only runs), then `npm run check`. The pre-push hook runs it; there
+  is no pull-request CI.
+- **Merge your own PR:** one branch per ticket (`feature/<KEY>-<n>-<name>`), draft PR with the `do-not-merge` label.
+  After `npm run check` passes on the head commit:
+  `gh pr ready <n> && gh pr edit <n> --remove-label do-not-merge && gh pr merge <n> --squash --match-head-commit <sha>`.
+  Never `--admin`, never force-push, never push to `main`, never commit a secret. If you cannot run the check, hand
+  Rahul one command joined with `&&` (never `;`) that runs the check and then merges with `--match-head-commit`.
+- **Dev keeper (Mac only, read-only):** two Devs run under launchd: 33336 follows `main`, 33337 the newest release tag.
+  Check with
+  `BPS_DEV_KEEPER_HOME=/Volumes/A010/bps-dev-keeper/dev-main bash ops/dev/dev-keeper.sh status` (add
+  `BPS_DEV_KEEPER_TRACK=release BPS_DEV_KEEPER_HOME=/Volumes/A010/bps-dev-keeper/dev-release` for 33337), run from an
+  up-to-date `main` checkout. Without a shell on the Mac, read
+  `/Volumes/A010/bps-dev-keeper/dev-main/<current slot>/.build/dev-source.json` (`current` names the slot) and the
+  last "Dev runs" line of `dev-main/data/dev.log`. Never stop, restart or rebuild a keeper Dev; merged `main` reaches
+  Dev by itself. Run your own preview on port 33338 or higher.
+- **Approvals:** only Rahul approves designs, tests, Terraform applies and Prod deploys. Ask him in plain language, one
+  question at a time with your recommended option, on the Jira ticket (and in your own chat with him). Give him exact
+  copy-paste commands for anything he must run (`bash <script>` / `zsh <script>` as its shebang says).
+- **Record decisions** the same day: a Jira comment plus the matching file in pamirascent/code-governance
+  `skill/buildproveship-rules/`, with a `Rules:` line in the commit.

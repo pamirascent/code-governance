@@ -48,3 +48,9 @@ The check command is `npm run check`; it runs `npm run check:guardrails`, which 
 - Merge your own PR only after pre-push `npm run check` passed on the branch head you are merging. Hold it with the `do-not-merge` label until then. A history-preserving move uses a merge commit (`needs-merge-commit`).
 - Agents push and merge their own work (RRDPLAT-191, owner, 5 Dec 2026): push your own short-lived branch and merge your own PR with `gh pr merge` once the rule above holds; do not hand the push or merge to Rahul. Never merge with `--admin`, never force-push or push to `main`, never commit a secret, and never run `terraform apply` or `terraform destroy`. The one-tap human gate stays only for Prod deploys and Terraform applies, and an agent never approves either: no GitHub environment review, no `approve` comment on a Terraform approval issue, no Prod `workflow_dispatch`. On Rahul's Mac the Claude Code auto-mode rules for this live in `~/.claude/settings.json` (`autoMode`), which only Rahul edits; the global `core.hooksPath` hooks there run each repo's `.husky/` hooks, so run `npm ci` in a fresh clone or worktree before committing.
 - Renovate runs once a month, and security fixes once a week. Check its PR out on the Mac and run `npm run check` before merging; it never automerges.
+
+## Working without Claude (all agents)
+
+Nothing here needs Claude. How any agent picks up work, runs `npm run check`, merges its own PR with
+`gh pr merge --squash --match-head-commit`, checks the Dev keeper and asks Rahul for approvals is in
+[docs/working-without-claude.md](docs/working-without-claude.md) (RRDPLAT-504).

@@ -1,5 +1,10 @@
 # Changelog
 
+## 14.15.2 (2026-12-07)
+
+- Owner rules, "Agents working together": work never depends on Claude; `docs/working-without-claude.md` says how any agent (Copilot, Codex/ChatGPT, local models) picks up work, checks, merges, checks the Dev keeper and asks for approvals; `AGENTS.md` links it and `.github/copilot-instructions.md` points to `AGENTS.md` (RRDPLAT-504, Rahul, 7 Dec 2026). Docs and rules text only; no checker change.
+- `test/suppression-scan-cost.test.js` measures the fastest of three runs, with the same 5,000 ms limit: a single run on a busy Mac took 5.3 s for about 30 ms of work (RRDPLAT-505).
+
 ## 14.15.1 (2026-12-07)
 
 - Owner rules, design.md "Website and signed-out pages": on the full product Sign in and Sign up carry a brand panel beside the form; the MVP feature set keeps the single form (RRDSCRUM-1175, Rahul, 7 Dec 2026). Rules text only; no checker change.
