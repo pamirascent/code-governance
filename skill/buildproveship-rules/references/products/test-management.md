@@ -41,4 +41,4 @@ Test cases (drafts, sources, review and approval), test libraries and the owner'
 - 2026-12-07: Marking a manual run step Blocked asks for both: a required Reason chosen from the closed list
   (Environment unavailable, Test data unavailable, Dependency failed, Blocked by defect, Not applicable, Out of scope)
   and an optional "Why is it blocked?" free text, up to 1,000 characters. The step does not save without a Reason
-  (owner decision, 00:21 UTC, RRDSCRUM-1136, design manual-runner v4).
+  (owner decision, 00:21 UTC, RRDSCRUM-1136, design manual-runner v2).
