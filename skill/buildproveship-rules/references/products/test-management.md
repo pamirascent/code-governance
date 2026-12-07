@@ -31,3 +31,10 @@ Test cases (drafts, sources, review and approval), test libraries and the owner'
   and dashboards show it under No release until someone sets it (RRDSCRUM-1091).
 - 2026-12-06: The Author a test case form states its limits: the release name is up to 32 characters, and a
   failed run is retried 0 to 3 times, 1 by default (owner decision, RRDSCRUM-1108).
+- 2026-12-06: Manual run evidence may be a PDF, up to 10 MB, checked by its `%PDF-` header. A PDF cannot be scanned
+  for secrets, so like video it is stored unscanned: never shown to a Viewer and never on a public proof. This updates
+  the 28 Nov evidence policy (owner decision, 23:50 UTC, RRDSCRUM-1168).
+- 2026-12-06: A manual run step may carry a note and, when blocked, a free-text reason beside its reason code. Each is
+  up to 1,000 characters, scanned and redacted for secrets like text evidence before it is stored, kept as long as the
+  project keeps evidence and then deleted, and never shown on a release proof. This replaces the 26 Nov refusal for
+  these two fields only; actual results stay refused (owner decision, 23:56 UTC, RRDSCRUM-1168).
