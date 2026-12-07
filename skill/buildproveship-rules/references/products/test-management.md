@@ -38,3 +38,7 @@ Test cases (drafts, sources, review and approval), test libraries and the owner'
   up to 1,000 characters, scanned and redacted for secrets like text evidence before it is stored, kept as long as the
   project keeps evidence and then deleted, and never shown on a release proof. This replaces the 26 Nov refusal for
   these two fields only; actual results stay refused (owner decision, 23:56 UTC, RRDSCRUM-1168).
+- 2026-12-07: Marking a manual run step Blocked asks for both: a required Reason chosen from the closed list
+  (Environment unavailable, Test data unavailable, Dependency failed, Blocked by defect, Not applicable, Out of scope)
+  and an optional "Why is it blocked?" free text, up to 1,000 characters. The step does not save without a Reason
+  (owner decision, 00:21 UTC, RRDSCRUM-1136, design manual-runner v2).
