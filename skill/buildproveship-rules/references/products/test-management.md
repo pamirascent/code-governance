@@ -45,3 +45,6 @@ Test cases (drafts, sources, review and approval), test libraries and the owner'
 - 2026-12-07: A release proof share link lasts 14 days by default, as the design shows: Copy share link on the proof
   page makes a 14-day link. The share-link service offers release proofs 7, 14, 30 or 90 days; live dashboards keep 7,
   30 or 90 and their own default (owner decision, 02:09 UTC, RRDSCRUM-1058, design release-proof v7).
+- 2026-12-07: A test case with no test data may be reviewed. Its review binds an empty data review and asks no data
+  source. A case that names a data reference with no reviewed row is refused with the reason (400), never reported as
+  a storage outage (owner decision, 02:44 UTC, RRDSCRUM-1174).
