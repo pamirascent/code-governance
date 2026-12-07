@@ -1,6 +1,6 @@
 {
   "version": "14.15.3",
-  "baseCommit": "da1b6df1fbb1213c69a961f65f449c93b0fc1a60",
+  "baseCommit": "785b08e93ea8d07f00c376c7cb911cac92617943",
   "classification": "routine",
   "rationale": "14.15.3: owner rules text only (platform-and-onboarding.md, RRDSCRUM-963 onboarding decisions of 2 Dec 2026); no checker change, so a patch."
 }
