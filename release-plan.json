@@ -1,6 +1,6 @@
 {
-  "version": "14.15.1",
-  "baseCommit": "b11f4da502883be7e6b703b3b5a9a14752fcb13a",
+  "version": "14.15.2",
+  "baseCommit": "da1b6df1fbb1213c69a961f65f449c93b0fc1a60",
   "classification": "routine",
-  "rationale": "14.15.1: owner rules text only (design.md: full-product Sign in and Sign up carry a brand panel, RRDSCRUM-1175); no checker change, so a patch."
+  "rationale": "14.15.2: owner rules text and docs only (work continues without Claude: docs/working-without-claude.md, AGENTS.md, copilot-instructions.md, RRDPLAT-504); no checker change, so a patch."
 }
