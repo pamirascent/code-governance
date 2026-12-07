@@ -1,5 +1,9 @@
 # Changelog
 
+## 14.15.1 (2026-12-07)
+
+- Owner rules, design.md "Website and signed-out pages": on the full product Sign in and Sign up carry a brand panel beside the form; the MVP feature set keeps the single form (RRDSCRUM-1175, Rahul, 7 Dec 2026). Rules text only; no checker change.
+
 ## 14.15.0 (2026-12-07)
 
 - Renovate preset: a new code-governance release keeps the consumer's caret range (`^X.Y.Z`, `rangeStrategy: "bump"`) and a shared-workflow tag stays a tag (`pinDigests: false`) (RRDPLAT-483). The exact pin and SHA refs contradicted "published ^ versions only" and failed buildproveship's own guards, so every release PR needed hand edits. Guard: `scripts/check-renovate-policy.js` (`npm run renovate:check`).
