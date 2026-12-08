@@ -42,6 +42,17 @@ These apply to every product and every agent. Product files add to them.
   and a question to Rahul with a recommended option; a Mac Remote Control session is whoever has a shell on the Mac.
   `.claude/` holds Claude Code wiring only, never a rule another agent needs. Each repo has a
   `.github/copilot-instructions.md` that points to `AGENTS.md` (Rahul, 7 Dec 2026, RRDPLAT-504).
+- 2026-12-08: Coordinate before delegating. Check Jira and existing work, agree the exact files, name one writer for each
+  non-overlapping file set, and use a separate worktree for each writer. Reuse work already in progress; ask its owner
+  to make overlapping changes. Run deterministic local checks before spending AI credits. For an authorized AI task,
+  send only the relevant diff or files and brief context; do not send a whole repo or retry blindly. Default to
+  DeepSeek for public or synthetic coding only, with no metered fallback. Use Copilot for private coding only within
+  the explicitly approved data and task scope; use Gemini for synthetic UI review. Stop and ask before switching to a
+  metered route. These defaults do not authorize new accounts, credential changes, plans, spend, new data sharing,
+  whole-repo DeepSeek access, or exceptions to data, tool, or deployment restrictions. Review each result and verify
+  it locally before applying it; AI review is never [product approval](#approvals). In the ticket, distinguish
+  included credits used, actual charges, and rework when evidence exists; mark unverified costs unknown rather than
+  zero. See [AI and cost](#ai-and-cost) (RRDPLAT-504).
 
 ## Branching and releases (trunk-based)
 
