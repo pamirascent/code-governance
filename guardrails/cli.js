@@ -8,6 +8,7 @@
 //   buildproveship-guardrails baseline   print allow entries (with `max`, empty reasons) for today's findings
 import { parseArgs } from "node:util";
 import { baseline, check, findAll } from "./index.js";
+import { checkMergeDuplication } from "./merge-duplication.js";
 import { syncSkill } from "./skill.js";
 
 const { values, positionals } = parseArgs({
@@ -19,7 +20,9 @@ const { values, positionals } = parseArgs({
   },
 });
 const [command = "check"] = positionals;
-if (command === "sync") {
+if (command === "merge-duplication") {
+  process.exitCode = checkMergeDuplication(positionals.slice(1));
+} else if (command === "sync") {
   const written = await syncSkill(values.root);
   console.log(`wrote ${written.join(", ")}`);
 } else if (command === "baseline") {
@@ -31,6 +34,8 @@ if (command === "sync") {
     ...(values.only ? { only: values.only } : {}),
   });
 } else {
-  console.error(`unknown command "${command}" (use check, sync or baseline)`);
+  console.error(
+    `unknown command "${command}" (use check, sync, baseline or merge-duplication)`,
+  );
   process.exitCode = 2;
 }

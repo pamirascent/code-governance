@@ -284,3 +284,20 @@ rule is a major release.
 ## Licence
 
 Apache-2.0. See [LICENSE](LICENSE).
+
+### Check duplication on a GitHub PR merge result
+
+Run the trusted `buildproveship-guardrails merge-duplication REMOTE PR BASE_SHA HEAD_SHA MERGE_SHA`
+command in a disposable, unprivileged runner. Supply the repository URL and the three full commit IDs
+from a trusted GitHub snapshot of a pull request targeting main. Give the scan no write token,
+deployment credentials or secrets. For private repositories an isolated read-only mirror must
+carry up-to-date main, PR head and GitHub-generated merge refs. The check fetches the merge ref,
+verifies both parents, and runs the installed jscpd against its tree with the base's guardrails policy.
+The merge-only scan disables Git ignore files and fails on an empty scan. It rejects
+root or nested `.ignore` and `.jscpd.json` files. Existing inline suppression is accepted
+only in a byte-identical file at its trusted base path. Changing such a file requires
+removing the suppression or independent policy review. Missing or stale refs fail the check. A pass applies only to the printed merge SHA.
+
+This opt-in command issues no merge or status update. To enforce it, the repository owner must
+authorize a server-side required check with strict up-to-date semantics, bound to the tested result
+and refreshed on every base or head change. A local pass alone cannot authorize a later merge.
