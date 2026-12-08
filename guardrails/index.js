@@ -251,14 +251,16 @@ function runKnip(root, config) {
 /**
  * @param {string} root
  * @param {GuardrailsConfig} config
+ * @param {{env?: NodeJS.ProcessEnv; mergeTree?: boolean}} [options]
  */
-function runJscpd(root, config) {
+export function runJscpd(root, config, options = {}) {
   const threshold = config.jscpd?.threshold ?? maxJscpdThreshold;
   const ignore = [...alwaysExcluded, ...skillCopies, ...generatedGlobs(config)];
   return runTool(
     `jscpd (duplication must stay at or below ${String(threshold)}%)`,
     binPath("jscpd", "jscpd"),
     [
+      ...(options.mergeTree ? ["--no-gitignore", "--fail-on-empty"] : []),
       "--threshold",
       String(threshold),
       "--format",
@@ -270,6 +272,7 @@ function runJscpd(root, config) {
       ...(config.jscpd?.paths ?? ["."]),
     ],
     root,
+    options.env,
   );
 }
 
