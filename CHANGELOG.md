@@ -1,5 +1,10 @@
 # Changelog
 
+## 14.16.0 (2026-12-08)
+
+- RRDPLAT-244 adds the opt-in `buildproveship-guardrails merge-duplication` command to check a GitHub pull request’s exact merge result.
+- RRDPLAT-504 records the supervised agent coordination rule in the shared owner rules.
+
 ## 14.15.3 (2026-12-07)
 
 - Owner rules, `platform-and-onboarding.md` (RRDSCRUM-963, Rahul, 2 Dec 2026): Google's onboarding versions win; the 45-second resend cooldown and the 15-minute lock are each one shared constant; Google's teal shades become named tokens; name-taken errors come from the server; Create project, workspace tabs and the 6-box code; contrast floors (3:1 borders and focus, 4.5:1 text) with original and adjusted token values recorded. Rules text only; no checker change. The 2 Dec "library variants" rule and its ESLint legacy gate (stale PR 194) are not carried over: the product removes legacy code instead of keeping it.

@@ -1,6 +1,6 @@
 {
-  "version": "14.15.3",
-  "baseCommit": "785b08e93ea8d07f00c376c7cb911cac92617943",
+  "version": "14.16.0",
+  "baseCommit": "1fb74b6bc2d15cd33d41a58bd16246438acf3861",
   "classification": "routine",
-  "rationale": "14.15.3: owner rules text only (platform-and-onboarding.md, RRDSCRUM-963 onboarding decisions of 2 Dec 2026); no checker change, so a patch."
+  "rationale": "RRDPLAT-244 adds an opt-in CLI command. RRDPLAT-504 updates the shared owner rules. Existing checks retain their policy and thresholds."
 }
