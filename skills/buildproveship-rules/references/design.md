@@ -494,3 +494,8 @@ marked ones (`authRuleFindings`) and warns customers as they edit; the app's bro
   in the same piece of work as the fix (RRDSCRUM-963). A repeat is fixed in the shared component (header,
   badge, callout, stat, table), and its check covers every page that shows the element, in Dark and Light at 1280 and
   1440; a defect that comes back gets its root cause in Jira and a wider check (RRDSCRUM-813, 856).
+- 2026-12-10: Newly generated drafts pass computed-render checks in Dark and Light (desktop and 360px mobile) before
+  entering review — catching a CSS-hidden main region, a hidden sole primary action or a horizontally clipped primary
+  action — and persist server-trusted render evidence bound to the exact screen and Design System digests; static checks
+  or model opinion alone are not proof, and old approved revisions stay untouched. Guard:
+  `render-checks-browser.e2e.test.ts` and `screen-brief-http.test.ts` (BPSDS-13).
