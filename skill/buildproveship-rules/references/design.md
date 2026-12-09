@@ -455,6 +455,10 @@ marked ones (`authRuleFindings`) and warns customers as they edit; the app's bro
   back restores tab, selection, filters, scroll and zoom (RRDSCRUM-792, 827).
 - 2026-11-28: Every count and item that can be clicked opens the data behind it. A review header's version is a
   switcher (v2 ▾ to open or compare) (RRDSCRUM-857).
+- 2026-12-09: A review queue and its search cover every item waiting for review across versions, or name items waiting
+  in other versions with a one-click switch, so an owner never has to guess a version picker to find a draft; a count
+  that links to the queue ("N screens waiting for review") leads to every item it counts. Guard: Design Studio
+  `screen-review.test.tsx` and `screen-review-browser.e2e.test.ts` (BPSDS-125).
 - 2026-11-29: Preview in Dev opens the real built screen, or is disabled with a tooltip until it is built
   (RRDSCRUM-826).
 - 2026-12-02: A page heading equals its nav label ("Reviews", not "Review scope and data") (RRDSCRUM-975).
