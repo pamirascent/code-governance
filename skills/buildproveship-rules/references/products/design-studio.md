@@ -71,6 +71,10 @@ or Wix without Jira or technical knowledge.
 - 2026-12-09: Screen review never hides a waiting draft behind the Library version picker: the queue and search surface
   waiting screens in other Library versions with a one-click switch, and Overview's "N screens waiting for review" opens
   them directly (BPSDS-125).
+- 2026-12-10: AI screen proposals build their guide from `design.md` and the page pattern starters, run static gate,
+  computed-render (Dark, Light, 360px) and review checks with up to 2 fix rounds, record first-round pass metrics and
+  render evidence bound to the saved revision, and report "Needs fixing" with findings instead of saving a failing draft
+  (BPSDS-13).
 
 ## Where things are
 
