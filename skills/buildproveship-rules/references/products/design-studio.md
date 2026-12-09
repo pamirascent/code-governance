@@ -68,6 +68,9 @@ or Wix without Jira or technical knowledge.
   screens drawn correctly, never every version a wider "in use" list finds, so it always fits the 100-per-kind limit.
   Before its PR merges it is dry-run on a VACUUM INTO copy of the real Dev store, and a refusal names its counts
   (RRDSCRUM-1169, after a Dev start was blocked by 27 needless successors).
+- 2026-12-09: Screen review never hides a waiting draft behind the Library version picker: the queue and search surface
+  waiting screens in other Library versions with a one-click switch, and Overview's "N screens waiting for review" opens
+  them directly (BPSDS-125).
 
 ## Where things are
 
