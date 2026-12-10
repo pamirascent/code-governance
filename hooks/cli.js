@@ -1,9 +1,8 @@
 #!/usr/bin/env node
-import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { affectedProjects, affectedTests } from "./affected.js";
 import { changedFiles } from "./changed-files.js";
-import { withCheckLock } from "./check-lock.js";
+import { runLocked } from "./check-lock.js";
 import { commitMsg } from "./commit-msg.js";
 import { install } from "./install.js";
 import { lint } from "./lint.js";
@@ -21,6 +20,7 @@ const USAGE = `buildproveship-hooks <command>
   lint [eslint args]    ESLint with a persistent cache: changed files on a pull request, everything elsewhere
   affected tests|projects <tsconfig…>  print the test files, or the tsconfig projects, the PR's changes can affect
   verify                full npm run check (agents use this: one check at a time per machine)
+  run [--] <cmd> [args] run a heavy command (npm ci, npm test, build, lint) under the machine-wide check lock
   verify-clean          install and check committed HEAD in a disposable clone
   claude-no-bypass      Claude Code PreToolUse hook: refuse commands that bypass the git hooks (reads the hook JSON on stdin)`;
 
@@ -67,13 +67,26 @@ switch (command) {
     process.exitCode = verifyClean(root);
     break;
   case "verify":
-    process.exitCode = withCheckLock(
-      `verify ${root}`,
-      (env) =>
-        spawnSync("npm", ["run", "check"], { cwd: root, env, stdio: "inherit" })
-          .status ?? 1,
+    process.exitCode = runLocked(`verify ${root}`, "npm", ["run", "check"], {
+      cwd: root,
+    });
+    break;
+  case "run": {
+    const cmdArgs = rest[0] === "--" ? rest.slice(1) : rest;
+    if (cmdArgs.length === 0) {
+      console.error(USAGE);
+      process.exitCode = 2;
+      break;
+    }
+    const [cmd, ...args] = cmdArgs;
+    process.exitCode = runLocked(
+      `run ${cmdArgs.join(" ")} (${root})`,
+      cmd,
+      args,
+      { cwd: process.cwd() },
     );
     break;
+  }
   default:
     console.error(USAGE);
     process.exitCode = command ? 2 : 0;

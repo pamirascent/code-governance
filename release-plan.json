@@ -1,6 +1,6 @@
 {
-  "version": "14.17.0",
-  "baseCommit": "f1725d790b1ccae6a7eaae3c0e3669ba3a2dd3fc",
+  "version": "14.18.0",
+  "baseCommit": "1a16c573a70f5ce9eb94d2cfd9f501078271c679",
   "classification": "routine",
-  "rationale": "RRDPLAT-114 adds a repository opt-in for quick pre-push checks only with an enforced GitHub Actions gate; the current full check remains the default."
+  "rationale": "RRDPLAT-481 extends the machine-wide check lock and lower scheduling priority to standalone heavy runners (buildproveship-hooks run, verify-clean, lint, full guardrails) and exports ./check-lock. Existing guardrail rules and thresholds are unchanged."
 }

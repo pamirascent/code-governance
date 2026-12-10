@@ -1,6 +1,6 @@
 {
   "name": "@pamirascent/code-governance",
-  "version": "14.17.0",
+  "version": "14.18.0",
   "description": "Shared ESLint flat config, Prettier config, strict tsconfig base, Renovate preset, the buildproveship-guardrails checker and the buildproveship-code-quality skill for BuildProveShip repos.",
   "license": "Apache-2.0",
   "type": "module",
@@ -69,6 +69,10 @@
     "./lint-staged": {
       "types": "./types/hooks/lint-staged.config.d.ts",
       "default": "./hooks/lint-staged.config.js"
+    },
+    "./check-lock": {
+      "types": "./types/hooks/check-lock.d.ts",
+      "default": "./hooks/check-lock.js"
     }
   },
   "prettier": "./prettier.js",

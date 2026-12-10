@@ -78,6 +78,7 @@ function fixture(t) {
       encoding: "utf8",
       env: {
         ...env,
+        BPS_CHECK_LOCK_DIR: join(outer, "check.lock"),
         TMPDIR: scratch,
         TMP: scratch,
         TEMP: scratch,

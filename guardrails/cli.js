@@ -7,6 +7,11 @@
 //   buildproveship-guardrails sync       write the published skill and its .claude stub into this repo
 //   buildproveship-guardrails baseline   print allow entries (with `max`, empty reasons) for today's findings
 import { parseArgs } from "node:util";
+import {
+  HELD_ENV,
+  lowerPriority,
+  withCheckLockAsync,
+} from "../hooks/check-lock.js";
 import { baseline, check, findAll } from "./index.js";
 import { checkMergeDuplication } from "./merge-duplication.js";
 import { syncSkill } from "./skill.js";
@@ -29,10 +34,24 @@ if (command === "merge-duplication") {
   const allow = baseline(await findAll(values.root));
   console.log(JSON.stringify({ allow }, null, 2));
 } else if (command === "check") {
-  process.exitCode = await check(values.root, {
-    staticOnly: values.static,
-    ...(values.only ? { only: values.only } : {}),
-  });
+  const runCheck = () =>
+    check(values.root, {
+      staticOnly: values.static,
+      ...(values.only ? { only: values.only } : {}),
+    });
+  process.exitCode = values.static
+    ? await runCheck()
+    : await withCheckLockAsync(`guardrails ${values.root}`, async (env) => {
+        lowerPriority(env);
+        const previous = process.env[HELD_ENV];
+        process.env[HELD_ENV] = env[HELD_ENV];
+        try {
+          return await runCheck();
+        } finally {
+          if (previous === undefined) delete process.env[HELD_ENV];
+          else process.env[HELD_ENV] = previous;
+        }
+      });
 } else {
   console.error(
     `unknown command "${command}" (use check, sync, baseline or merge-duplication)`,
