@@ -331,6 +331,115 @@ test("pre-push runs the repo's npm run check as the gate, and nothing else", () 
   );
 });
 
+test("hosted pre-push uses the quick check only with a trusted opt-in and the exact required GitHub Actions check", () => {
+  const receipt = join(fixtureRoot, "hosted-prepush-passed");
+  const quickScript = "echo quick check ran";
+  const packageJson = {
+    name: "hosted-fixture",
+    type: "module",
+    scripts: { check: "node check.js", "check:push": quickScript },
+    "buildproveship-hooks": { "hosted-status-check": "ci / ci" },
+  };
+  const { work } = makeRepo({ "package.json": JSON.stringify(packageJson) });
+  const bin = join(work, ".git", "fixture-bin");
+  mkdirSync(bin);
+  const gh = join(bin, "gh");
+  writeFileSync(
+    gh,
+    '#!/bin/sh\n[ "$*" = "api --hostname github.com repos/example/repo/rules/branches/main" ] || exit 1\nprintf "%s" "$FIXTURE_GH_RULES"\n',
+    { mode: 0o700 },
+  );
+  const remote = ["origin", "git@github.com:example/repo.git"];
+  const rule = {
+    type: "required_status_checks",
+    ruleset_source_type: "Repository",
+    ruleset_source: "example/repo",
+    parameters: {
+      required_status_checks: [{ context: "ci / ci", integration_id: 15368 }],
+    },
+  };
+  const input = branchWithChange(work, "feature/RRDPLAT-114-hosted", () =>
+    write(work, "README.md", "ordinary branch"),
+  );
+  const env = {
+    ...cleanEnv(),
+    PATH: `${bin}:${process.env["PATH"] ?? ""}`,
+    BPS_PREPUSH_PASSED_FILE: receipt,
+    FAIL_CHECK: "1",
+  };
+  const match = runHook(work, "pre-push", {
+    args: remote,
+    input,
+    env: { ...env, FIXTURE_GH_RULES: JSON.stringify([rule]) },
+  });
+  assert.equal(match.status, 0, match.output);
+  assert.match(match.output, /quick check ran/);
+  assert.ok(!existsSync(receipt), "quick checks must not record a full pass");
+
+  for (const unverified of [
+    [],
+    [{ ...rule, ruleset_source_type: "Organization" }],
+    [{ ...rule, ruleset_source: "example/other" }],
+    [
+      {
+        ...rule,
+        parameters: {
+          required_status_checks: [{ context: "ci / ci", integration_id: 1 }],
+        },
+      },
+    ],
+  ]) {
+    const result = runHook(work, "pre-push", {
+      args: remote,
+      input,
+      env: { ...env, FIXTURE_GH_RULES: JSON.stringify(unverified) },
+    });
+    assert.notEqual(result.status, 0, result.output);
+    assert.match(result.output, /npm run --silent check\n/);
+    assert.doesNotMatch(result.output, /quick check ran/);
+  }
+  const mismatched = runHook(work, "pre-push", {
+    args: ["origin", "https://github.com/example/other.git"],
+    input,
+    env: { ...env, FIXTURE_GH_RULES: JSON.stringify([rule]) },
+  });
+  assert.notEqual(mismatched.status, 0, mismatched.output);
+
+  const changed = branchWithChange(
+    work,
+    "feature/RRDPLAT-114-edited-script",
+    () =>
+      write(
+        work,
+        "package.json",
+        JSON.stringify({
+          ...packageJson,
+          scripts: { ...packageJson.scripts, "check:push": "node --version" },
+        }),
+      ),
+  );
+  const modified = runHook(work, "pre-push", {
+    args: remote,
+    input: changed,
+    env: { ...env, FIXTURE_GH_RULES: JSON.stringify([rule]) },
+  });
+  assert.notEqual(modified.status, 0, modified.output);
+  assert.match(modified.output, /npm run --silent check\n/);
+
+  const editedWorkflow = branchWithChange(
+    work,
+    "feature/RRDPLAT-114-gate-edit",
+    () => write(work, ".github/workflows/pr.yml", "name: changed workflow"),
+  );
+  const gateChange = runHook(work, "pre-push", {
+    args: remote,
+    input: editedWorkflow,
+    env: { ...env, FIXTURE_GH_RULES: JSON.stringify([rule]) },
+  });
+  assert.notEqual(gateChange.status, 0, gateChange.output);
+  assert.match(gateChange.output, /npm run --silent check\n/);
+});
+
 test("pre-push fails clearly in a repo with no check script", () => {
   const { work } = makeRepo({
     "package.json": JSON.stringify({ name: "fixture", type: "module" }),

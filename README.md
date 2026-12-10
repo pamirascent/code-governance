@@ -90,7 +90,7 @@ non-major dev updates, one group for lint/format/typecheck tooling, security upd
 
 ## Local quality gates
 
-Nothing should reach GitHub unless it passes on the developer's machine: the pre-push hook is the gate and there is no pull-request CI (owner CI decision, 1 Dec 2026). One `prepare` line installs
+Repositories use the full local pre-push check by default. A repository with an enforced GitHub Actions gate can opt into the quick path below. One `prepare` line installs
 three [Husky](https://typicode.github.io/husky/) hooks, each a script in [`hooks/`](hooks):
 
 ```sh
@@ -101,11 +101,11 @@ npm install # runs prepare; commit the generated .husky/ files
 
 `gitleaks` must be on the PATH (`brew install gitleaks`; in CI use [`install-gitleaks`](.github/actions/install-gitleaks)). `install` does nothing when `CI` or `HUSKY=0` is set. It refuses custom hooks or conflicting Husky files before changing Git configuration or hook contents. Integrate consumer hook behavior deliberately before adopting the shared hooks; fresh installs and recognized generated wrappers can be refreshed.
 
-| Hook         | Runs                                                                                                                                                                                                                                                                   | Budget  |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| `pre-commit` | lint-staged (ESLint `--fix` and Prettier, both with `--cache` in `.cache/`, on staged files only; a repo's own lint-staged config wins over [the shared one](hooks/lint-staged.config.js)), the static guardrails on the staged files, then `gitleaks git --staged`    | ~10 s   |
-| `commit-msg` | the subject must match `^[A-Z][A-Z0-9]+-\d+: ` (any Jira project key, for example `RRDPLAT-104: add hooks`), so the commit shows in the ticket's Development panel                                                                                                     | instant |
-| `pre-push`   | blocks pushes to `main` and a new branch not named after its Jira ticket (`feature/RRDSCRUM-99-demo`); fetches `origin/main` and requires the branch to be rebased on it; then runs the repo's `npm run check`, the gate. A repo with no `check` script fails the push | minutes |
+| Hook         | Runs                                                                                                                                                                                                                                                                                          | Budget  |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `pre-commit` | lint-staged (ESLint `--fix` and Prettier, both with `--cache` in `.cache/`, on staged files only; a repo's own lint-staged config wins over [the shared one](hooks/lint-staged.config.js)), the static guardrails on the staged files, then `gitleaks git --staged`                           | ~10 s   |
+| `commit-msg` | the subject must match `^[A-Z][A-Z0-9]+-\d+: ` (any Jira project key, for example `RRDPLAT-104: add hooks`), so the commit shows in the ticket's Development panel                                                                                                                            | instant |
+| `pre-push`   | blocks pushes to `main` and a new branch not named after its Jira ticket (`feature/RRDSCRUM-99-demo`); fetches `origin/main` and requires the branch to be rebased on it; then runs the repo's `npm run check` unless the hosted opt-in applies. A repo with no `check` script fails the push | minutes |
 
 `pre-push` checks the working tree, so it only accepts the checked-out branch (one branch per push) with no uncommitted
 changes to tracked files.
@@ -123,6 +123,14 @@ No agent may bypass a hook. `buildproveship-guardrails sync` writes `.claude/hoo
 override. It also adds the "Git hooks are the gate" section to `AGENTS.md` and `CLAUDE.md`, which Codex and Copilot read.
 `skill-drift` warns (warn-only in 14.1.0) when a repo's copies are missing or differ. A command that only mentions one of
 the words, such as a commit message, is refused too: rephrase it. Full E2E is never in a hook: run `npm run check:full`.
+
+To opt in after GitHub enforces the check, add `"hosted-status-check": "ci / ci"` under
+`"buildproveship-hooks"` and a fast `check:push` npm script on the repository's protected `main`.
+For ordinary branch pushes to GitHub `origin`, the hook uses the quick script only when it matches
+fetched `main` and the signed-in GitHub CLI confirms that this repository requires the named
+GitHub Actions check on `main`. It does not use the machine-wide full-check lock or record a
+full local pass in that case. Changes to the hosted workflow or gate inputs, release tags,
+missing GitHub access, and unverified rules keep the full local check. The hosted workflow still runs `npm run check`.
 
 `npx buildproveship-hooks verify` runs `npm run check`.
 

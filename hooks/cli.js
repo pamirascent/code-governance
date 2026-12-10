@@ -17,10 +17,10 @@ const USAGE = `buildproveship-hooks <command>
   install               set up Husky and the three shared hooks (use as the "prepare" script)
   pre-commit            lint-staged (cached Prettier and ESLint on staged files), guardrails, then gitleaks
   commit-msg <file>     require a Jira key, and a Rules: line when a decision record changes
-  pre-push              not main, Jira branch name, rebased on origin/main, then the repo's npm run check (the gate)
+  pre-push              not main, Jira branch name, rebased on origin/main, then full local checks or an enforced hosted opt-in
   lint [eslint args]    ESLint with a persistent cache: changed files on a pull request, everything elsewhere
   affected tests|projects <tsconfig…>  print the test files, or the tsconfig projects, the PR's changes can affect
-  verify                npm run check, the same check pre-push runs (agents use this: one check at a time per machine)
+  verify                full npm run check (agents use this: one check at a time per machine)
   verify-clean          install and check committed HEAD in a disposable clone
   claude-no-bypass      Claude Code PreToolUse hook: refuse commands that bypass the git hooks (reads the hook JSON on stdin)`;
 
@@ -40,7 +40,7 @@ switch (command) {
     process.exitCode = commitMsg(rest[0] ?? ".git/COMMIT_EDITMSG");
     break;
   case "pre-push":
-    process.exitCode = prePush(root, readFileSync(0, "utf8"));
+    process.exitCode = prePush(root, readFileSync(0, "utf8"), rest[0], rest[1]);
     break;
   case "affected": {
     const [what, ...projects] = rest;

@@ -1,5 +1,9 @@
 # Changelog
 
+## 14.17.0 (2026-12-10)
+
+- RRDPLAT-114 adds an opt-in quick pre-push path backed by a repository-required GitHub Actions check. The full local gate remains the default.
+
 ## 14.16.0 (2026-12-08)
 
 - RRDPLAT-244 adds the opt-in `buildproveship-guardrails merge-duplication` command to check a GitHub pull request’s exact merge result.

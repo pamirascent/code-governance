@@ -11,6 +11,7 @@ import {
 } from "./branch-name.js";
 import { withCheckLock } from "./check-lock.js";
 import { runExtensions } from "./extend.js";
+import { hasRequiredHostedCheck } from "./hosted-check.js";
 import { capture, reportTime, run, withoutGitEnv } from "./run.js";
 
 const BUDGET_SECONDS = 600;
@@ -30,8 +31,10 @@ function readScripts(root) {
  * "<local ref> <local sha> <remote ref> <remote sha>" per line.
  * @param {string} root the repo root
  * @param {string} refs
+ * @param {string} remote the actual push remote name
+ * @param {string} url the actual push destination
  */
-export function prePush(root, refs) {
+export function prePush(root, refs, remote = "", url = "") {
   const startedAt = Date.now();
   const pushes = refs
     .split("\n")
@@ -190,16 +193,29 @@ export function prePush(root, refs) {
     return 1;
   }
 
-  // The gate (owner CI decision, 1 Dec 2026, RRDPLAT-187): there is no pull-request CI, so the repo's own
-  // `npm run check` runs here, on the commit being pushed, and a push that fails it never leaves the Mac.
+  // Full local checking remains the default. Only an enforced hosted gate can take over ordinary branch pushes.
   const scriptOptions = { cwd: root, env: withoutGitEnv(process.env) };
   const extended = runExtensions(root, "pre-push", scriptOptions);
   if (extended !== 0) return extended;
-  if (!readScripts(root)["check"]) {
+  const scripts = readScripts(root);
+  if (!scripts["check"]) {
     console.error(
       'pre-push: package.json has no "check" script. Add one that runs every check the repo needs (for example "npm run lint && npm run typecheck && npm test"); pre-push runs it as the gate.',
     );
     return 1;
+  }
+  if (
+    toCheck.every(({ remoteRef }) => remoteRef.startsWith("refs/heads/")) &&
+    hasRequiredHostedCheck(root, remote, url, scripts["check:push"])
+  ) {
+    const checked = run(
+      "npm",
+      ["run", "--silent", "check:push"],
+      scriptOptions,
+    );
+    reportTime("pre-push", startedAt, BUDGET_SECONDS);
+    // Hosted checks gate the merge; a quick check is not a full local pass.
+    return checked;
   }
   const checked = withCheckLock(
     `pre-push ${root}`,

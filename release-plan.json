@@ -1,6 +1,6 @@
 {
-  "version": "14.16.0",
-  "baseCommit": "1fb74b6bc2d15cd33d41a58bd16246438acf3861",
+  "version": "14.17.0",
+  "baseCommit": "f1725d790b1ccae6a7eaae3c0e3669ba3a2dd3fc",
   "classification": "routine",
-  "rationale": "RRDPLAT-244 adds an opt-in CLI command. RRDPLAT-504 updates the shared owner rules. Existing checks retain their policy and thresholds."
+  "rationale": "RRDPLAT-114 adds a repository opt-in for quick pre-push checks only with an enforced GitHub Actions gate; the current full check remains the default."
 }
