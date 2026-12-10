@@ -36,12 +36,13 @@ export function run(command, args, options = {}) {
  * Run a command and return its raw stdout (callers trim; file names must stay exact).
  * @param {string} command
  * @param {string[]} args
- * @param {{ cwd?: string }} [options]
+ * @param {{ cwd?: string; timeout?: number }} [options]
  */
 export function capture(command, args, options = {}) {
   const result = spawnSync(command, args, {
     encoding: "utf8",
     cwd: options.cwd,
+    timeout: options.timeout,
   });
   return {
     status: result.error ? 1 : (result.status ?? 1),
