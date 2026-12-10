@@ -53,6 +53,13 @@ These apply to every product and every agent. Product files add to them.
   it locally before applying it; AI review is never [product approval](#approvals). In the ticket, distinguish
   included credits used, actual charges, and rework when evidence exists; mark unverified costs unknown rather than
   zero. See [AI and cost](#ai-and-cost) (RRDPLAT-504).
+- 2026-12-10: Fresh Jira chats enter through the Orchestrator launcher (`control/orchestrate.py workspace prepare`)
+  to receive an exclusive A010 worktree on a ticket branch from `main`. Clean warm slots reuse dependencies when the
+  install fingerprint matches; cold or changed installs use a private A010 npm cache after package preflight (reporting
+  any failing host and stopping before edits), then verify `npm run check:hooks` strictly (`npm run prepare` when
+  needed, RRDPLAT-485). Dirty or unreconciled worktrees are never reset, reused, or removed. Enforced today for
+  supervised Antigravity on the Mac (BuildProveShip pilot); other clients are not claimed enforced until wired
+  (RRDPLAT-499).
 
 ## Branching and releases (trunk-based)
 

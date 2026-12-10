@@ -12,6 +12,14 @@ session, a Claude "thread", a decision "card" or a Claude Remote Control session
   first. Current state: the Confluence handover page 31916034, section 19
   (https://noisegatemusicstudios.atlassian.net/wiki/spaces/RRDOCS/pages/31916034). Comment on the ticket as you start,
   progress and finish.
+- **Fresh Jira chat entry (RRDPLAT-499):** starting a ticket from a Jira key (`Complete <KEY>`) enters through the
+  Orchestrator launcher (`control/orchestrate.py workspace prepare --ticket <KEY> --repo <repo>`), which claims an
+  exclusive clean A010 worktree slot, fetches `main`, creates a separate ticket branch, reuses clean slot dependencies
+  when the install fingerprint matches (or runs `npm ci` with a private A010 cache after package preflight, reporting
+  any failing host and stopping before edits), and verifies hooks strictly (`npm run check:hooks`, running
+  `npm run prepare` if needed per RRDPLAT-485). Currently wired and enforced for supervised Antigravity on the Mac
+  (BuildProveShip pilot): an unprepared chat must stop before editing; other clients are not claimed enforced until
+  their entry routes are connected.
 - **Check:** in a clean clone, `npm ci` (needs a GitHub Packages token for `@buildproveship` and `@pamirascent`; on
   Rahul's Mac use `npm ci --ignore-scripts` for check-only runs), then `npm run check`. The pre-push hook runs it; there
   is no pull-request CI.
