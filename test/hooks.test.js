@@ -805,3 +805,36 @@ test("pre-push records the commit that passed npm run check, and only that one, 
   const head = git(work, "rev-parse", "HEAD").trim();
   assert.deepEqual(readFileSync(record, "utf8").trim().split("\n"), [head]);
 });
+
+test("pre-push runs pnpm run --silent check when pnpm-lock.yaml is committed", () => {
+  const { work } = makeScriptedRepo({
+    "pnpm-lock.yaml": "lockfileVersion: '9.0'\n",
+  });
+  const binDir = mkdtempSync(join(fixtureRoot, "pnpm-bin-"));
+  const logFile = join(binDir, "calls.log");
+  write(
+    binDir,
+    "pnpm",
+    `#!/bin/sh
+echo "$@" >> ${JSON.stringify(logFile)}
+exit 0
+`,
+  );
+  chmodSync(join(binDir, "pnpm"), 0o755);
+  const baseEnv = cleanEnv();
+  const env = {
+    ...baseEnv,
+    PATH: `${binDir}:${baseEnv["PATH"] ?? ""}`,
+    BPS_PREPUSH_PASSED_FILE: join(fixtureRoot, "pnpm-prepush-passed"),
+  };
+  const result = runHook(work, "pre-push", {
+    input: branchWithChange(work, "feature/RRDPLAT-509-pnpm", () =>
+      write(work, "src/ok.js", "export const a = 1;\n"),
+    ),
+    env,
+  });
+  assert.equal(result.status, 0, result.output);
+  assert.deepEqual(readFileSync(logFile, "utf8").trim().split("\n"), [
+    "run --silent check",
+  ]);
+});

@@ -1,5 +1,9 @@
 # Changelog
 
+## 14.19.0 (2026-12-11)
+
+- RRDPLAT-509 adds dual `npm` and `pnpm` support across shared hooks (`verify-clean`, `pre-push`, `verify`, `hosted-check`, `affected`, `lint`), guardrails (`dependency-source`, `unpublished-internal-dependency`, `check-runs-twice`, `build-prerequisite`), and `reusable-release-npm.yml` (`package-manager` input), moves `yaml` into runtime dependencies, and records the owner decision to migrate JS/TS repos to `pnpm` with warm worktrees (`owner-rules.md`).
+
 ## 14.18.1 (2026-12-11)
 
 - RRDPLAT-114 supports a protected-main push policy for the BuildProveShip app.

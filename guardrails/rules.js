@@ -10,6 +10,11 @@ import { posix } from "node:path";
 import { ciRules } from "./ci-rules.js";
 import { designSystemBypass } from "./design-system.js";
 import {
+  lockfileNonRegistryMessage,
+  pnpmDependencySourceFindings,
+  pnpmUnpublishedInternalFindings,
+} from "./pnpm-lock-rules.js";
+import {
   commentsOf,
   lineLocator,
   severityLocations,
@@ -242,13 +247,13 @@ function dependencySource(repo) {
             rule: "dependency-source",
             path,
             line: index + 1,
-            message:
-              "lockfile resolves a package from git or a file: depend on a published registry version",
+            message: lockfileNonRegistryMessage,
             text,
           });
         }
       });
   }
+  findings.push(...pnpmDependencySourceFindings(repo));
   return findings;
 }
 
@@ -370,6 +375,13 @@ function unpublishedInternalDependency(repo) {
       }
     }
   }
+  findings.push(
+    ...pnpmUnpublishedInternalFindings(repo, {
+      internalScope,
+      tarballHosts,
+      linkLeavesRepoOrIsBuildOutput,
+    }),
+  );
   return findings;
 }
 

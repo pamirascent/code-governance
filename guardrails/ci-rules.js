@@ -146,7 +146,8 @@ export function checkRunsTwice(repo) {
       if (typeof value !== "string") continue;
       const steps = value.split("&&").map((step) => step.trim());
       const repeated = steps.find(
-        (step, i) => /^npm run \S+$/.test(step) && steps.indexOf(step) !== i,
+        (step, i) =>
+          /^(?:npm|pnpm) run \S+$/.test(step) && steps.indexOf(step) !== i,
       );
       if (!repeated) continue;
       findings.push({

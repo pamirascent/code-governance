@@ -6,6 +6,7 @@ import { runLocked } from "./check-lock.js";
 import { commitMsg } from "./commit-msg.js";
 import { install } from "./install.js";
 import { lint } from "./lint.js";
+import { runScriptCommand } from "./package-manager.js";
 import { preCommit } from "./pre-commit.js";
 import { prePush } from "./pre-push.js";
 import { verifyClean } from "./verify-clean.js";
@@ -66,11 +67,13 @@ switch (command) {
   case "verify-clean":
     process.exitCode = verifyClean(root);
     break;
-  case "verify":
-    process.exitCode = runLocked(`verify ${root}`, "npm", ["run", "check"], {
+  case "verify": {
+    const check = runScriptCommand(root, "check");
+    process.exitCode = runLocked(`verify ${root}`, check.command, check.args, {
       cwd: root,
     });
     break;
+  }
   case "run": {
     const cmdArgs = rest[0] === "--" ? rest.slice(1) : rest;
     if (cmdArgs.length === 0) {

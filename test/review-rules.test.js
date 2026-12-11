@@ -94,6 +94,7 @@ describe("28 Nov 2026 review rules", () => {
       await hits("build-prerequisite", {
         "package.json": pkg({
           test: "npm run build && node --test dist/tests/*.test.js",
+          testPnpm: "pnpm run build && node --test dist/tests/*.test.js",
           pree2e: "npm run build",
           e2e: "playwright test",
         }),

@@ -16,7 +16,7 @@ function eslintBin() {
 const LINTABLE = /\.(?:[cm]?[jt]sx?)$/;
 /** A change to one of these can alter the result for every file, so the whole repo is linted (RRDPLAT-170). */
 const EVERY_FILE =
-  /^(?:eslint\.config\.[cm]?[jt]s|package(?:-lock)?\.json|\.npmrc|tsconfig[^/]*\.json|buildproveship-guardrails\.json)$/;
+  /^(?:eslint\.config\.[cm]?[jt]s|package(?:-lock)?\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.npmrc|tsconfig[^/]*\.json|buildproveship-guardrails\.json)$/;
 export const CACHE_LOCATION = ".cache/eslint/";
 
 /**

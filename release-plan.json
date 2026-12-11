@@ -1,6 +1,6 @@
 {
-  "version": "14.18.1",
-  "baseCommit": "e229b8460b22d9306b7cffe37a16fcca4ca09ceb",
+  "version": "14.19.0",
+  "baseCommit": "905ae0b8b2991f4a748dbdd83b6c5e7e2939fb51",
   "classification": "routine",
-  "rationale": "RRDPLAT-114 lets the BuildProveShip app select local quick feedback on protected main while GitHub Actions enforces its required merge check."
+  "rationale": "RRDPLAT-509 adds dual npm and pnpm support to shared hooks, guardrails, and the reusable release workflow without changing existing npm consumer behavior or raising thresholds."
 }

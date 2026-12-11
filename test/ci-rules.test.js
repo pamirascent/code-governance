@@ -97,17 +97,19 @@ describe("eslint-many-projects", () => {
 });
 
 describe("check-runs-twice", () => {
-  test("a script that lists the same npm step twice fails", async () => {
+  test("a script that lists the same npm or pnpm step twice fails", async () => {
     assert.deepEqual(
       await hits({
         "package.json": JSON.stringify({
           scripts: {
             check: "npm run typecheck && npm run lint && npm run typecheck",
-            ok: "npm run a && npm run b",
+            checkPnpm:
+              "pnpm run typecheck && pnpm run lint && pnpm run typecheck",
+            ok: "pnpm run a && pnpm run b",
           },
         }),
       }),
-      ["check-runs-twice package.json:0"],
+      ["check-runs-twice package.json:0", "check-runs-twice package.json:0"],
     );
   });
 });
