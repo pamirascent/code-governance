@@ -83,4 +83,35 @@ describe("pnpm-lock.yaml guardrails", () => {
     });
     assert.deepEqual(goodHits, []);
   });
+
+  test("scans all documents in a multi-document pnpm v12 lockfile", async () => {
+    const hits = await lockHits({
+      "package.json": JSON.stringify({
+        dependencies: { "git-dep": "^1.0.0" },
+      }),
+      "pnpm-lock.yaml": [
+        "lockfileVersion: '9.0'",
+        "importers:",
+        "  .:",
+        "    dependencies:",
+        "      pnpm:",
+        "        specifier: ^12.0.0",
+        "        version: 12.28.0",
+        "---",
+        "lockfileVersion: '9.0'",
+        "importers:",
+        "  .:",
+        "    dependencies:",
+        "      git-dep:",
+        "        specifier: ^1.0.0",
+        "        version: git+https://github.com/example/git-dep.git#abc",
+        "packages:",
+        "  'git-dep@git+https://github.com/example/git-dep.git#abc':",
+        "    resolution: {type: git, repo: https://github.com/example/git-dep.git, commit: abc}",
+      ].join("\n"),
+    });
+    assert.ok(
+      hits.some((h) => h.startsWith("dependency-source pnpm-lock.yaml:")),
+    );
+  });
 });

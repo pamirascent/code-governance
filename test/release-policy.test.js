@@ -40,7 +40,7 @@ test("the actual release Checks shell gates stricter releases, leaving routine m
           step.name === "Pack the tarball",
       ),
   );
-  assert.equal(command, "npm run release:check && npm run check");
+  assert.equal(command, "pnpm run release:check && pnpm run check");
   const root = mkdtempSync(join(tmpdir(), "release gate "));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const env = withoutGitEnv(process.env);

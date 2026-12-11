@@ -42,6 +42,10 @@ on:
       registry-scope:
         type: string
         default: "@buildproveship"
+      package-manager:
+        description: Package manager used by the caller (`npm` or `pnpm`).
+        type: string
+        default: npm
       install-command:
         type: string
         default: npm ci --no-audit --no-fund
@@ -82,9 +86,12 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: ${{ inputs.node-version-file }}
-          cache: npm
+          package-manager-cache: false
           registry-url: https://npm.pkg.github.com
           scope: ${{ inputs.registry-scope }}
+      - name: Enable pnpm
+        if: ${{ inputs.package-manager == 'pnpm' }}
+        run: corepack enable
       - name: Install dependencies
         env:
           NODE_AUTH_TOKEN: ${{ github.token }}

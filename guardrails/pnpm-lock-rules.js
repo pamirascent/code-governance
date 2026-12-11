@@ -1,6 +1,6 @@
 import { minimatch } from "minimatch";
 import { posix } from "node:path";
-import { parse as parseYaml } from "yaml";
+import { parseAllDocuments } from "yaml";
 
 /** @typedef {import("./rules.js").Finding} Finding */
 /** @typedef {import("./rules.js").RepoFiles} RepoFiles */
@@ -23,12 +23,14 @@ function isRecord(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** @param {string} source @returns {unknown} */
-function readYaml(source) {
+/** @param {string} source @returns {unknown[]} */
+function readYamlDocs(source) {
   try {
-    return parseYaml(source);
+    return parseAllDocuments(source)
+      .filter((doc) => doc.errors.length === 0)
+      .map((doc) => doc.toJSON());
   } catch {
-    return undefined;
+    return [];
   }
 }
 
@@ -60,8 +62,9 @@ function visitPnpmLockfiles(repo, visitor) {
     minimatch(p, "**/pnpm-lock.yaml", { dot: true }),
   )) {
     const source = repo.read(path);
-    const lock = readYaml(source);
-    if (isRecord(lock)) visitor({ path, source, lock });
+    for (const lock of readYamlDocs(source)) {
+      if (isRecord(lock)) visitor({ path, source, lock });
+    }
   }
 }
 

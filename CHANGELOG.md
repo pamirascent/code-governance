@@ -1,5 +1,9 @@
 # Changelog
 
+## 14.23.0 (2026-12-11)
+
+- RRDPLAT-509 migrates `@pamirascent/code-governance` itself from `npm` to `pnpm` (`pnpm@12.28.0`), replacing `package-lock.json` with `pnpm-lock.yaml`, updating its scripts, `release.yml`, and `copilot-setup-steps.yml`, adding `pnpm` support to `reusable-deploy-pages.yml` and `reusable-buildproveship-deploy.yml`, and parsing multi-document pnpm v12 lockfiles in `guardrails/pnpm-lock-rules.js`.
+
 ## 14.22.0 (2026-12-11)
 
 - RRDPLAT-530 adds 3-tier Cloud CI merge-proof verification and Tier 3 E2E release-gate workflow policy support:

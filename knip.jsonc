@@ -6,6 +6,7 @@
   // jscpd is started by path from guardrails/index.js (binPath), which knip cannot see.
   "ignoreDependencies": ["jscpd"],
   // gitleaks is a system binary: the pre-commit hook runs it and test/hooks.test.js needs it installed (brew, or the
-  // pinned download in the security-scan action).
-  "ignoreBinaries": ["gitleaks"],
+  // pinned download in the security-scan action). playwright is invoked by reusable-buildproveship-deploy.yml inside the
+  // checked-out consumer repository, not from code-governance's own dependencies.
+  "ignoreBinaries": ["gitleaks", "playwright"],
 }
