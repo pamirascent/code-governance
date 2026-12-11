@@ -128,9 +128,12 @@ To opt in after GitHub enforces a required GitHub Actions check on `main`, add `
 
 For ordinary branch pushes to GitHub `origin` (including dependency, lockfile, script, and tool-config edits), the hook verifies via `gh api` that `main` enforces the named GitHub Actions check (`integration_id` / `app_id` `15368`) through a repository or organization ruleset or classic branch protection, then runs the quick script without taking the machine-wide full-check lock or recording a full local pass. Changes to `.github/workflows`, `.github/actions`, or `.husky`, release tags, missing `gh` access, and unverified rules keep the full local check. The hosted workflow still runs `npm run check` (or `pnpm run check`).
 
-`npx buildproveship-hooks verify` runs `npm run check` under the machine-wide check lock.
+`npx buildproveship-hooks verify` runs `npm run check` under the heavy machine-wide check lock.
 
-`npx buildproveship-hooks run [--] <cmd> [args...]` runs any standalone heavy job (`npm ci`, `npm test`, `npm run build`, `npm run typecheck`, `npm run lint`) under the same machine-wide check lock and below-normal priority (`BPS_CHECK_LOCK_NICE=0` opts out), so competing jobs wait their turn instead of starving Dev on a shared Mac (RRDPLAT-481).
+`npx buildproveship-hooks run [--tier heavy|light] [--] <cmd> [args...]` runs any standalone command under the machine-wide check lock and below-normal priority (`BPS_CHECK_LOCK_NICE=0` opts out), so competing jobs wait their turn instead of starving Dev on a shared Mac (RRDPLAT-481, RRDPLAT-510):
+
+- **Two-tier locking**: heavy full-suite jobs (`check`, `verify`, `verify-clean`, `test:coverage`, `test:e2e`, `guardrails`, `build`, full `lint`, `pre-push` full check) share a bounded heavy pool (`BPS_CHECK_LOCK_SLOTS`, 1–4, default `1`). Light/fast jobs (`format:check`, changed-file `buildproveship-hooks lint`, single-file tests/lint, `--static` guardrails, or `--tier light` / `BPS_CHECK_LOCK_TIER=light`) use a separate bounded light pool (`BPS_CHECK_LOCK_LIGHT_SLOTS`, 1–6, default `3`) so they do not block behind long heavy runs.
+- **Fair FIFO wait queue & hardening**: waiters enqueue an atomic ticket in `<lockDir>.queue` (dead PIDs and stale tickets auto-prune) and print the active holder(s), hold duration, and queue position while waiting. Active locks expire after `BPS_CHECK_LOCK_MAX_HOLD_MS` (default 20 min heavy, 5 min light), clean up on `SIGINT`/`SIGTERM`, and verify ownership before release.
 
 Cheaper CI checks (RRDPLAT-169 to 173):
 

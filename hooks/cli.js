@@ -1,8 +1,13 @@
 #!/usr/bin/env node
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { affectedProjects, affectedTests } from "./affected.js";
 import { changedFiles } from "./changed-files.js";
-import { runLocked } from "./check-lock.js";
+import {
+  classifyCommandTier,
+  resolveLockTier,
+  runLocked,
+} from "./check-lock.js";
 import { commitMsg } from "./commit-msg.js";
 import { install } from "./install.js";
 import { lint } from "./lint.js";
@@ -20,10 +25,41 @@ const USAGE = `buildproveship-hooks <command>
   pre-push              not main, Jira branch name, rebased on origin/main, then full local checks or an enforced hosted opt-in
   lint [eslint args]    ESLint with a persistent cache: changed files on a pull request, everything elsewhere
   affected tests|projects <tsconfig…>  print the test files, or the tsconfig projects, the PR's changes can affect
-  verify                full npm run check (agents use this: one check at a time per machine)
-  run [--] <cmd> [args] run a heavy command (npm ci, npm test, build, lint) under the machine-wide check lock
+  verify                full check command (for hosted-merge-gate repos, prefer focused checks + git push)
+  run [--tier heavy|light] [--] <cmd> [args]  run a command under the machine-wide check lock (auto-classifies light vs heavy)
   verify-clean          install and check committed HEAD in a disposable clone
   claude-no-bypass      Claude Code PreToolUse hook: refuse commands that bypass the git hooks (reads the hook JSON on stdin)`;
+
+/**
+ * Parse `buildproveship-hooks run [--tier heavy|light] [--] <cmd> [args...]`.
+ * @param {string[]} args
+ * @returns {{ tier?: "heavy" | "light"; cmdArgs: string[] } | { error: string }}
+ */
+function parseRunArgs(args) {
+  /** @type {"heavy" | "light" | undefined} */
+  let tier;
+  let index = 0;
+  while (index < args.length) {
+    const token = args[index] ?? "";
+    if (token === "--") {
+      index += 1;
+      break;
+    }
+    if (token === "--tier" || token.startsWith("--tier=")) {
+      const value = token === "--tier" ? args[index + 1] : token.slice(7);
+      if (value !== "heavy" && value !== "light") {
+        return {
+          error: `run: invalid --tier "${value ?? ""}" (expected "heavy" or "light")`,
+        };
+      }
+      tier = value;
+      index += token === "--tier" ? 2 : 1;
+      continue;
+    }
+    break;
+  }
+  return { tier, cmdArgs: args.slice(index) };
+}
 
 const [command, ...rest] = process.argv.slice(2);
 const root =
@@ -68,25 +104,49 @@ switch (command) {
     process.exitCode = verifyClean(root);
     break;
   case "verify": {
+    try {
+      const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+      if (
+        pkg?.["buildproveship-hooks"]?.["push-policy"] === "hosted-merge-gate"
+      ) {
+        console.error(
+          `verify: ${root} uses hosted-merge-gate (ci / ci); routine pushes only need focused local checks and git push.`,
+        );
+      }
+    } catch {
+      // Missing or invalid package.json is handled by runScriptCommand below.
+    }
     const check = runScriptCommand(root, "check");
     process.exitCode = runLocked(`verify ${root}`, check.command, check.args, {
       cwd: root,
+      tier: "heavy",
     });
     break;
   }
   case "run": {
-    const cmdArgs = rest[0] === "--" ? rest.slice(1) : rest;
-    if (cmdArgs.length === 0) {
+    const parsed = parseRunArgs(rest);
+    if ("error" in parsed) {
+      console.error(parsed.error);
       console.error(USAGE);
       process.exitCode = 2;
       break;
     }
-    const [cmd, ...args] = cmdArgs;
+    if (parsed.cmdArgs.length === 0) {
+      console.error(USAGE);
+      process.exitCode = 2;
+      break;
+    }
+    const [cmd, ...args] = parsed.cmdArgs;
+    const tier = resolveLockTier(
+      parsed.tier,
+      process.env,
+      classifyCommandTier(cmd, args),
+    );
     process.exitCode = runLocked(
-      `run ${cmdArgs.join(" ")} (${root})`,
+      `run ${parsed.cmdArgs.join(" ")} (${root})`,
       cmd,
       args,
-      { cwd: process.cwd() },
+      { cwd: process.cwd(), tier },
     );
     break;
   }
