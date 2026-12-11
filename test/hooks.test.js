@@ -349,6 +349,23 @@ test("BuildProveShip uses its protected-main push policy for ordinary script cha
   });
   assert.equal(app.status, 0, app.output);
   assert.match(app.output, /quick check ran/);
+  const edited = branchWithChange(work, "feature/RRDPLAT-114-edit-quick", () =>
+    write(
+      work,
+      "package.json",
+      JSON.stringify({
+        ...pkg,
+        scripts: { check: "exit 1", "check:push": "exit 2" },
+      }),
+    ),
+  );
+  const editedResult = runHook(work, "pre-push", {
+    args: ["origin", "git@github.com:buildproveship/buildproveship.git"],
+    input: edited,
+  });
+  assert.equal(editedResult.status, 0, editedResult.output);
+  assert.match(editedResult.output, /quick check ran/);
+  git(work, "checkout", "--quiet", "feature/RRDPLAT-114-script");
   const other = runHook(work, "pre-push", {
     args: ["origin", "git@github.com:example/other.git"],
     input,

@@ -11,7 +11,7 @@ import {
 } from "./branch-name.js";
 import { lowerPriority, withCheckLock } from "./check-lock.js";
 import { runExtensions } from "./extend.js";
-import { hasRequiredHostedCheck } from "./hosted-check.js";
+import { hostedPushCommand } from "./hosted-check.js";
 import { capture, reportTime, run, withoutGitEnv } from "./run.js";
 
 const BUDGET_SECONDS = 600;
@@ -204,15 +204,13 @@ export function prePush(root, refs, remote = "", url = "") {
     );
     return 1;
   }
-  if (
-    toCheck.every(({ remoteRef }) => remoteRef.startsWith("refs/heads/")) &&
-    hasRequiredHostedCheck(root, remote, url, scripts["check:push"])
-  ) {
-    const checked = run(
-      "npm",
-      ["run", "--silent", "check:push"],
-      scriptOptions,
-    );
+  const quick = toCheck.every(({ remoteRef }) =>
+    remoteRef.startsWith("refs/heads/"),
+  )
+    ? hostedPushCommand(root, remote, url, scripts["check:push"])
+    : undefined;
+  if (quick) {
+    const checked = run(quick.command, quick.args, scriptOptions);
     reportTime("pre-push", startedAt, BUDGET_SECONDS);
     // Hosted checks gate the merge; a quick check is not a full local pass.
     return checked;
