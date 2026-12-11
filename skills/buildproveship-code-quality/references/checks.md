@@ -1,23 +1,22 @@
 # What CI checks, and how to adopt it
 
 `buildproveship-guardrails` and the shared ESLint config ship in `@pamirascent/code-governance` (one source for every repo).
-Every repo runs them in the pre-push hook (`npm run check`), which is the gate: there is no pull-request CI check
-(owner CI decision, 1 Dec 2026, RRDPLAT-187). Merge once the pre-push check has passed. Agents may merge their own PR then.
+Every repo runs them in the pre-push hook (`pnpm run check`), or in Cloud CI on `hosted-merge-gate` repos (owner CI decision, 1 Dec 2026, RRDPLAT-187; 3-tier Cloud CI, RRDPLAT-530). Merge once the required check has passed. Agents may merge their own PR then.
 GitHub still blocks pushes to `main` and force pushes.
 
 ## Commands
 
 ```sh
-npx buildproveship-guardrails            # every check (what `npm run check` runs): static rules, knip, jscpd
-npx buildproveship-guardrails --static   # the fast file rules only
-npx buildproveship-guardrails sync       # write this skill, buildproveship-rules and their .claude stubs into the repo
-npx buildproveship-guardrails baseline   # print allow entries for today's findings (reasons left empty)
+pnpm exec buildproveship-guardrails            # every check (what `pnpm run check` runs): static rules, knip, jscpd
+pnpm exec buildproveship-guardrails --static   # the fast file rules only
+pnpm exec buildproveship-guardrails sync       # write this skill, buildproveship-rules and their .claude stubs into the repo
+pnpm exec buildproveship-guardrails baseline   # print allow entries for today's findings (reasons left empty)
 ```
 
-Each repo wraps the first in `npm run check:guardrails` and runs it from its check command. For Python repos,
+Each repo wraps the first in `pnpm run check:guardrails` and runs it from its check command. For Python repos,
 install the current published `@pamirascent/code-governance` as a dev dependency using
 [the package README's registry setup](https://github.com/pamirascent/code-governance#install), commit the resulting
-caret range and lockfile, and run `npx buildproveship-guardrails` next to ruff, `mypy --strict`, vulture and pip-audit.
+caret range and lockfile, and run `pnpm exec buildproveship-guardrails` next to ruff, `mypy --strict`, vulture and pip-audit.
 
 ## Rules
 
@@ -29,7 +28,7 @@ caret range and lockfile, and run `npx buildproveship-guardrails` next to ruff, 
 | `tsconfig-not-strict`             | `strict`, `noImplicitAny`, `strictNullChecks` … set to `false`                                                                                                                                                             | standard 2                    |
 | `tsconfig-copies-base`            | a tsconfig whose `extends` chain does not reach `@pamirascent/code-governance/tsconfig.json`, or that restates three or more options the shared base sets                                                                  | RRDPLAT-169                   |
 | `eslint-many-projects`            | an `eslint.config.*` that lists two or more tsconfigs in `project` (one TypeScript program each, all live in one process)                                                                                                  | RRDPLAT-144, RRDPLAT-169      |
-| `check-runs-twice`                | a script that lists the same `npm run` step twice                                                                                                                                                                          | RRDPLAT-145, RRDPLAT-173      |
+| `check-runs-twice`                | a script that lists the same `npm run` / `pnpm run` step twice                                                                                                                                                             | RRDPLAT-145, RRDPLAT-173      |
 | `test-concurrency`                | a `node --test` script without `--test-concurrency` (default is one file at a time on a 2-vCPU runner)                                                                                                                     | 30 Nov 2026                   |
 | `bare-get-by-label`               | `getByLabel("Password")`, `"Email"` or `"Name"` without `{ exact: true }`                                                                                                                                                  | 30 Nov 2026                   |
 | `diff-without-merge-base`         | `git diff origin/main HEAD` or `main..HEAD` (two tips): use `main...HEAD`, the merge base                                                                                                                                  | RRDPLAT-180                   |
@@ -121,5 +120,5 @@ or compatibility code without a named consumer; search npm, the SDK, the framewo
 helper; import shared code from `@buildproveship/test-management`, TDM `dev-fixtures`, `@pamirascent/code-governance`,
 `@buildproveship/ui-web` or `@buildproveship/tokens`, never copy it; depend on published `^` versions only; never weaken
 a lint rule, test or guard to go green, and give every disable comment a reason; READMEs describe today's code.
-The check command is `<command>`; it runs `npm run check:guardrails`, which the pre-push check enforces.
+The check command is `<command>`; it runs `pnpm run check:guardrails`, which the pre-push check enforces.
 ```

@@ -12,20 +12,22 @@ session, a Claude "thread", a decision "card" or a Claude Remote Control session
   first. Current state: the Confluence handover page 31916034, section 19
   (https://noisegatemusicstudios.atlassian.net/wiki/spaces/RRDOCS/pages/31916034). Comment on the ticket as you start,
   progress and finish.
-- **Fresh Jira chat entry (RRDPLAT-499):** starting a ticket from a Jira key (`Complete <KEY>`) enters through the
+- **Fresh Jira chat entry (RRDPLAT-499, RRDPLAT-509):** starting a ticket from a Jira key (`Complete <KEY>`) enters through the
   Orchestrator launcher (`control/orchestrate.py workspace prepare --ticket <KEY> --repo <repo>`), which claims an
   exclusive clean A010 worktree slot, fetches `main`, creates a separate ticket branch, reuses clean slot dependencies
-  when the install fingerprint matches (or runs `npm ci` with a private A010 cache after package preflight, reporting
-  any failing host and stopping before edits), and verifies hooks strictly (`npm run check:hooks`, running
-  `npm run prepare` if needed per RRDPLAT-485). Currently wired and enforced for supervised Antigravity on the Mac
-  (BuildProveShip pilot): an unprepared chat must stop before editing; other clients are not claimed enforced until
-  their entry routes are connected.
-- **Check:** in a clean clone, `npm ci` (needs a GitHub Packages token for `@buildproveship` and `@pamirascent`; on
-  Rahul's Mac use `npm ci --ignore-scripts` for check-only runs), then push through the pre-push hook (`check:push` on
-  `hosted-merge-gate` repos, or `npm run check` elsewhere).
+  or APFS copy-on-write `node_modules` snapshots when the lockfile fingerprint matches (or runs
+  `pnpm install --offline --frozen-lockfile --ignore-scripts --store-dir /Volumes/A010/caches/pnpm-store` with online
+  fallback after package preflight, never `shamefully-hoist` and never `npm ci`), and verifies hooks strictly
+  (`pnpm run prepare` because `.npmrc` sets `ignore-scripts=true`, then `pnpm run check:hooks` per RRDPLAT-485).
+  Currently wired and enforced for supervised Antigravity on the Mac (BuildProveShip pilot): an unprepared chat must stop
+  before editing; other clients are not claimed enforced until their entry routes are connected.
+- **Check:** in a clean clone on a pnpm repo, `pnpm install --frozen-lockfile --ignore-scripts` (needs a GitHub Packages
+  token for `@buildproveship` and `@pamirascent`; on Rahul's Mac pass `--store-dir /Volumes/A010/caches/pnpm-store`),
+  then `pnpm run prepare` and push through the pre-push hook (`check:push` on `hosted-merge-gate` repos, or
+  `pnpm run check` elsewhere).
 - **Merge your own PR:** one branch per ticket (`feature/<KEY>-<n>-<name>`), draft PR with the `do-not-merge` label.
   After `buildproveship-hooks merge-proof` passes on the head commit (green Cloud CI `ci / ci` on `hosted-merge-gate`
-  repos without requiring `~/.cache/bps-prepush-passed`, or local `npm run check` elsewhere):
+  repos without requiring `~/.cache/bps-prepush-passed`, or local `pnpm run check` elsewhere):
   `gh pr ready <n> && gh pr edit <n> --remove-label do-not-merge && gh pr merge <n> --squash --match-head-commit <sha>`.
   Never `--admin`, never force-push, never push to `main`, never commit a secret. If you cannot run the check, hand
   Rahul one command joined with `&&` (never `;`) that runs the check and then merges with `--match-head-commit`.

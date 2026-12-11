@@ -1,6 +1,6 @@
 {
-  "version": "14.23.0",
-  "baseCommit": "41a0e09c89dbdca3c11b4a14fba41c95110ce420",
+  "version": "14.24.0",
+  "baseCommit": "2b9398266f442d39465fc2b4283d94576393306d",
   "classification": "routine",
-  "rationale": "RRDPLAT-509 migrates @pamirascent/code-governance itself from npm to pnpm (replacing package-lock.json with pnpm-lock.yaml and updating scripts/release/setup workflows), adds pnpm support to reusable-deploy-pages.yml and reusable-buildproveship-deploy.yml, and fixes multi-document pnpm v12 lockfile parsing in guardrails/pnpm-lock-rules.js."
+  "rationale": "RRDPLAT-509 updates shared templates, agent docs, rollout check commands, and buildproveship-code-quality/buildproveship-rules skills after completing the npm-to-pnpm migration across all JS/TS repositories."
 }

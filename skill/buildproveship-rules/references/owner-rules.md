@@ -34,7 +34,7 @@ These apply to every product and every agent. Product files add to them.
   files use `BPS_` settings with documented defaults, not Mac-only paths or commands. UAT and Production deploys are
   unchanged (RRDPLAT-188).
 - 2026-12-02: Renovate opens security fixes weekly (Monday) and every other update monthly; none is automerged. Check each
-  PR out on the Mac and run `npm run check` before merging (shared preset `default.json`, `test/package.test.js`).
+  PR out on the Mac and run `pnpm run check` before merging (shared preset `default.json`, `test/package.test.js`).
 
 - 2026-12-07: Work never depends on Claude. Any agent (Copilot, Codex/ChatGPT, local models) carries on from
   `AGENTS.md`, these plain Markdown rules, Jira filter 10094 "Start here" and the Confluence handover RRDOCS 31916034
@@ -55,14 +55,15 @@ These apply to every product and every agent. Product files add to them.
   zero. See [AI and cost](#ai-and-cost) (RRDPLAT-504).
 - 2026-12-10: Fresh Jira chats enter through the Orchestrator launcher (`control/orchestrate.py workspace prepare`)
   to receive an exclusive A010 worktree on a ticket branch from `main`. Clean warm slots reuse dependencies when the
-  install fingerprint matches; cold or changed installs use a private A010 npm cache after package preflight (reporting
-  any failing host and stopping before edits), then verify `npm run check:hooks` strictly (`npm run prepare` when
-  needed, RRDPLAT-485). Dirty or unreconciled worktrees are never reset, reused, or removed. Enforced today for
-  supervised Antigravity on the Mac (BuildProveShip pilot); other clients are not claimed enforced until wired
-  (RRDPLAT-499).
-- 2026-12-11: Migrate JS/TS repositories from `npm` to `pnpm` alongside warm worktrees (`control/worktrees.py`),
-  using the shared A010 pnpm store and APFS copy-on-write `node_modules` snapshots so worktree setup never waits
-  on repeated cold installs (owner, RRDPLAT-509).
+  lockfile fingerprint matches; cold or changed installs use the shared A010 store (`/Volumes/A010/caches/pnpm-store`)
+  and APFS copy-on-write snapshots after package preflight (reporting any failing host and stopping before edits), then
+  run `pnpm run prepare` and verify `pnpm run check:hooks` strictly (`RRDPLAT-485`, `RRDPLAT-509`). Dirty or
+  unreconciled worktrees are never reset, reused, or removed. Enforced today for supervised Antigravity on the Mac
+  (BuildProveShip pilot); other clients are not claimed enforced until wired (RRDPLAT-499).
+- 2026-12-11: Completed migration of all 9 JS/TS repositories and `ai-orchestrator` from `npm` to `pnpm` (`pnpm@12.28.0`)
+  with warm worktrees (`control/worktrees.py`), shared store `/Volumes/A010/caches/pnpm-store`, APFS copy-on-write
+  `node_modules` snapshots, `.npmrc` `ignore-scripts=true` (requiring explicit `pnpm run prepare` in fresh worktrees),
+  strict isolation without `shamefully-hoist`, and `pnpm run check` (owner, RRDPLAT-509).
 - 2026-12-11: Offload full test suites to Cloud CI with 3-tier gating (`RRDPLAT-530`): Tier 1 fast local `pre-push`
   (`check:push` < 60s, static + affected unit tests only, no heavy `~/.cache/bps-check.lock` hold), Tier 2 cached &
   scoped PR CI (`.github/workflows/pr.yml` `ci / ci` on `ubuntu-24.04-arm`, escalating to 3-shard parallel `test:node`

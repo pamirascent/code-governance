@@ -1,7 +1,7 @@
 # Copy to .github/workflows/copilot-setup-steps.yml. The installer is pinned to an existing Config release.
 # The shared installer supplies pinned, checksum-verified gitleaks for the commit hooks.
 # The Copilot coding agent runs the `copilot-setup-steps` job
-# before it starts, so the agent can run `npx buildproveship-hooks verify` (the same check CI runs) before opening a PR;
+# before it starts, so the agent can run `pnpm exec buildproveship-hooks verify` (the same check CI runs) before opening a PR;
 # templates/copilot-instructions.md tells it to.
 name: Copilot setup steps
 on: workflow_dispatch
@@ -19,10 +19,12 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
-          cache: npm
+          package-manager-cache: false
           registry-url: https://npm.pkg.github.com
           scope: "@buildproveship"
+      - run: corepack enable
       - uses: pamirascent/code-governance/.github/actions/install-gitleaks@8c60fd8e1bedfa53f8f5e6ffd3edbab546514d17
-      - run: npm ci
+      - run: pnpm install --frozen-lockfile --ignore-scripts
         env:
           NODE_AUTH_TOKEN: ${{ github.token }}
+      - run: pnpm run prepare
