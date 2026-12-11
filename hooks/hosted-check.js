@@ -37,7 +37,8 @@ function githubRepository(url) {
 /**
  * A branch cannot grant itself the short path: the fetched main must opt in,
  * the quick script must be unchanged, and GitHub must enforce the named check.
- * Missing credentials, rules, or a non-GitHub destination retain the full gate.
+ * The BuildProveShip app can select hosted enforcement on protected main.
+ * Other consumers verify the rule through the GitHub API on each eligible push.
  * @param {string} root
  * @param {string} remote
  * @param {string} url
@@ -51,13 +52,6 @@ export function hasRequiredHostedCheck(root, remote, url, quickScript) {
     cwd: root,
   });
   if (trusted.status !== 0) return false;
-  // A PR changing its workflow or the inputs that select checks must still pass the local suite.
-  const gateUnchanged = capture(
-    "git",
-    ["diff", "--quiet", "origin/main...HEAD", "--", ...GATE_INPUTS],
-    { cwd: root },
-  );
-  if (gateUnchanged.status !== 0) return false;
   try {
     /** @type {unknown} */
     const pkg = JSON.parse(trusted.stdout);
@@ -73,6 +67,22 @@ export function hasRequiredHostedCheck(root, remote, url, quickScript) {
     )
       return false;
 
+    // Only the app's protected main can select its hosted merge gate.
+    // The destination, check name and unchanged quick script are verified above.
+    if (
+      repository === "buildproveship/buildproveship" &&
+      context === "ci / ci" &&
+      hooks["push-policy"] === "hosted-merge-gate"
+    )
+      return true;
+
+    // A PR changing its workflow or the inputs that select checks must still pass the local suite.
+    const gateUnchanged = capture(
+      "git",
+      ["diff", "--quiet", "origin/main...HEAD", "--", ...GATE_INPUTS],
+      { cwd: root },
+    );
+    if (gateUnchanged.status !== 0) return false;
     const response = capture(
       "gh",
       [

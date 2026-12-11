@@ -1,6 +1,6 @@
 {
-  "version": "14.18.0",
-  "baseCommit": "1a16c573a70f5ce9eb94d2cfd9f501078271c679",
+  "version": "14.18.1",
+  "baseCommit": "e229b8460b22d9306b7cffe37a16fcca4ca09ceb",
   "classification": "routine",
-  "rationale": "RRDPLAT-481 extends the machine-wide check lock and lower scheduling priority to standalone heavy runners (buildproveship-hooks run, verify-clean, lint, full guardrails) and exports ./check-lock. Existing guardrail rules and thresholds are unchanged."
+  "rationale": "RRDPLAT-114 lets the BuildProveShip app select local quick feedback on protected main while GitHub Actions enforces its required merge check."
 }

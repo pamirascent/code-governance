@@ -1,5 +1,9 @@
 # Changelog
 
+## 14.18.1 (2026-12-11)
+
+- RRDPLAT-114 supports a protected-main push policy for the BuildProveShip app.
+
 ## 14.18.0 (2026-12-10)
 
 - RRDPLAT-481 extends the machine-wide check lock (`~/.cache/bps-check.lock`) and below-normal scheduling priority (`node:os` `setPriority`) to standalone heavy runners: adds `buildproveship-hooks run [--] <cmd> [args...]`, locks `verify-clean`, `lint`, and full `buildproveship-guardrails` (while leaving `--static` fast pre-commit checks unlocked), adds `withCheckLockAsync`, `runLocked`, `lowerPriority`, and `BPS_CHECK_LOCK_MAX_WAIT_MS` override, and exports `@pamirascent/code-governance/check-lock`. Guard: `test/check-lock.test.js`.
