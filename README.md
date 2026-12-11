@@ -124,15 +124,9 @@ override. It also adds the "Git hooks are the gate" section to `AGENTS.md` and `
 `skill-drift` warns (warn-only in 14.1.0) when a repo's copies are missing or differ. A command that only mentions one of
 the words, such as a commit message, is refused too: rephrase it. Full E2E is never in a hook: run `npm run check:full`.
 
-BuildProveShip can also set `"push-policy": "hosted-merge-gate"` on protected main. With that setting, ordinary pushes to its origin run the trusted quick script and GitHub enforces the required check at merge.
+To opt in after GitHub enforces a required GitHub Actions check on `main`, add `"hosted-status-check": "<context>"` (for example `"ci / ci"`) under `"buildproveship-hooks"` and a fast `check:push` script on the repository's protected `main`. Any consumer repository can also set `"push-policy": "hosted-merge-gate"` under `"buildproveship-hooks"` so branch pushes that edit or omit `scripts["check:push"]` still run the trusted `check:push` command from `origin/main` while GitHub enforces the required check at merge; without `"push-policy": "hosted-merge-gate"`, editing `scripts["check:push"]` falls back to the full local `check`.
 
-To opt in after GitHub enforces the check, add `"hosted-status-check": "ci / ci"` under
-`"buildproveship-hooks"` and a fast `check:push` npm script on the repository's protected `main`.
-Without the BuildProveShip-specific push policy, the hook uses the quick script only when it matches
-fetched `main` and the signed-in GitHub CLI confirms that this repository requires the named
-GitHub Actions check on `main`. It does not use the machine-wide full-check lock or record a
-full local pass in that case. Changes to the hosted workflow or gate inputs, release tags,
-missing GitHub access, and unverified rules keep the full local check. The hosted workflow still runs `npm run check`.
+For ordinary branch pushes to GitHub `origin` (including dependency, lockfile, script, and tool-config edits), the hook verifies via `gh api` that `main` enforces the named GitHub Actions check (`integration_id` / `app_id` `15368`) through a repository or organization ruleset or classic branch protection, then runs the quick script without taking the machine-wide full-check lock or recording a full local pass. Changes to `.github/workflows`, `.github/actions`, or `.husky`, release tags, missing `gh` access, and unverified rules keep the full local check. The hosted workflow still runs `npm run check` (or `pnpm run check`).
 
 `npx buildproveship-hooks verify` runs `npm run check` under the machine-wide check lock.
 

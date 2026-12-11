@@ -331,7 +331,7 @@ test("pre-push runs the repo's npm run check as the gate, and nothing else", () 
   );
 });
 
-test("BuildProveShip uses its protected-main push policy for ordinary script changes", () => {
+test("hosted-merge-gate verifies GitHub ruleset enforcement for any consumer repo and keeps protected quick script", () => {
   const pkg = {
     scripts: { check: "exit 1", "check:push": "echo quick check ran" },
     "buildproveship-hooks": {
@@ -340,12 +340,32 @@ test("BuildProveShip uses its protected-main push policy for ordinary script cha
     },
   };
   const { work } = makeRepo({ "package.json": JSON.stringify(pkg) });
+  const bin = join(work, ".git", "fixture-bin-policy");
+  mkdirSync(bin);
+  const gh = join(bin, "gh");
+  writeFileSync(
+    gh,
+    [
+      "#!/bin/sh",
+      'if [ "$*" = "api --hostname github.com repos/buildproveship/frontend-ui/rules/branches/main" ]; then',
+      '  printf \'[{"type":"required_status_checks","ruleset_source_type":"Repository","ruleset_source":"buildproveship/frontend-ui","parameters":{"required_status_checks":[{"context":"ci / ci","integration_id":15368}]}}]\'',
+      "  exit 0",
+      "fi",
+      'printf "[]"',
+    ].join("\n"),
+    { mode: 0o700 },
+  );
+  const env = {
+    ...cleanEnv(),
+    PATH: `${bin}:${process.env["PATH"] ?? ""}`,
+  };
   const input = branchWithChange(work, "feature/RRDPLAT-114-script", () =>
     write(work, "scripts/example.js", "export const example = true;"),
   );
   const app = runHook(work, "pre-push", {
-    args: ["origin", "git@github.com:buildproveship/buildproveship.git"],
+    args: ["origin", "git@github.com:buildproveship/frontend-ui.git"],
     input,
+    env,
   });
   assert.equal(app.status, 0, app.output);
   assert.match(app.output, /quick check ran/);
@@ -360,8 +380,9 @@ test("BuildProveShip uses its protected-main push policy for ordinary script cha
     ),
   );
   const editedResult = runHook(work, "pre-push", {
-    args: ["origin", "git@github.com:buildproveship/buildproveship.git"],
+    args: ["origin", "git@github.com:buildproveship/frontend-ui.git"],
     input: edited,
+    env,
   });
   assert.equal(editedResult.status, 0, editedResult.output);
   assert.match(editedResult.output, /quick check ran/);
@@ -369,6 +390,7 @@ test("BuildProveShip uses its protected-main push policy for ordinary script cha
   const other = runHook(work, "pre-push", {
     args: ["origin", "git@github.com:example/other.git"],
     input,
+    env,
   });
   assert.notEqual(other.status, 0, other.output);
   assert.doesNotMatch(other.output, /quick check ran/);

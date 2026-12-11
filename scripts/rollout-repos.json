@@ -4,7 +4,12 @@
     {
       "name": "buildproveship",
       "private": true,
-      "checkCommand": "npm run format:check && npm run typecheck && npm run build && npm run contracts:setup && npm run contracts:check && npm run contracts:package:check && npm run source:check && npm run contracts:lint && NODE_OPTIONS=--max-old-space-size=8192 npm run lint && npm run check:guardrails && export RR_SEALED_STORAGE_ROOT=\"$(cd \"$(mktemp -d)\" && pwd -P)\" && mkdir -m 700 \"$RR_SEALED_STORAGE_ROOT/tmp\" && TMPDIR=\"$RR_SEALED_STORAGE_ROOT/tmp/\" npm test"
+      "checkCommand": "npm run format:check && npm run typecheck && npm run build && npm run contracts:setup && npm run contracts:check && npm run contracts:package:check && npm run source:check && npm run contracts:lint && NODE_OPTIONS=--max-old-space-size=8192 npm run lint && npm run check:guardrails && export RR_SEALED_STORAGE_ROOT=\"$(cd \"$(mktemp -d)\" && pwd -P)\" && mkdir -m 700 \"$RR_SEALED_STORAGE_ROOT/tmp\" && TMPDIR=\"$RR_SEALED_STORAGE_ROOT/tmp/\" npm test",
+      "hostedMergeGate": {
+        "statusCheck": "ci / ci",
+        "pushPolicy": "hosted-merge-gate",
+        "checkPush": "git diff --check origin/main...HEAD && sh scripts/check-hooks.sh --strict"
+      }
     },
     {
       "name": "frontend-ui",
