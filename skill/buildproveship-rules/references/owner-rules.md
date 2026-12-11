@@ -63,6 +63,12 @@ These apply to every product and every agent. Product files add to them.
 - 2026-12-11: Migrate JS/TS repositories from `npm` to `pnpm` alongside warm worktrees (`control/worktrees.py`),
   using the shared A010 pnpm store and APFS copy-on-write `node_modules` snapshots so worktree setup never waits
   on repeated cold installs (owner, RRDPLAT-509).
+- 2026-12-11: Offload full test suites to Cloud CI with 3-tier gating (`RRDPLAT-530`): Tier 1 fast local `pre-push`
+  (`check:push` < 60s, static + affected unit tests only, no heavy `~/.cache/bps-check.lock` hold), Tier 2 cached &
+  scoped PR CI (`.github/workflows/pr.yml` `ci / ci` on `ubuntu-24.04-arm`, escalating to 3-shard parallel `test:node`
+  on shared-core/lockfile/workflow changes), and Tier 3 `e2e-release-gate.yml` (`workflow_dispatch`, release tags
+  `v*` / `release/*`, nightly `main` schedule). On `hosted-merge-gate` repos, green Cloud CI (`ci / ci`) on the PR head
+  SHA is the authoritative merge proof via `buildproveship-hooks merge-proof`, without requiring `~/.cache/bps-prepush-passed`.
 
 ## Branching and releases (trunk-based)
 
@@ -189,9 +195,10 @@ for the owner (RRDPLAT-210).
 
 ## E2E runs
 
-E2E runs only by hand, during testing cycles and for E2E tickets (owner, 30 Nov 2026). Never per pull request, on `main`
-or on a schedule, in any repo or in the shared config. A new `schedule` trigger needs an owner decision;
-`check-workflow-cost` fails one that is not on its allowlist.
+E2E runs only by hand, during testing cycles and for E2E tickets (owner, 30 Nov 2026), or in the dedicated Tier 3
+`e2e-release-gate.yml` workflow (`workflow_dispatch`, release tags `v*` / `release/*`, and nightly `main` schedule,
+RRDPLAT-530). Never per pull request or on `push` to `main`, in any repo or in the shared config. A new `schedule`
+trigger needs an owner decision; `check-workflow-cost` fails one that is not on its allowlist.
 
 ## AI and cost
 

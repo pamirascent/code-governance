@@ -1,5 +1,4 @@
 import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
-import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import {
   MAX_BRANCH_AGE_DAYS,
@@ -11,7 +10,7 @@ import {
 } from "./branch-name.js";
 import { lowerPriority, withCheckLock } from "./check-lock.js";
 import { runExtensions } from "./extend.js";
-import { hostedPushCommand } from "./hosted-check.js";
+import { hostedPushCommand, passedRecordPath } from "./hosted-check.js";
 import { runScriptCommand } from "./package-manager.js";
 import { capture, reportTime, run, withoutGitEnv } from "./run.js";
 
@@ -211,6 +210,9 @@ export function prePush(root, refs, remote = "", url = "") {
     ? hostedPushCommand(root, remote, url, scripts["check:push"])
     : undefined;
   if (quick) {
+    console.error(
+      "pre-push: hosted-merge-gate active — running fast Tier 1 local check (Cloud CI gates merge).",
+    );
     const checked = run(quick.command, quick.args, scriptOptions);
     reportTime("pre-push", startedAt, BUDGET_SECONDS);
     // Hosted checks gate the merge; a quick check is not a full local pass.
@@ -261,19 +263,6 @@ function branchAgeError(root, sha) {
   const days = Math.floor((Date.now() - oldest) / 86_400_000);
   if (days <= MAX_BRANCH_AGE_DAYS) return undefined;
   return `the branch carries a commit from ${days} days ago, and branches live at most ${MAX_BRANCH_AGE_DAYS} days (trunk-based development, RRDPLAT-190). Merge what is done behind a feature flag and start a new branch from main for the rest.`;
-}
-
-/**
- * Where pre-push records each commit that passed `npm run check` on this machine, one SHA per line. With no
- * pull-request CI this is the merge evidence: a merge guard allows a PR only when its head SHA is listed here
- * (owner CI decision, 1 Dec 2026, RRDPLAT-187). `BPS_PREPUSH_PASSED_FILE` overrides the path (tests).
- * @returns {string}
- */
-function passedRecordPath() {
-  return (
-    process.env["BPS_PREPUSH_PASSED_FILE"] ??
-    join(homedir(), ".cache", "bps-prepush-passed")
-  );
 }
 
 /** @param {string} sha */

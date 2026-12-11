@@ -8,7 +8,7 @@
       "hostedMergeGate": {
         "statusCheck": "ci / ci",
         "pushPolicy": "hosted-merge-gate",
-        "checkPush": "git diff --check origin/main...HEAD && sh scripts/check-hooks.sh --strict"
+        "checkPush": "node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-push.mts"
       }
     },
     {

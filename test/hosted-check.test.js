@@ -11,7 +11,11 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { hostedPushCommand } from "../hooks/hosted-check.js";
+import {
+  hasPassedHostedCheck,
+  hostedPushCommand,
+  verifyMergeProof,
+} from "../hooks/hosted-check.js";
 
 const sandboxDir = mkdtempSync(join(tmpdir(), "hosted-check-test-"));
 after(() => rmSync(sandboxDir, { recursive: true, force: true }));
@@ -92,6 +96,9 @@ function withFakeGh(work, handler, fn) {
   for (const suffix of [
     "rules/branches/main",
     "branches/main/protection/required_status_checks",
+    ...(process.env["FAKE_GH_EXTRA_SUFFIXES"]
+      ? process.env["FAKE_GH_EXTRA_SUFFIXES"].split(",")
+      : []),
   ]) {
     for (const repo of [
       "buildproveship/buildproveship",
@@ -475,4 +482,150 @@ test("falls back to full local check on workflow, action, or husky edits and inv
       );
     },
   );
+});
+
+test("verifyMergeProof accepts green Cloud CI (ci / ci) on hosted-merge-gate repos without ~/.cache/bps-prepush-passed", () => {
+  const pkg = {
+    name: "buildproveship",
+    scripts: { check: "exit 1", "check:push": "echo quick" },
+    "buildproveship-hooks": {
+      "hosted-status-check": "ci / ci",
+      "push-policy": "hosted-merge-gate",
+    },
+  };
+  const work = initHostedRepo({ "package.json": JSON.stringify(pkg) });
+  checkoutBranch(work, "feature/RRDPLAT-530-merge-proof", {
+    "src/a.js": "export const a = 1;\n",
+  });
+  const headSha = runGit(work, "rev-parse", "HEAD");
+  const missingRecord = join(sandboxDir, "does-not-exist-prepush-passed");
+  const prevRecord = process.env["BPS_PREPUSH_PASSED_FILE"];
+  const prevExtra = process.env["FAKE_GH_EXTRA_SUFFIXES"];
+  process.env["BPS_PREPUSH_PASSED_FILE"] = missingRecord;
+  process.env["FAKE_GH_EXTRA_SUFFIXES"] = `commits/${headSha}/check-runs`;
+
+  try {
+    // Green GitHub Actions ci / ci check run passes even with no ~/.cache/bps-prepush-passed file.
+    withFakeGh(
+      work,
+      (apiPath) => {
+        if (
+          apiPath === "repos/buildproveship/buildproveship/rules/branches/main"
+        )
+          return {
+            status: 0,
+            body: ruleset("Repository", "buildproveship/buildproveship"),
+          };
+        if (
+          apiPath ===
+          `repos/buildproveship/buildproveship/commits/${headSha}/check-runs`
+        )
+          return {
+            status: 0,
+            body: {
+              check_runs: [
+                {
+                  name: "ci / ci",
+                  status: "completed",
+                  conclusion: "success",
+                  app: { id: 15368 },
+                },
+              ],
+            },
+          };
+        return { status: 1 };
+      },
+      () => {
+        assert.equal(
+          hasPassedHostedCheck(
+            work,
+            "buildproveship/buildproveship",
+            headSha,
+            "ci / ci",
+          ),
+          true,
+        );
+        assert.deepEqual(
+          verifyMergeProof(work, headSha, {
+            url: "https://github.com/buildproveship/buildproveship.git",
+          }),
+          {
+            ok: true,
+            mode: "hosted",
+            context: "ci / ci",
+            sha: headSha,
+          },
+        );
+      },
+    );
+
+    // Fails closed when check-run is failed, pending, or from a non-Actions app.
+    for (const checkRun of [
+      {
+        name: "ci / ci",
+        status: "completed",
+        conclusion: "failure",
+        app: { id: 15368 },
+      },
+      {
+        name: "ci / ci",
+        status: "in_progress",
+        conclusion: null,
+        app: { id: 15368 },
+      },
+      {
+        name: "ci / ci",
+        status: "completed",
+        conclusion: "success",
+        app: { id: 99999 },
+      },
+    ]) {
+      withFakeGh(
+        work,
+        (apiPath) => {
+          if (
+            apiPath ===
+            "repos/buildproveship/buildproveship/rules/branches/main"
+          )
+            return {
+              status: 0,
+              body: ruleset("Repository", "buildproveship/buildproveship"),
+            };
+          if (
+            apiPath ===
+            `repos/buildproveship/buildproveship/commits/${headSha}/check-runs`
+          )
+            return { status: 0, body: { check_runs: [checkRun] } };
+          return { status: 1 };
+        },
+        () => {
+          const res = verifyMergeProof(work, headSha, {
+            url: "https://github.com/buildproveship/buildproveship.git",
+          });
+          assert.equal(res.ok, false);
+        },
+      );
+    }
+
+    // Local-only repos still require BPS_PREPUSH_PASSED_FILE to list the SHA.
+    const localOnly = initHostedRepo({
+      "package.json": JSON.stringify({
+        name: "local-only",
+        scripts: { check: "exit 0" },
+      }),
+    });
+    const localSha = runGit(localOnly, "rev-parse", "HEAD");
+    assert.equal(verifyMergeProof(localOnly, localSha).ok, false);
+    writeFileSync(missingRecord, `${localSha}\n`);
+    assert.deepEqual(verifyMergeProof(localOnly, localSha), {
+      ok: true,
+      mode: "local",
+      sha: localSha,
+    });
+  } finally {
+    if (prevRecord === undefined) delete process.env["BPS_PREPUSH_PASSED_FILE"];
+    else process.env["BPS_PREPUSH_PASSED_FILE"] = prevRecord;
+    if (prevExtra === undefined) delete process.env["FAKE_GH_EXTRA_SUFFIXES"];
+    else process.env["FAKE_GH_EXTRA_SUFFIXES"] = prevExtra;
+  }
 });
