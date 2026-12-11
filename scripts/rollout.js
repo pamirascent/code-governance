@@ -38,7 +38,8 @@ const INSTALL_HOOKS = ["--no-install", "buildproveship-hooks", "install"];
 const SYNC_RULES = ["--no-install", "buildproveship-guardrails", "sync"];
 
 /**
- * @typedef {{ name: string, private: boolean, checkCommand?: string, scripts?: Record<string, string>, skip?: string }} Repo
+ * @typedef {{ statusCheck: string, pushPolicy?: "hosted-merge-gate", checkPush?: string }} HostedMergeGate
+ * @typedef {{ name: string, private: boolean, checkCommand?: string, scripts?: Record<string, string>, hostedMergeGate?: HostedMergeGate, skip?: string }} Repo
  * @typedef {{ path: string, before: string | null, after: string | null }} Change
  */
 
@@ -201,6 +202,22 @@ export function planRepo(dir, repo, sha) {
   // Scripts the repo needs for the hooks (for example `test:affected`, so pre-push does not run a browser suite).
   for (const [name, command] of Object.entries(repo.scripts ?? {}))
     pkg.scripts[name] ??= command;
+  if (repo.hostedMergeGate) {
+    const existingHooks =
+      pkg["buildproveship-hooks"] !== null &&
+      typeof pkg["buildproveship-hooks"] === "object" &&
+      !Array.isArray(pkg["buildproveship-hooks"])
+        ? pkg["buildproveship-hooks"]
+        : {};
+    pkg["buildproveship-hooks"] = { ...existingHooks };
+    pkg["buildproveship-hooks"]["hosted-status-check"] ??=
+      repo.hostedMergeGate.statusCheck;
+    if (repo.hostedMergeGate.pushPolicy)
+      pkg["buildproveship-hooks"]["push-policy"] ??=
+        repo.hostedMergeGate.pushPolicy;
+    if (repo.hostedMergeGate.checkPush)
+      pkg.scripts["check:push"] ??= repo.hostedMergeGate.checkPush;
+  }
   if (!pkg.scripts.check && !repo.checkCommand)
     warnings.push(
       "no `check` script and no checkCommand in rollout-repos.json: `buildproveship-hooks verify` would fail",

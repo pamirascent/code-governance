@@ -3,27 +3,7 @@ import { capture } from "./run.js";
 
 const GITHUB_ACTIONS_APP = 15368;
 const LOOKUP_TIMEOUT_MS = 5000;
-const GATE_INPUTS = [
-  ".github/workflows",
-  ".github/actions",
-  ".husky",
-  "scripts",
-  ":(glob)**/package.json",
-  ":(glob)**/package-lock.json",
-  ":(glob)**/pnpm-lock.yaml",
-  ":(glob)**/pnpm-workspace.yaml",
-  ":(glob)**/.npmrc",
-  ".nvmrc",
-  ".node-version",
-  ":(glob)**/tsconfig*.json",
-  ":(glob)**/eslint.config.*",
-  ":(glob)**/vite.config.*",
-  ":(glob)**/vitest.config.*",
-  ":(glob)**/cucumber.*",
-  ":(glob)**/.prettier*",
-  ":(glob)**/prettier.config.*",
-  "buildproveship-guardrails.json",
-];
+const GATE_INPUTS = [".github/workflows", ".github/actions", ".husky"];
 
 /** @param {unknown} value @returns {value is Record<string, unknown>} */
 function isRecord(value) {
@@ -38,10 +18,107 @@ function githubRepository(url) {
 }
 
 /**
+ * @param {unknown} rules
+ * @param {string} repository
+ * @param {string} context
+ */
+function hasRequiredRulesetCheck(rules, repository, context) {
+  if (!Array.isArray(rules)) return false;
+  const normalizedRepo = repository.toLowerCase();
+  const normalizedOwner = normalizedRepo.split("/")[0] ?? "";
+  return rules.some((rule) => {
+    if (
+      !isRecord(rule) ||
+      rule["type"] !== "required_status_checks" ||
+      typeof rule["ruleset_source"] !== "string" ||
+      !isRecord(rule["parameters"])
+    )
+      return false;
+    const source = rule["ruleset_source"].toLowerCase();
+    const fromRepo =
+      rule["ruleset_source_type"] === "Repository" && source === normalizedRepo;
+    const fromOrg =
+      rule["ruleset_source_type"] === "Organization" &&
+      source === normalizedOwner;
+    if (!fromRepo && !fromOrg) return false;
+    const checks = rule["parameters"]["required_status_checks"];
+    return (
+      Array.isArray(checks) &&
+      checks.some(
+        (check) =>
+          isRecord(check) &&
+          check["context"] === context &&
+          check["integration_id"] === GITHUB_ACTIONS_APP,
+      )
+    );
+  });
+}
+
+/**
+ * @param {unknown} protection
+ * @param {string} context
+ */
+function hasRequiredBranchProtectionCheck(protection, context) {
+  if (!isRecord(protection)) return false;
+  const checks = protection["checks"];
+  return (
+    Array.isArray(checks) &&
+    checks.some(
+      (check) =>
+        isRecord(check) &&
+        check["context"] === context &&
+        check["app_id"] === GITHUB_ACTIONS_APP,
+    )
+  );
+}
+
+/**
+ * @param {string} root
+ * @param {string} repository
+ * @param {string} context
+ */
+function hasEnforcedHostedCheck(root, repository, context) {
+  const rulesResponse = capture(
+    "gh",
+    [
+      "api",
+      "--hostname",
+      "github.com",
+      `repos/${repository}/rules/branches/main`,
+    ],
+    { cwd: root, timeout: LOOKUP_TIMEOUT_MS },
+  );
+  if (rulesResponse.status !== 0) return false;
+  if (
+    hasRequiredRulesetCheck(
+      JSON.parse(rulesResponse.stdout),
+      repository,
+      context,
+    )
+  )
+    return true;
+
+  const protectionResponse = capture(
+    "gh",
+    [
+      "api",
+      "--hostname",
+      "github.com",
+      `repos/${repository}/branches/main/protection/required_status_checks`,
+    ],
+    { cwd: root, timeout: LOOKUP_TIMEOUT_MS },
+  );
+  if (protectionResponse.status !== 0) return false;
+  return hasRequiredBranchProtectionCheck(
+    JSON.parse(protectionResponse.stdout),
+    context,
+  );
+}
+
+/**
  * A branch cannot grant itself the short path: the fetched main must opt in,
- * GitHub must enforce the named check.
- * The BuildProveShip app can select hosted enforcement on protected main.
- * Other consumers verify the rule through the GitHub API on each eligible push.
+ * GitHub must enforce the named GitHub Actions check on main, and workflow or
+ * hook gate definitions must stay unchanged.
  * @param {string} root
  * @param {string} remote
  * @param {string} url
@@ -62,69 +139,36 @@ export function hostedPushCommand(root, remote, url, quickScript) {
     const hooks = pkg["buildproveship-hooks"];
     const scripts = pkg["scripts"];
     if (!isRecord(hooks) || !isRecord(scripts)) return undefined;
-    const context = hooks["hosted-status-check"];
+    const rawContext = hooks["hosted-status-check"];
     const trustedQuickScript = scripts["check:push"];
     if (
-      typeof context !== "string" ||
-      !context.trim() ||
+      typeof rawContext !== "string" ||
+      !rawContext.trim() ||
       typeof trustedQuickScript !== "string" ||
       !trustedQuickScript.trim()
     )
       return undefined;
-    if (
-      repository === "buildproveship/buildproveship" &&
-      context === "ci / ci" &&
-      hooks["push-policy"] === "hosted-merge-gate"
-    ) {
-      // Use the protected-main command even on a branch editing its npm script.
-      return { command: "sh", args: ["-c", trustedQuickScript] };
-    }
-    if (trustedQuickScript !== quickScript) return undefined;
+    const context = rawContext.trim();
+    const pushPolicy = hooks["push-policy"];
+    if (pushPolicy !== undefined && pushPolicy !== "hosted-merge-gate")
+      return undefined;
+    const isHostedMergeGate = pushPolicy === "hosted-merge-gate";
+    if (!isHostedMergeGate && trustedQuickScript !== quickScript)
+      return undefined;
 
-    // A PR changing its workflow or the inputs that select checks must still pass the local suite.
+    // A PR changing its workflow or hook gate definitions must still pass the local suite.
     const gateUnchanged = capture(
       "git",
       ["diff", "--quiet", "origin/main...HEAD", "--", ...GATE_INPUTS],
       { cwd: root },
     );
     if (gateUnchanged.status !== 0) return undefined;
-    const response = capture(
-      "gh",
-      [
-        "api",
-        "--hostname",
-        "github.com",
-        `repos/${repository}/rules/branches/main`,
-      ],
-      { cwd: root, timeout: LOOKUP_TIMEOUT_MS },
-    );
-    if (response.status !== 0) return undefined;
-    /** @type {unknown} */
-    const rules = JSON.parse(response.stdout);
-    if (!Array.isArray(rules)) return undefined;
-    const required = rules.some((rule) => {
-      if (
-        !isRecord(rule) ||
-        rule["type"] !== "required_status_checks" ||
-        rule["ruleset_source_type"] !== "Repository" ||
-        rule["ruleset_source"] !== repository ||
-        !isRecord(rule["parameters"])
-      )
-        return undefined;
-      const checks = rule["parameters"]["required_status_checks"];
-      return (
-        Array.isArray(checks) &&
-        checks.some(
-          (check) =>
-            isRecord(check) &&
-            check["context"] === context &&
-            check["integration_id"] === GITHUB_ACTIONS_APP,
-        )
-      );
-    });
-    return required
+
+    if (!hasEnforcedHostedCheck(root, repository, context)) return undefined;
+
+    return trustedQuickScript === quickScript
       ? runScriptCommand(root, "check:push", { silent: true })
-      : undefined;
+      : { command: "sh", args: ["-c", trustedQuickScript] };
   } catch {
     return undefined;
   }

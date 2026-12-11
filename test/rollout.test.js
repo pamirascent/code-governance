@@ -220,3 +220,61 @@ test("the rollout accepts consumers already on the published governance release"
   );
   assert.equal(pkg.devDependencies["@pamirascent/code-governance"], "^5.2.0");
 });
+
+test("rollout applies hostedMergeGate opt-in non-destructively and only buildproveship is configured today", () => {
+  assert.deepEqual(
+    repos.filter((repo) => repo.hostedMergeGate).map((repo) => repo.name),
+    ["buildproveship"],
+  );
+  const repo = {
+    name: "synthetic-hosted",
+    private: true,
+    hostedMergeGate: {
+      statusCheck: "ci / ci",
+      pushPolicy: /** @type {const} */ ("hosted-merge-gate"),
+      checkPush: "npm run format:check",
+    },
+  };
+  const seeded = planRepo(
+    repoDir({
+      "package.json": JSON.stringify({ scripts: { check: "true" } }),
+      "AGENTS.md": "# Agents\n",
+    }),
+    repo,
+    SHA,
+  );
+  const seededPkg = JSON.parse(
+    seeded.changes.find((change) => change.path === "package.json")?.after ??
+      "{}",
+  );
+  assert.deepEqual(seededPkg["buildproveship-hooks"], {
+    "hosted-status-check": "ci / ci",
+    "push-policy": "hosted-merge-gate",
+  });
+  assert.equal(seededPkg.scripts["check:push"], "npm run format:check");
+
+  const preserved = planRepo(
+    repoDir({
+      "package.json": JSON.stringify({
+        scripts: { check: "true", "check:push": "custom-quick" },
+        "buildproveship-hooks": {
+          "hosted-status-check": "custom / check",
+          "pre-push": ["echo keep"],
+        },
+      }),
+      "AGENTS.md": "# Agents\n",
+    }),
+    repo,
+    SHA,
+  );
+  const preservedPkg = JSON.parse(
+    preserved.changes.find((change) => change.path === "package.json")?.after ??
+      "{}",
+  );
+  assert.deepEqual(preservedPkg["buildproveship-hooks"], {
+    "hosted-status-check": "custom / check",
+    "pre-push": ["echo keep"],
+    "push-policy": "hosted-merge-gate",
+  });
+  assert.equal(preservedPkg.scripts["check:push"], "custom-quick");
+});
