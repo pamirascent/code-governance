@@ -1,6 +1,6 @@
 {
   "name": "@pamirascent/code-governance",
-  "version": "14.22.0",
+  "version": "14.23.0",
   "description": "Shared ESLint flat config, Prettier config, strict tsconfig base, Renovate preset, the buildproveship-guardrails checker and the buildproveship-code-quality skill for BuildProveShip repos.",
   "license": "Apache-2.0",
   "type": "module",
@@ -15,7 +15,7 @@
   "engines": {
     "node": "^22.22.1 || >=24.0.0"
   },
-  "packageManager": "npm@11.4.2",
+  "packageManager": "pnpm@12.28.0",
   "files": [
     "eslint.js",
     "prettier.js",
@@ -78,19 +78,19 @@
   "prettier": "./prettier.js",
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
-    "prepack": "npm run build",
+    "prepack": "pnpm run build",
     "lint": "eslint . --max-warnings 0",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "tsc -p tsconfig.check.json",
-    "test": "npm run build && node --test --test-concurrency=4 test/*.test.js",
-    "renovate:check": "npx --yes --package renovate@44.251.0 -- sh -c 'renovate-config-validator --strict default.json renovate.json && npm run --silent renovate:policy -- --renovate-bin \"$(command -v renovate)\"'",
+    "test": "pnpm run build && node --test --test-concurrency=4 test/*.test.js",
+    "renovate:check": "pnpm --package=renovate@44.251.0 dlx sh -c 'renovate-config-validator --strict default.json renovate.json && pnpm run --silent renovate:policy -- --renovate-bin \"$(command -v renovate)\"'",
     "renovate:policy": "node scripts/check-renovate-policy.js",
-    "check": "npm run format:check && npm run typecheck && npm run lint && npm test && npm run check:guardrails && npm run check:workflow-cost",
+    "check": "pnpm run format:check && pnpm run typecheck && pnpm run lint && pnpm test && pnpm run check:guardrails && pnpm run check:workflow-cost",
     "check:guardrails": "node guardrails/cli.js",
     "check:workflow-cost": "node scripts/check-workflow-cost.js",
     "prepare": "node hooks/cli.js install",
-    "check:full": "npm run check && npm run renovate:check",
+    "check:full": "pnpm run check && pnpm run renovate:check",
     "release:evidence": "node scripts/check-release-evidence.js",
     "release:check": "node scripts/check-release-policy.js"
   },

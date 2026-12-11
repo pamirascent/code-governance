@@ -98,15 +98,22 @@ jobs:
         # (ops/local-stack/README.md, "Immutable build inputs"); --prepare rebuilds from the clean checkout and writes it.
         run: |
           set -euo pipefail
-          npm ci --ignore-scripts --no-audit --no-fund
-          npm run build
-          # The runner's tool cache ships npm world-writable (mode 777); the app refuses to build with a writable npm.
-          chmod go-w "$(realpath "$(dirname "$(command -v node)")/../lib/node_modules/npm/bin/npm-cli.js")"
+          if [[ -f pnpm-lock.yaml ]]; then
+            corepack enable
+            pnpm install --frozen-lockfile --ignore-scripts
+            pnpm run build
+            # The runner's tool cache ships binaries world-writable; provenance refuses writable package managers.
+            chmod go-w "$(realpath "$(command -v pnpm)")"
+          else
+            npm ci --ignore-scripts --no-audit --no-fund
+            npm run build
+            # The runner's tool cache ships npm world-writable (mode 777); the app refuses to build with a writable npm.
+            chmod go-w "$(realpath "$(dirname "$(command -v node)")/../lib/node_modules/npm/bin/npm-cli.js")"
+          fi
           node .build/portal/apps/local-stack/provenance.js --prepare || {
-            # The app hides the reason; show what its checks look at: a clean tree and a non-writable npm.
+            # The app hides the reason; show what its checks look at: a clean tree and a non-writable package manager.
             echo "::group::provenance diagnostics"
             git status --porcelain --untracked-files=all | head -n 40
-            stat -c '%a %U %n' "$(realpath "$(dirname "$(command -v node)")/../lib/node_modules/npm/bin/npm-cli.js")"
             ls -ld .build; command -v git
             echo "::endgroup::"
             exit 1
@@ -327,6 +334,13 @@ jobs:
             curl -fsS -o /dev/null "$origin/" && break
             sleep 5
           done
-          npm ci --ignore-scripts --no-audit --no-fund
-          npx playwright install --with-deps chromium
-          npm run smoke:website -- "$origin"
+          if [[ -f pnpm-lock.yaml ]]; then
+            corepack enable
+            pnpm install --frozen-lockfile --ignore-scripts
+            pnpm exec playwright install --with-deps chromium
+            pnpm run smoke:website -- "$origin"
+          else
+            npm ci --ignore-scripts --no-audit --no-fund
+            npx playwright install --with-deps chromium
+            npm run smoke:website -- "$origin"
+          fi

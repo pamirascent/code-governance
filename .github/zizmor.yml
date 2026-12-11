@@ -5,8 +5,8 @@ rules:
       # local "./" path is the form every tool understands.
       - pr.yml:45
       - pr.yml:60
-      - release.yml:76
-      - copilot-setup-steps.yml:23
+      - release.yml:78
+      - copilot-setup-steps.yml:24
   github-env:
     ignore:
       # Reason: the step puts a directory it just created under $RUNNER_TEMP, holding one checksum-verified gitleaks

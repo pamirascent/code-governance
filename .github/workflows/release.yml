@@ -70,8 +70,10 @@ jobs:
           package-manager-cache: false
           registry-url: https://npm.pkg.github.com
           scope: "@pamirascent"
+      - name: Enable pnpm
+        run: corepack enable
       - name: Install dependencies
-        run: npm ci
+        run: pnpm install --frozen-lockfile --ignore-scripts
       # test/hooks.test.js runs the real pre-commit hook, which needs gitleaks.
       - uses: ./.github/actions/install-gitleaks
       # A release never goes backwards (RRDPLAT-190, the 2 Dec 2026 v14.5.0 tag pushed after v14.5.1): fail before
@@ -83,7 +85,7 @@ jobs:
           newest="$(git tag -l "v*" | sed "s|^v||" | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1 || true)"
           [[ -z "$newest" || "$(printf '%s\n%s\n' "$newest" "$version" | sort -V | tail -1)" == "$version" ]] || { echo "::error::v$newest is already released, so $TAG would go backwards"; exit 1; }
       - name: Checks
-        run: npm run release:check && npm run check
+        run: pnpm run release:check && pnpm run check
       # Only after the checks pass. A tag never moves (the "release tags" ruleset), so it is created once, on the
       # merged commit, with the built-in token: no person and no stored credential pushes it.
       - name: Create the release tag

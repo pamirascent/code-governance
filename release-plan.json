@@ -1,6 +1,6 @@
 {
-  "version": "14.22.0",
-  "baseCommit": "d629dd1e84e125ecc60258cf9b7d93acd2044b33",
+  "version": "14.23.0",
+  "baseCommit": "41a0e09c89dbdca3c11b4a14fba41c95110ce420",
   "classification": "routine",
-  "rationale": "RRDPLAT-530 adds hosted-merge-gate merge-proof verification via gh check-runs, permits the dedicated Tier 3 e2e-release-gate.yml nightly schedule and release-tag/release-branch triggers in check-workflow-cost.js, and updates owner rules, skill, and templates for 3-tier Cloud CI gating."
+  "rationale": "RRDPLAT-509 migrates @pamirascent/code-governance itself from npm to pnpm (replacing package-lock.json with pnpm-lock.yaml and updating scripts/release/setup workflows), adds pnpm support to reusable-deploy-pages.yml and reusable-buildproveship-deploy.yml, and fixes multi-document pnpm v12 lockfile parsing in guardrails/pnpm-lock-rules.js."
 }
