@@ -25,8 +25,8 @@ The check command is `<command>`; it runs `npm run check:guardrails`, which the 
 
 ## Git hooks are the gate (all agents)
 
-- There is no pull-request CI. The husky hooks are the gate: pre-commit runs lint-staged (cached Prettier and ESLint on the staged files) and gitleaks; pre-push runs `npm run check`.
+- On `hosted-merge-gate` repos, `pre-push` runs the fast Tier 1 `check:push` gate and green Cloud CI (`ci / ci`) on the PR head SHA is the authoritative merge proof (`buildproveship-hooks merge-proof`, without requiring `~/.cache/bps-prepush-passed`). On repos without hosted PR CI, `pre-push` runs `npm run check` locally as the gate (`pre-commit` always runs lint-staged and gitleaks).
 - Trunk-based development (RRDPLAT-190): `main` is the only long-lived branch. One short-lived branch per Jira ticket (`feature/<KEY>-<n>-<name>`, `bugfix/`, `hotfix/`) merges into `main` within days; unfinished work hides behind a feature flag. Never create `dev`, `uat`, `prod`, `develop`, `staging` or `release/*` branches. Releases are tags on `main` (`vX.Y.Z` or `<package>@X.Y.Z`) that never move; environments deploy a tag. Pre-push enforces all of this.
 - Never bypass a hook: no `--no-verify`, no `git commit -n`, no `HUSKY=0`, no `core.hooksPath` override. Claude Code refuses these commands through `.claude/settings.json`; every other agent (Codex, Copilot, local models) follows the same rule. If a hook fails, fix the cause; if the hook itself looks wrong, stop and say so.
-- Merge your own PR only after pre-push `npm run check` passed on the branch head you are merging. Hold it with the `do-not-merge` label until then. A history-preserving move uses a merge commit (`needs-merge-commit`).
+- Merge your own PR only after `buildproveship-hooks merge-proof` passes on the branch head you are merging (green `ci / ci` on `hosted-merge-gate` repos, or local pre-push `npm run check` elsewhere). Hold it with the `do-not-merge` label until then. A history-preserving move uses a merge commit (`needs-merge-commit`).
 - Renovate runs once a month. Check its PR out on the Mac and run `npm run check` before merging; it never automerges.

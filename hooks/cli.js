@@ -9,6 +9,7 @@ import {
   runLocked,
 } from "./check-lock.js";
 import { commitMsg } from "./commit-msg.js";
+import { verifyMergeProof } from "./hosted-check.js";
 import { install } from "./install.js";
 import { lint } from "./lint.js";
 import { runScriptCommand } from "./package-manager.js";
@@ -23,6 +24,7 @@ const USAGE = `buildproveship-hooks <command>
   pre-commit            lint-staged (cached Prettier and ESLint on staged files), guardrails, then gitleaks
   commit-msg <file>     require a Jira key, and a Rules: line when a decision record changes
   pre-push              not main, Jira branch name, rebased on origin/main, then full local checks or an enforced hosted opt-in
+  merge-proof [sha]     verify merge readiness for HEAD or [sha] (green Cloud CI on hosted-merge-gate repos, or ~/.cache/bps-prepush-passed)
   lint [eslint args]    ESLint with a persistent cache: changed files on a pull request, everything elsewhere
   affected tests|projects <tsconfig…>  print the test files, or the tsconfig projects, the PR's changes can affect
   verify                full check command (for hosted-merge-gate repos, prefer focused checks + git push)
@@ -79,6 +81,34 @@ switch (command) {
   case "pre-push":
     process.exitCode = prePush(root, readFileSync(0, "utf8"), rest[0], rest[1]);
     break;
+  case "merge-proof": {
+    const targetRef = rest[0] ?? "HEAD";
+    const resolved = capture(
+      "git",
+      ["rev-parse", "--verify", `${targetRef}^{commit}`],
+      { cwd: root },
+    );
+    if (resolved.status !== 0) {
+      console.error(
+        `merge-proof: could not resolve commit "${targetRef}": ${resolved.stderr.trim()}`,
+      );
+      process.exitCode = 1;
+      break;
+    }
+    const sha = resolved.stdout.trim();
+    const proof = verifyMergeProof(root, sha);
+    if (proof.ok) {
+      console.log(
+        proof.mode === "hosted"
+          ? `merge-proof: ok (${proof.context} passed on ${proof.sha})`
+          : `merge-proof: ok (local pre-push passed on ${proof.sha})`,
+      );
+    } else {
+      console.error(`merge-proof: blocked (${proof.reason})`);
+      process.exitCode = 1;
+    }
+    break;
+  }
   case "affected": {
     const [what, ...projects] = rest;
     const result = changedFiles(root, process.env);

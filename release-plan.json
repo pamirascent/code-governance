@@ -1,6 +1,6 @@
 {
-  "version": "14.21.0",
-  "baseCommit": "a2a7f2e9c0cef32a7cb6d5f7b5e8aaad1882e8b9",
+  "version": "14.22.0",
+  "baseCommit": "d629dd1e84e125ecc60258cf9b7d93acd2044b33",
   "classification": "routine",
-  "rationale": "RRDPLAT-114 generalizes hostedPushCommand across consumer repos with GitHub ruleset or branch protection verification, narrows GATE_INPUTS to workflow and hook definitions, and adds rollout hostedMergeGate config without tightening existing guardrail rules."
+  "rationale": "RRDPLAT-530 adds hosted-merge-gate merge-proof verification via gh check-runs, permits the dedicated Tier 3 e2e-release-gate.yml nightly schedule and release-tag/release-branch triggers in check-workflow-cost.js, and updates owner rules, skill, and templates for 3-tier Cloud CI gating."
 }

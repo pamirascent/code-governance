@@ -21,13 +21,32 @@ function labels(value) {
   return typeof value === "string" ? [value] : [];
 }
 
-/** Workflows allowed a `schedule` trigger, each with the reason; none of them runs E2E (owner rule, 30 Nov 2026). */
+/** Workflows allowed a `schedule` trigger, each with the reason (owner rule, 30 Nov 2026 & RRDPLAT-530). */
 export const scheduleAllowlist = /** @type {Record<string, string>} */ ({
   "secret-expiry.yml":
     "weekly, free: opens an issue for secrets due for rotation",
   "infra-drift.yml":
     "weekly, free: compares the live CI runner Lambda with variables.tf",
+  "e2e-release-gate.yml":
+    "nightly Tier 3 release gate against main to catch cross-module E2E drift (RRDPLAT-530)",
 });
+
+const dailyScheduleAllowlist = new Set(["e2e-release-gate.yml"]);
+
+/**
+ * True when an E2E workflow's push trigger is restricted strictly to release tags and/or `release/*` branches.
+ * @param {unknown} pushConfig
+ */
+function isReleaseOnlyPush(pushConfig) {
+  if (!pushConfig || typeof pushConfig !== "object") return false;
+  const record = /** @type {Record<string, unknown>} */ (pushConfig);
+  const branches = Array.isArray(record.branches) ? record.branches : [];
+  const tags = Array.isArray(record.tags) ? record.tags : [];
+  if (branches.length === 0 && tags.length === 0) return false;
+  return branches.every(
+    (branch) => typeof branch === "string" && branch.startsWith("release/"),
+  );
+}
 
 /**
  * True when the cron fires more than once a week (day-of-month and day-of-week both wildcards).
@@ -66,7 +85,11 @@ export function findCostProblems(file, text) {
     );
   }
   for (const item of on.schedule ?? []) {
-    if (allowedSchedules && moreOftenThanWeekly(String(item.cron))) {
+    if (
+      allowedSchedules &&
+      !dailyScheduleAllowlist.has(basename(file)) &&
+      moreOftenThanWeekly(String(item.cron))
+    ) {
       problems.push(
         `${file}: schedule "${item.cron}" runs more than weekly; use a weekly cron or the self-hosted runner`,
       );
@@ -76,7 +99,15 @@ export function findCostProblems(file, text) {
   const isE2e =
     /e2e/i.test(String(wf.name ?? "")) ||
     /reusable-nightly\.yml|check:full|playwright test|cucumber/.test(text2);
-  if (isE2e && (events.includes("push") || events.includes("pull_request"))) {
+  const isReleasePush =
+    events.includes("push") &&
+    !events.includes("pull_request") &&
+    isReleaseOnlyPush(on.push);
+  if (
+    isE2e &&
+    (events.includes("pull_request") ||
+      (events.includes("push") && !isReleasePush))
+  ) {
     problems.push(
       `${file}: an E2E workflow must not run on push or pull_request (E2E runs only by hand, during testing cycles and for E2E tickets)`,
     );

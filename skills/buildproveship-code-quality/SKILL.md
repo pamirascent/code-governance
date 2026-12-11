@@ -75,13 +75,14 @@ their one source: repos point here and never restate them.
    modes (0600 for secrets), no test-only knobs in production modules, no `assert` for runtime checks in Python,
    no secrets in code or logs, dependencies current and audited. _(TDM-01, UPF-11, UPF-21, RPT-09, OBS-02, OBS-03,
    OBS-09, RR-20, TM-24, FUI-08, UPF-19, UPF-22, UAF-15, UAF-18, UA2-16, UA2-17, OBS-16)_
-7. **Keep it maintainable and checked before every push.** One check command runs everything light (`npm run check` or `pnpm run check`); the
-   pre-push hook is the gate, and there is no pull-request CI check (owner CI decision, 1 Dec 2026, RRDPLAT-187). **Merge
-   only once the pre-push check has passed** (squash). `main` must always build (owner rule,
+7. **Keep it maintainable and checked before every push.** One check command runs everything light (`npm run check` or `pnpm run check`);
+   on `hosted-merge-gate` repos, `pre-push` runs the fast Tier 1 `check:push` gate and green Cloud CI (`ci / ci`) on the PR head
+   SHA is the authoritative merge proof (`buildproveship-hooks merge-proof`, RRDPLAT-530, without requiring `~/.cache/bps-prepush-passed`).
+   Repos without hosted PR CI run the full `pre-push` check locally. **Merge only once the required gate has passed** (squash). `main` must always build (owner rule,
    30 Nov 2026): work in an isolated worktree (via the Orchestrator warm workspace launcher when available) on a branch named after its Jira ticket (`feature/RRDSCRUM-99-demo`; `bugfix/` and `hotfix/`
    too), never push to `main`, and rebase on the latest `origin/main` before you push. Pre-push rejects other branch names. A change that adds a check or lint rule fixes every existing
-   violation in the same PR, and your local full run proves it. Never bypass a ruleset, even as an admin. Agents may
-   merge their own PR only after pre-push `npm run check` passed on the branch head they are merging; hold it with the
+   violation in the same PR, and your local or Cloud CI full run proves it. Never bypass a ruleset, even as an admin. Agents may
+   merge their own PR only after `buildproveship-hooks merge-proof` passes on the branch head they are merging (green `ci / ci` on `hosted-merge-gate` repos, or local `~/.cache/bps-prepush-passed` elsewhere); hold it with the
    `do-not-merge` label until then, and use a merge commit (`needs-merge-commit`) for a history-preserving move (owner
    decision, 1 Dec 2026). Never bypass a hook: no `--no-verify`, `git commit -n`, `HUSKY=0` or `core.hooksPath`
    override (Claude Code refuses them through `.claude/settings.json`; every other agent follows the same rule).

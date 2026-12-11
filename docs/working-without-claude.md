@@ -21,10 +21,11 @@ session, a Claude "thread", a decision "card" or a Claude Remote Control session
   (BuildProveShip pilot): an unprepared chat must stop before editing; other clients are not claimed enforced until
   their entry routes are connected.
 - **Check:** in a clean clone, `npm ci` (needs a GitHub Packages token for `@buildproveship` and `@pamirascent`; on
-  Rahul's Mac use `npm ci --ignore-scripts` for check-only runs), then `npm run check`. The pre-push hook runs it; there
-  is no pull-request CI.
+  Rahul's Mac use `npm ci --ignore-scripts` for check-only runs), then push through the pre-push hook (`check:push` on
+  `hosted-merge-gate` repos, or `npm run check` elsewhere).
 - **Merge your own PR:** one branch per ticket (`feature/<KEY>-<n>-<name>`), draft PR with the `do-not-merge` label.
-  After `npm run check` passes on the head commit:
+  After `buildproveship-hooks merge-proof` passes on the head commit (green Cloud CI `ci / ci` on `hosted-merge-gate`
+  repos without requiring `~/.cache/bps-prepush-passed`, or local `npm run check` elsewhere):
   `gh pr ready <n> && gh pr edit <n> --remove-label do-not-merge && gh pr merge <n> --squash --match-head-commit <sha>`.
   Never `--admin`, never force-push, never push to `main`, never commit a secret. If you cannot run the check, hand
   Rahul one command joined with `&&` (never `;`) that runs the check and then merges with `--match-head-commit`.

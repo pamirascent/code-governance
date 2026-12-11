@@ -860,3 +860,19 @@ exit 0
     "run --silent check",
   ]);
 });
+
+test("merge-proof CLI verifies local pre-push records and fails closed when absent", () => {
+  const { work } = makeRepo();
+  const sha = git(work, "rev-parse", "HEAD");
+  const recordFile = join(fixtureRoot, "cli-merge-proof-passed");
+  const env = { ...cleanEnv(), BPS_PREPUSH_PASSED_FILE: recordFile };
+
+  const missing = runHook(work, "merge-proof", { args: ["HEAD"], env });
+  assert.equal(missing.status, 1);
+  assert.match(missing.output, /merge-proof: blocked/);
+
+  writeFileSync(recordFile, `${sha}\n`);
+  const present = runHook(work, "merge-proof", { args: ["HEAD"], env });
+  assert.equal(present.status, 0, present.output);
+  assert.match(present.output, /merge-proof: ok/);
+});

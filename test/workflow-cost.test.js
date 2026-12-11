@@ -124,5 +124,19 @@ test("an E2E workflow on push or pull_request is refused; workflow_dispatch is f
     findCostProblems("e2e.yml", e2e("push")).join("\n"),
     /E2E workflow must not run on push or pull_request/,
   );
+  assert.match(
+    findCostProblems(
+      "e2e-release-gate.yml",
+      `name: Full E2E release gate\non:\n  push:\n    branches: [main]\njobs:\n  a:\n    runs-on: ubuntu-24.04\n    timeout-minutes: 30\n    steps:\n      - run: npm run check:full\n`,
+    ).join("\n"),
+    /E2E workflow must not run on push or pull_request/,
+  );
+  assert.deepEqual(
+    findCostProblems(
+      "e2e-release-gate.yml",
+      `name: Full E2E release gate\non:\n  workflow_dispatch:\n  push:\n    tags: ["v*"]\n    branches: ["release/*"]\n  schedule:\n    - cron: "0 19 * * *"\njobs:\n  a:\n    runs-on: ubuntu-24.04\n    timeout-minutes: 30\n    steps:\n      - run: npm run test:e2e:full\n`,
+    ),
+    [],
+  );
   assert.deepEqual(findCostProblems("e2e.yml", e2e("workflow_dispatch")), []);
 });

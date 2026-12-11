@@ -1,5 +1,13 @@
 # Changelog
 
+## 14.22.0 (2026-12-11)
+
+- RRDPLAT-530 adds 3-tier Cloud CI merge-proof verification and Tier 3 E2E release-gate workflow policy support:
+  - Adds `hasPassedHostedCheck` and `verifyMergeProof` (`hooks/hosted-check.js`) plus `buildproveship-hooks merge-proof [sha]` (`hooks/cli.js`): on `hosted-merge-gate` repos with an enforced GitHub Actions status check on `main`, green Cloud CI (`ci / ci`) on the PR head SHA is authoritative merge proof without requiring `~/.cache/bps-prepush-passed`; local-only repos still verify `~/.cache/bps-prepush-passed`.
+  - Updates `hooks/pre-push.js` to log when the fast Tier 1 `hosted-merge-gate` check runs and share `passedRecordPath` via `hooks/hosted-check.js`.
+  - Updates `scripts/check-workflow-cost.js` so `e2e-release-gate.yml` is allowed a nightly `schedule` against `main` and release-tag/branch (`v*` / `release/*`) `push` triggers, while still rejecting E2E on `pull_request` or `push` to `main`.
+  - Records the `RRDPLAT-530` 3-tier Cloud CI architecture in `skill/buildproveship-rules/references/owner-rules.md`, `skill/buildproveship-code-quality/SKILL.md`, `templates/AGENTS.md`, `templates/CLAUDE.md`, `docs/working-without-claude.md`, `README.md`, and `scripts/rollout-repos.json`. Guards: `test/hosted-check.test.js`, `test/hooks.test.js`, `test/workflow-cost.test.js`.
+
 ## 14.21.0 (2026-12-11)
 
 - RRDPLAT-114 generalizes the hosted CI merge gate (`hooks/hosted-check.js`) beyond `buildproveship/buildproveship`:
