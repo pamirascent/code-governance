@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { changedFiles } from "./changed-files.js";
-import { lowerPriority, withCheckLock } from "./check-lock.js";
+import { lowerPriority, resolveLockTier, withCheckLock } from "./check-lock.js";
 import { run, withoutGitEnv } from "./run.js";
 
 const require = createRequire(import.meta.url);
@@ -103,6 +103,11 @@ export function lint(root, env, extraArgs = []) {
  * @param {string[]} extraArgs
  */
 function runEslint(root, env, targets, extraArgs) {
+  const tier = resolveLockTier(
+    undefined,
+    env,
+    targets[0] !== "." ? "light" : "heavy",
+  );
   return withCheckLock(
     `lint ${root}`,
     (lockedEnv) => {
@@ -125,6 +130,6 @@ function runEslint(root, env, targets, extraArgs) {
         { cwd: root, env: withoutGitEnv(lockedEnv) },
       );
     },
-    { env },
+    { env, tier },
   );
 }
