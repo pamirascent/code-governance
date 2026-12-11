@@ -1,7 +1,12 @@
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { lowerPriority, withCheckLock } from "./check-lock.js";
+import {
+  hasCommittedLockfile,
+  installCommand,
+  runScriptCommand,
+} from "./package-manager.js";
 import { capture, run, withoutGitEnv } from "./run.js";
 
 /**
@@ -104,17 +109,16 @@ export function verifyClean(root) {
           );
           return 1;
         }
-        if (
-          !existsSync(join(checkout, "package-lock.json")) &&
-          !existsSync(join(checkout, "npm-shrinkwrap.json"))
-        ) {
+        if (!hasCommittedLockfile(checkout)) {
           console.error(
-            "verify-clean: a committed npm lockfile is required; nothing was installed",
+            "verify-clean: a committed npm or pnpm lockfile (package-lock.json, npm-shrinkwrap.json, or pnpm-lock.yaml) is required; nothing was installed",
           );
           return 1;
         }
-        if (run("npm", ["ci"], options) !== 0) return 1;
-        return run("npm", ["run", "check"], options);
+        const install = installCommand(checkout);
+        if (run(install.command, install.args, options) !== 0) return 1;
+        const check = runScriptCommand(checkout, "check");
+        return run(check.command, check.args, options);
       } finally {
         rmSync(scratch, { recursive: true, force: true });
       }

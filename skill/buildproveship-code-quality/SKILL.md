@@ -75,10 +75,10 @@ their one source: repos point here and never restate them.
    modes (0600 for secrets), no test-only knobs in production modules, no `assert` for runtime checks in Python,
    no secrets in code or logs, dependencies current and audited. _(TDM-01, UPF-11, UPF-21, RPT-09, OBS-02, OBS-03,
    OBS-09, RR-20, TM-24, FUI-08, UPF-19, UPF-22, UAF-15, UAF-18, UA2-16, UA2-17, OBS-16)_
-7. **Keep it maintainable and checked before every push.** One check command runs everything light (`npm run check`); the
+7. **Keep it maintainable and checked before every push.** One check command runs everything light (`npm run check` or `pnpm run check`); the
    pre-push hook is the gate, and there is no pull-request CI check (owner CI decision, 1 Dec 2026, RRDPLAT-187). **Merge
    only once the pre-push check has passed** (squash). `main` must always build (owner rule,
-   30 Nov 2026): work on a branch named after its Jira ticket (`feature/RRDSCRUM-99-demo`; `bugfix/` and `hotfix/`
+   30 Nov 2026): work in an isolated worktree (via the Orchestrator warm workspace launcher when available) on a branch named after its Jira ticket (`feature/RRDSCRUM-99-demo`; `bugfix/` and `hotfix/`
    too), never push to `main`, and rebase on the latest `origin/main` before you push. Pre-push rejects other branch names. A change that adds a check or lint rule fixes every existing
    violation in the same PR, and your local full run proves it. Never bypass a ruleset, even as an admin. Agents may
    merge their own PR only after pre-push `npm run check` passed on the branch head they are merging; hold it with the

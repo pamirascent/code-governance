@@ -338,9 +338,9 @@ function builds(scripts, name, seen = new Set()) {
   const command = scripts[name] ?? "";
   if (runsBuild.test(command) || runsBuild.test(scripts[`pre${name}`] ?? ""))
     return true;
-  return [...command.matchAll(/\bnpm\s+run\s+(?:-s\s+)?([\w:.-]+)/g)].some(
-    (m) => builds(scripts, m[1] ?? "", seen),
-  );
+  return [
+    ...command.matchAll(/\b(?:npm|pnpm)\s+run\s+(?:-s\s+)?([\w:.-]+)/g),
+  ].some((m) => builds(scripts, m[1] ?? "", seen));
 }
 
 /**
@@ -363,7 +363,9 @@ function buildPrerequisite(repo) {
         [...repo.read(config).matchAll(/\bcommand\s*:\s*(["'`])([^"'`]+)\1/g)]
           .map((m) => m[2] ?? "")
           .some((command) => {
-            const script = /\bnpm\s+run\s+([\w:.-]+)/.exec(command)?.[1];
+            const script = /\b(?:npm|pnpm)\s+run\s+([\w:.-]+)/.exec(
+              command,
+            )?.[1];
             const full = `${command} ${script === undefined ? "" : (scripts[script] ?? "")}`;
             return readsOutput.test(full) && !runsBuild.test(full);
           }),

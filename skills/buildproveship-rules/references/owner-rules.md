@@ -60,6 +60,9 @@ These apply to every product and every agent. Product files add to them.
   needed, RRDPLAT-485). Dirty or unreconciled worktrees are never reset, reused, or removed. Enforced today for
   supervised Antigravity on the Mac (BuildProveShip pilot); other clients are not claimed enforced until wired
   (RRDPLAT-499).
+- 2026-12-11: Migrate JS/TS repositories from `npm` to `pnpm` alongside warm worktrees (`control/worktrees.py`),
+  using the shared A010 pnpm store and APFS copy-on-write `node_modules` snapshots so worktree setup never waits
+  on repeated cold installs (owner, RRDPLAT-509).
 
 ## Branching and releases (trunk-based)
 

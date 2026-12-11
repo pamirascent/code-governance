@@ -152,7 +152,7 @@ test("clean CLI refuses an uncommitted lockfile and does not run the installer",
   writeFileSync(join(root, "package-lock.json"), "{}\n");
   const result = invoke("verify-clean");
   assert.notEqual(result.status, 0);
-  assert.match(result.stderr, /committed npm lockfile is required/);
+  assert.match(result.stderr, /committed npm or pnpm lockfile .* is required/);
   assert.doesNotMatch(result.stderr, /> npm ci/);
   assert.equal(existsSync(join(root, "generated.json")), false);
   assert.deepEqual(readdirSync(scratch), []);
@@ -203,5 +203,38 @@ test("clean CLI preserves the caller's managed hook location during normal prepa
     ".husky/_",
   );
   assert.equal(existsSync(join(root, ".husky")), false);
+  assert.deepEqual(readdirSync(scratch), []);
+});
+
+test("clean CLI uses pnpm install --frozen-lockfile and pnpm run check when pnpm-lock.yaml is committed", (t) => {
+  const { root, scratch, commit, invoke } = fixture(t);
+  git(root, "rm", "package-lock.json");
+  writeFileSync(join(root, "pnpm-lock.yaml"), "lockfileVersion: '9.0'\n");
+  commit();
+  const binDir = join(scratch, "..", "fake-pnpm-bin");
+  mkdirSync(binDir, { recursive: true });
+  const logFile = join(scratch, "..", "pnpm-calls.log");
+  writeFileSync(
+    join(binDir, "pnpm"),
+    `#!/bin/sh
+echo "$@" >> ${JSON.stringify(logFile)}
+if [ "$1" = "install" ]; then
+  exec ${JSON.stringify(process.execPath)} build.cjs
+fi
+if [ "$1" = "run" ] && [ "$2" = "check" ]; then
+  exec ${JSON.stringify(process.execPath)} check.cjs
+fi
+exit 1
+`,
+    { mode: 0o755 },
+  );
+  const result = invoke("verify-clean", {
+    PATH: `${binDir}:${env["PATH"] ?? ""}`,
+  });
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.deepEqual(readFileSync(logFile, "utf8").trim().split("\n"), [
+    "install --frozen-lockfile",
+    "run check",
+  ]);
   assert.deepEqual(readdirSync(scratch), []);
 });

@@ -10,7 +10,7 @@ import ts from "typescript";
 const SOURCE = /\.(?:[cm]?[jt]sx?)$/;
 /** Files that change how everything builds or runs: a diff touching one affects every file. */
 const EVERYTHING =
-  /^(?:package(?:-lock)?\.json|\.npmrc|\.nvmrc|tsconfig[^/]*\.json|eslint\.config\.[cm]?[jt]s|buildproveship-guardrails\.json)$/;
+  /^(?:package(?:-lock)?\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.npmrc|\.nvmrc|tsconfig[^/]*\.json|eslint\.config\.[cm]?[jt]s|buildproveship-guardrails\.json)$/;
 
 /** @param {string[]} changed repo-relative paths */
 export function changesEverything(changed) {

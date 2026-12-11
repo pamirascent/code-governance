@@ -37,5 +37,5 @@ The check command is `<command>`; it runs `npm run check:guardrails`, which the 
 - Before you create a ticket, a branch or a helper, search Jira and the Reuse first list, then extend or link what exists.
 - Work on a branch named after its Jira ticket, for example `feature/RRDSCRUM-99-demo`; `main` takes only pull requests, and a new check or lint rule fixes every existing violation in the same PR.
 - Fetch and rebase on `origin/main` before every push, open draft pull requests, and run the checks locally.
-- Fresh Jira chats enter through the Orchestrator workspace launcher (`working-without-claude.md`, RRDPLAT-499); stop before editing if no isolated workspace is prepared.
+- Fresh Jira chats enter through the Orchestrator workspace launcher (`working-without-claude.md`, RRDPLAT-499, RRDPLAT-509) to reuse warm slots and shared package stores/snapshots rather than creating ad-hoc cold worktrees; stop before editing if no isolated workspace is prepared.
 - Push once, after the full local check passes. There is no pull-request CI check: the pre-push hook is the gate (owner CI decision, 1 Dec 2026), so merge once it has passed. Run `npm run check:workflow-cost` on `.github/workflows` before adding or changing a workflow.

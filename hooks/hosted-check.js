@@ -1,3 +1,4 @@
+import { runScriptCommand } from "./package-manager.js";
 import { capture } from "./run.js";
 
 const GITHUB_ACTIONS_APP = 15368;
@@ -9,6 +10,8 @@ const GATE_INPUTS = [
   "scripts",
   ":(glob)**/package.json",
   ":(glob)**/package-lock.json",
+  ":(glob)**/pnpm-lock.yaml",
+  ":(glob)**/pnpm-workspace.yaml",
   ":(glob)**/.npmrc",
   ".nvmrc",
   ".node-version",
@@ -120,7 +123,7 @@ export function hostedPushCommand(root, remote, url, quickScript) {
       );
     });
     return required
-      ? { command: "npm", args: ["run", "--silent", "check:push"] }
+      ? runScriptCommand(root, "check:push", { silent: true })
       : undefined;
   } catch {
     return undefined;

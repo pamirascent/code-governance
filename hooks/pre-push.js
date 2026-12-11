@@ -12,6 +12,7 @@ import {
 import { lowerPriority, withCheckLock } from "./check-lock.js";
 import { runExtensions } from "./extend.js";
 import { hostedPushCommand } from "./hosted-check.js";
+import { runScriptCommand } from "./package-manager.js";
 import { capture, reportTime, run, withoutGitEnv } from "./run.js";
 
 const BUDGET_SECONDS = 600;
@@ -219,7 +220,8 @@ export function prePush(root, refs, remote = "", url = "") {
     `pre-push ${root}`,
     (env) => {
       lowerPriority(env);
-      return run("npm", ["run", "--silent", "check"], { cwd: root, env });
+      const check = runScriptCommand(root, "check", { silent: true });
+      return run(check.command, check.args, { cwd: root, env });
     },
     { env: scriptOptions.env },
   );

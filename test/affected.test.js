@@ -87,6 +87,8 @@ describe("affected tests", () => {
   test("a config or lockfile change runs every test", () => {
     for (const file of [
       "package-lock.json",
+      "pnpm-lock.yaml",
+      "pnpm-workspace.yaml",
       "tsconfig.base.json",
       "eslint.config.mts",
     ]) {
