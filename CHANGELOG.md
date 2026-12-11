@@ -1,5 +1,9 @@
 # Changelog
 
+## 14.24.0 (2026-12-12)
+
+- RRDPLAT-509 updates shared agent templates, rules, skills (`buildproveship-code-quality`, `buildproveship-rules`), rollout check commands (`scripts/rollout-repos.json`), `docs/working-without-claude.md`, and `README.md` to reflect completed `pnpm` (`pnpm@12.28.0`) migration, shared `/Volumes/A010/caches/pnpm-store` usage, APFS CoW warm worktrees, and explicit `pnpm run prepare` (`ignore-scripts=true`).
+
 ## 14.23.0 (2026-12-11)
 
 - RRDPLAT-509 migrates `@pamirascent/code-governance` itself from `npm` to `pnpm` (`pnpm@12.28.0`), replacing `package-lock.json` with `pnpm-lock.yaml`, updating its scripts, `release.yml`, and `copilot-setup-steps.yml`, adding `pnpm` support to `reusable-deploy-pages.yml` and `reusable-buildproveship-deploy.yml`, and parsing multi-document pnpm v12 lockfiles in `guardrails/pnpm-lock-rules.js`.

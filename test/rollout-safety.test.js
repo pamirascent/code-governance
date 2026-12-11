@@ -218,8 +218,8 @@ test("rollout CLI refuses custom checks, setup, permissions and runners before a
     },
     {
       ".github/workflows/copilot-setup-steps.yml": managedSetup.replace(
-        "      - run: npm ci",
-        "      - run: echo required-setup\n      - run: npm ci",
+        "      - run: pnpm install --frozen-lockfile --ignore-scripts",
+        "      - run: echo required-setup\n      - run: pnpm install --frozen-lockfile --ignore-scripts",
       ),
     },
   ];

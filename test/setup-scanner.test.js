@@ -47,7 +47,8 @@ test("documented copy and renderer install the same governed scanner exactly onc
   assert.ok(
     steps.indexOf(installers[0]) <
       steps.findIndex(
-        /** @param {{ run?: string }} step */ (step) => step.run === "npm ci",
+        /** @param {{ run?: string }} step */ (step) =>
+          step.run === "pnpm install --frozen-lockfile --ignore-scripts",
       ),
   );
 });

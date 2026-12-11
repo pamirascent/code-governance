@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["sites/<site>/**", "package-lock.json"]
+    paths: ["sites/<site>/**", "pnpm-lock.yaml"]
 permissions:
   contents: read
   packages: read
@@ -20,7 +20,8 @@ jobs:
     with:
       project-name: <pages-project>
       directory: sites/<site>/public
-      check-command: npm run check:marketing
+      package-manager: pnpm
+      check-command: pnpm run check:marketing
       create-project: true
       noindex: true
     # By name: `secrets: inherit` does not reach a reusable workflow in another organization.

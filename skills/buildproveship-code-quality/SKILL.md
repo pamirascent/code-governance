@@ -9,7 +9,7 @@ The 18 Nov 2026 review of nine repos found 191 defects ([findings record](https:
 Most came from four habits: **keeping old code "just in case", writing a helper instead of using a library, copying
 code from another repo instead of importing it, and turning a check off to go green.** Each rule below names the
 findings it prevents. `buildproveship-guardrails` (from `@pamirascent/code-governance`) enforces the mechanical part in every
-repo's pre-push hook and `npm run check`; the rest is on you.
+repo's pre-push hook and `pnpm run check`; the rest is on you.
 
 ## Guiding principles (owner, 1 Dec 2026, RRDSCRUM-929)
 
@@ -75,7 +75,7 @@ their one source: repos point here and never restate them.
    modes (0600 for secrets), no test-only knobs in production modules, no `assert` for runtime checks in Python,
    no secrets in code or logs, dependencies current and audited. _(TDM-01, UPF-11, UPF-21, RPT-09, OBS-02, OBS-03,
    OBS-09, RR-20, TM-24, FUI-08, UPF-19, UPF-22, UAF-15, UAF-18, UA2-16, UA2-17, OBS-16)_
-7. **Keep it maintainable and checked before every push.** One check command runs everything light (`npm run check` or `pnpm run check`);
+7. **Keep it maintainable and checked before every push.** One check command runs everything light (`pnpm run check` on all JS/TS repos);
    on `hosted-merge-gate` repos, `pre-push` runs the fast Tier 1 `check:push` gate and green Cloud CI (`ci / ci`) on the PR head
    SHA is the authoritative merge proof (`buildproveship-hooks merge-proof`, RRDPLAT-530, without requiring `~/.cache/bps-prepush-passed`).
    Repos without hosted PR CI run the full `pre-push` check locally. **Merge only once the required gate has passed** (squash). `main` must always build (owner rule,
@@ -86,7 +86,7 @@ their one source: repos point here and never restate them.
    `do-not-merge` label until then, and use a merge commit (`needs-merge-commit`) for a history-preserving move (owner
    decision, 1 Dec 2026). Never bypass a hook: no `--no-verify`, `git commit -n`, `HUSKY=0` or `core.hooksPath`
    override (Claude Code refuses them through `.claude/settings.json`; every other agent follows the same rule).
-   Renovate runs monthly and never automerges: check its PR out on the Mac and run `npm run check` before merging. Build output is cleaned before tests run. Delete unused
+   Renovate runs monthly and never automerges: check its PR out on the Mac and run `pnpm run check` before merging. Build output is cleaned before tests run. Delete unused
    files, exports, dependencies and parameters (knip, vulture). Split files over ~1,000 lines. Every test file has
    the classification header its repo's AGENTS.md asks for. _(RR-01, RR-18, FUI-01, FUI-05, FUI-14, FUI-18, TM-02,
    TDM-02, TDM-03, TDM-17, TDM-18, TDM-24, RPT-02, RPT-03, RPT-06, RPT-19, RPT-20, UPF-04, UPF-05, UPF-12, UPF-20,
@@ -156,12 +156,12 @@ their one source: repos point here and never restate them.
 12. **Pass lint and the guards the first time.** On 30 Nov 2026 the same failures cost a CI run each, again and
     again (RRDPLAT-180). Write the code so they cannot happen, and let the hooks catch the rest before CI does:
     - The shared pre-commit hook runs ESLint `--fix` and Prettier on the staged files, then
-      `buildproveship-guardrails --static` on them. Install it (`npm run prepare`, then `npm run check:hooks`) in
-      every clone and worktree, and never commit with `--no-verify` or `HUSKY=0`.
+      `buildproveship-guardrails --static` on them. Install it (`pnpm run prepare`, then `pnpm run check:hooks`) in
+      every clone and worktree (`.npmrc` sets `ignore-scripts=true`), and never commit with `--no-verify` or `HUSKY=0`.
     - Write a sentence, message or policy string once: a string over 80 characters goes in one exported constant
       that the other files import (`duplicated-long-literal`). Before adding a long string, search for it.
     - Delete what your change made unused, types and interfaces included, before you commit: knip fails on an unused
-      export, file or dependency. Run knip through `npm run check:guardrails` (it sets `KNIP_DISABLE_RAW_TRANSFER` so
+      export, file or dependency. Run knip through `pnpm run check:guardrails` (it sets `KNIP_DISABLE_RAW_TRANSFER` so
       knip fits a 4 GB runner), never raw `npx knip`, and never fix its memory with `--max-old-space-size`.
     - Name the product and the brand through a variable everywhere a repo guards them, Terraform and comments
       included (`var.product_slug`, never a literal product name), and keep old brand names out of new text.
@@ -169,9 +169,9 @@ their one source: repos point here and never restate them.
       Two dots, or `origin/main HEAD`, count main's newer commits as yours (`diff-without-merge-base`).
     - Before you push, run the repo's check command once (named in its `AGENTS.md`). Fix every finding it prints in
       one commit, then push once.
-    - On a machine other agents share (the owner's Mac), run the full check through `npx buildproveship-hooks verify`
-      and any standalone check/build runner (`npm test`, `npm ci`, `npm run lint`, `npm run build`, `npm run typecheck`,
-      `npm run check:guardrails`, `npm run format:check`, single-file tests) through `npx buildproveship-hooks run [--tier heavy|light] -- <command>`,
+    - On a machine other agents share (the owner's Mac), run the full check through `pnpm exec buildproveship-hooks verify`
+      and any standalone check/build runner (`pnpm test`, `pnpm install`, `pnpm run lint`, `pnpm run build`, `pnpm run typecheck`,
+      `pnpm run check:guardrails`, `pnpm run format:check`, single-file tests) through `pnpm exec buildproveship-hooks run [--tier heavy|light] -- <command>`,
       never raw competing jobs: `verify`, `pre-push`, `verify-clean`, full `lint`, full `guardrails`, and heavy `run`
       commands queue on the bounded heavy pool (`BPS_CHECK_LOCK_SLOTS`, default `1`) at below-normal priority, while
       light jobs (`format:check`, changed-file `lint`, single-file tests, `--tier light` / `BPS_CHECK_LOCK_TIER=light`)
@@ -192,7 +192,7 @@ their one source: repos point here and never restate them.
 - [ ] Unused code, exports and deps you made unused are deleted.
 - [ ] The commit went through the shared pre-commit hook (lint, auto-fix, static guardrails), not around it (rule 12).
 - [ ] README and docs match the code; history went to CHANGELOG or `docs/history/`.
-- [ ] The repo's check command (named in its `AGENTS.md`) passes, including `npm run check:guardrails`
+- [ ] The repo's check command (named in its `AGENTS.md`) passes, including `pnpm run check:guardrails`
       (`buildproveship-guardrails`). Report what you ran, what passed and what you didn't run.
 
 ## Smell → fix
@@ -247,7 +247,7 @@ their one source: repos point here and never restate them.
 | add a test file without checking a runner picks it up                                                                                          | add it to the script glob, Vitest `include` or Playwright `testDir`, and watch it run once                                                                                                                                                        | RRDPLAT-165, P11             |
 | assert "no CSP violations" or "no errors"                                                                                                      | first prove the thing could be seen: the header is served, or a known bad case fails                                                                                                                                                              | RRDPLAT-165, P14             |
 | say "done" after only the tests you touched                                                                                                    | run the repo's full check command, incl. `check:guardrails`                                                                                                                                                                                       | TM-01, UPF-20                |
-| publish a package that another organisation's CI installs, or release without checking its visibility                                          | make it public (the release run checks the package page returns 200); a private package gives every consumer a 403 at `npm ci`                                                                                                                    | 30 Nov 2026                  |
+| publish a package that another organisation's CI installs, or release without checking its visibility                                          | make it public (the release run checks the package page returns 200); a private package gives every consumer a 403 at `pnpm install`                                                                                                              | 30 Nov 2026                  |
 | name a package, repo or registry URL from memory or from an old doc                                                                            | read it from the current `package.json` name and `git remote`; `@pamirascent/code-governance` is the shared config, and the old `releaseready` scope and the old config repo path are retired (`test/scope.test.js` fails on them)                | 30 Nov 2026                  |
 | create a second repo for rules or config that `code-governance` already owns                                                                   | add it to `code-governance`; one source of truth, and search the org's repos before creating one                                                                                                                                                  | 30 Nov 2026                  |
 | bump `package.json` version without `release-plan.json` (or the reverse)                                                                       | change both; `test/release-guards.test.js` fails when they differ (9.0.0 and 10.0.0 failed to release this way)                                                                                                                                   | 30 Nov 2026                  |

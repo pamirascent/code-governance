@@ -4,7 +4,7 @@
     {
       "name": "buildproveship",
       "private": true,
-      "checkCommand": "npm run format:check && npm run typecheck && npm run build && npm run contracts:setup && npm run contracts:check && npm run contracts:package:check && npm run source:check && npm run contracts:lint && NODE_OPTIONS=--max-old-space-size=8192 npm run lint && npm run check:guardrails && export RR_SEALED_STORAGE_ROOT=\"$(cd \"$(mktemp -d)\" && pwd -P)\" && mkdir -m 700 \"$RR_SEALED_STORAGE_ROOT/tmp\" && TMPDIR=\"$RR_SEALED_STORAGE_ROOT/tmp/\" npm test",
+      "checkCommand": "pnpm run format:check && pnpm run typecheck && pnpm run build && pnpm run contracts:setup && pnpm run contracts:check && pnpm run contracts:package:check && pnpm run source:check && pnpm run contracts:lint && NODE_OPTIONS=--max-old-space-size=8192 pnpm run lint && pnpm run check:guardrails && export RR_SEALED_STORAGE_ROOT=\"$(cd \"$(mktemp -d)\" && pwd -P)\" && mkdir -m 700 \"$RR_SEALED_STORAGE_ROOT/tmp\" && TMPDIR=\"$RR_SEALED_STORAGE_ROOT/tmp/\" pnpm test",
       "hostedMergeGate": {
         "statusCheck": "ci / ci",
         "pushPolicy": "hosted-merge-gate",
@@ -14,39 +14,39 @@
     {
       "name": "frontend-ui",
       "private": true,
-      "checkCommand": "npm run build:design-system && npm run typecheck && npm run lint && npm run format:check && npm run test:checks && npm run build:library:page && npm run check:guardrails && npm run check:licences && npm run check:code-quality && npm run build:design:vite && npx playwright install chromium && npx playwright test --project=pr-axe"
+      "checkCommand": "pnpm run build:design-system && pnpm run typecheck && pnpm run lint && pnpm run format:check && pnpm run test:checks && pnpm run build:library:page && pnpm run check:guardrails && pnpm run check:licences && pnpm run check:code-quality && pnpm run build:design:vite && pnpm exec playwright install chromium && pnpm exec playwright test --project=pr-axe"
     },
     {
       "name": "buildproveship-product-tests",
       "private": true,
-      "checkCommand": "npx playwright install --only-shell chromium && npm run check"
+      "checkCommand": "pnpm exec playwright install --only-shell chromium && pnpm run check"
     },
     {
       "name": "test-management",
       "private": true,
-      "checkCommand": "npm run typecheck && npm run build && npm run lint && npm run check:guardrails && npm run format:check && npm test && npm run contracts:setup && npm run contract:check && npm run test:forge-app"
+      "checkCommand": "pnpm run typecheck && pnpm run build && pnpm run lint && pnpm run check:guardrails && pnpm run format:check && pnpm test && pnpm run contracts:setup && pnpm run contract:check && pnpm run test:forge-app"
     },
     {
       "name": "test-data-management",
       "private": true,
-      "checkCommand": "chmod -R go-w \"$(dirname \"$(dirname \"$(command -v node)\")\")\" && npm run contracts:setup && npm run dependencies:check && npm run openapi:check && npm run format:check && npm run lint && npm run check:guardrails && npm run typecheck && npm run build && npm test"
+      "checkCommand": "chmod -R go-w \"$(dirname \"$(dirname \"$(command -v node)\")\")\" && pnpm run contracts:setup && pnpm run dependencies:check && pnpm run openapi:check && pnpm run format:check && pnpm run lint && pnpm run check:guardrails && pnpm run typecheck && pnpm run build && pnpm test"
     },
     {
       "name": "universal-api-framework",
       "private": false,
-      "checkCommand": "npm run typecheck && npm run lint && npm run format:check && npm run check:guardrails && npm test"
+      "checkCommand": "pnpm run typecheck && pnpm run lint && pnpm run format:check && pnpm run check:guardrails && pnpm test"
     },
     {
       "name": "universal-appium-framework",
       "private": false,
-      "checkCommand": "npm run check:offline"
+      "checkCommand": "pnpm run check:offline"
     },
     {
       "name": "universal-playwright-framework",
       "private": false,
-      "checkCommand": "npm run build && npm run typecheck && npm run lint && npm run format:check && npm run check:guardrails && npm run test:unit",
+      "checkCommand": "pnpm run build && pnpm run typecheck && pnpm run lint && pnpm run format:check && pnpm run check:guardrails && pnpm run test:unit",
       "scripts": {
-        "test:affected": "sh -c 'npm run test:unit' --"
+        "test:affected": "sh -c 'pnpm run test:unit' --"
       }
     },
     {

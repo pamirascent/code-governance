@@ -21,7 +21,7 @@ and `export NODE_AUTH_TOKEN=$(gh auth token)`); in GitHub Actions `actions/setup
 public.
 
 ```sh
-npm install --save-dev @pamirascent/code-governance eslint prettier typescript
+pnpm add --save-dev @pamirascent/code-governance eslint prettier typescript
 ```
 
 ## ESLint
@@ -84,8 +84,8 @@ output stay in each repo because they differ by runtime.
 { "extends": ["github>pamirascent/code-governance"] }
 ```
 
-Monthly (first Monday of the month before 06:00 Hong Kong time), never automerged: check each PR out on the Mac and run `npm run check` before merging. 3-day minimum release age, pinned versions and action digests, grouped
-non-major dev updates, one group for lint/format/typecheck tooling, security updates weekly (Monday, never automerged). `@buildproveship/ui-web` and `@buildproveship/tokens` get their own PR at any time and never automerge (check the PR out on the Mac and run `npm run check` before merging), so an app does not fall behind the design system. A new `@pamirascent/code-governance` release (package or shared-workflow tag) also opens its own pin PR at once, majors included, and never automerges (RRDPLAT-40). Renovate needs the
+Monthly (first Monday of the month before 06:00 Hong Kong time), never automerged: check each PR out on the Mac and run `pnpm run check` before merging. 3-day minimum release age, pinned versions and action digests, grouped
+non-major dev updates, one group for lint/format/typecheck tooling, security updates weekly (Monday, never automerged). `@buildproveship/ui-web` and `@buildproveship/tokens` get their own PR at any time and never automerge (check the PR out on the Mac and run `pnpm run check` before merging), so an app does not fall behind the design system. A new `@pamirascent/code-governance` release (package or shared-workflow tag) also opens its own pin PR at once, majors included, and never automerges (RRDPLAT-40). Renovate needs the
 [Renovate GitHub App](https://github.com/apps/renovate) installed on the `buildproveship` organisation.
 
 ## Local quality gates
@@ -94,18 +94,18 @@ Repositories use the full local pre-push check by default. A repository with an 
 three [Husky](https://typicode.github.io/husky/) hooks, each a script in [`hooks/`](hooks):
 
 ```sh
-npm install --save-dev @pamirascent/code-governance
-npm pkg set scripts.prepare="buildproveship-hooks install"
-npm install # runs prepare; commit the generated .husky/ files
+pnpm add --save-dev @pamirascent/code-governance
+pnpm pkg set scripts.prepare="buildproveship-hooks install"
+pnpm run prepare # runs prepare when ignore-scripts=true; commit the generated .husky/ files
 ```
 
 `gitleaks` must be on the PATH (`brew install gitleaks`; in CI use [`install-gitleaks`](.github/actions/install-gitleaks)). `install` does nothing when `CI` or `HUSKY=0` is set. It refuses custom hooks or conflicting Husky files before changing Git configuration or hook contents. Integrate consumer hook behavior deliberately before adopting the shared hooks; fresh installs and recognized generated wrappers can be refreshed.
 
-| Hook         | Runs                                                                                                                                                                                                                                                                                          | Budget  |
-| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| `pre-commit` | lint-staged (ESLint `--fix` and Prettier, both with `--cache` in `.cache/`, on staged files only; a repo's own lint-staged config wins over [the shared one](hooks/lint-staged.config.js)), the static guardrails on the staged files, then `gitleaks git --staged`                           | ~10 s   |
-| `commit-msg` | the subject must match `^[A-Z][A-Z0-9]+-\d+: ` (any Jira project key, for example `RRDPLAT-104: add hooks`), so the commit shows in the ticket's Development panel                                                                                                                            | instant |
-| `pre-push`   | blocks pushes to `main` and a new branch not named after its Jira ticket (`feature/RRDSCRUM-99-demo`); fetches `origin/main` and requires the branch to be rebased on it; then runs the repo's `npm run check` unless the hosted opt-in applies. A repo with no `check` script fails the push | minutes |
+| Hook         | Runs                                                                                                                                                                                                                                                                                           | Budget  |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `pre-commit` | lint-staged (ESLint `--fix` and Prettier, both with `--cache` in `.cache/`, on staged files only; a repo's own lint-staged config wins over [the shared one](hooks/lint-staged.config.js)), the static guardrails on the staged files, then `gitleaks git --staged`                            | ~10 s   |
+| `commit-msg` | the subject must match `^[A-Z][A-Z0-9]+-\d+: ` (any Jira project key, for example `RRDPLAT-104: add hooks`), so the commit shows in the ticket's Development panel                                                                                                                             | instant |
+| `pre-push`   | blocks pushes to `main` and a new branch not named after its Jira ticket (`feature/RRDSCRUM-99-demo`); fetches `origin/main` and requires the branch to be rebased on it; then runs the repo's `pnpm run check` unless the hosted opt-in applies. A repo with no `check` script fails the push | minutes |
 
 `pre-push` checks the working tree, so it only accepts the checked-out branch (one branch per push) with no uncommitted
 changes to tracked files.
@@ -128,9 +128,9 @@ To opt in after GitHub enforces a required GitHub Actions check on `main`, add `
 
 For ordinary branch pushes to GitHub `origin` (including dependency, lockfile, script, and tool-config edits), the hook verifies via `gh api` that `main` enforces the named GitHub Actions check (`integration_id` / `app_id` `15368`) through a repository or organization ruleset or classic branch protection, then runs the quick script without taking the machine-wide full-check lock or recording a full local pass. Changes to `.github/workflows`, `.github/actions`, or `.husky`, release tags, missing `gh` access, and unverified rules keep the full local check. `npx buildproveship-hooks merge-proof [sha]` verifies merge readiness for `HEAD` or `[sha]`: on `hosted-merge-gate` repos it accepts green required Cloud CI (`ci / ci`) on the commit SHA without requiring `~/.cache/bps-prepush-passed`; on local-only repos it checks `~/.cache/bps-prepush-passed`.
 
-`npx buildproveship-hooks verify` runs `npm run check` under the heavy machine-wide check lock.
+`pnpm exec buildproveship-hooks verify` runs `pnpm run check` under the heavy machine-wide check lock.
 
-`npx buildproveship-hooks run [--tier heavy|light] [--] <cmd> [args...]` runs any standalone command under the machine-wide check lock and below-normal priority (`BPS_CHECK_LOCK_NICE=0` opts out), so competing jobs wait their turn instead of starving Dev on a shared Mac (RRDPLAT-481, RRDPLAT-510):
+`pnpm exec buildproveship-hooks run [--tier heavy|light] [--] <cmd> [args...]` runs any standalone command under the machine-wide check lock and below-normal priority (`BPS_CHECK_LOCK_NICE=0` opts out), so competing jobs wait their turn instead of starving Dev on a shared Mac (RRDPLAT-481, RRDPLAT-510):
 
 - **Two-tier locking**: heavy full-suite jobs (`check`, `verify`, `verify-clean`, `test:coverage`, `test:e2e`, `guardrails`, `build`, full `lint`, `pre-push` full check) share a bounded heavy pool (`BPS_CHECK_LOCK_SLOTS`, 1–4, default `1`). Light/fast jobs (`format:check`, changed-file `buildproveship-hooks lint`, single-file tests/lint, `--static` guardrails, or `--tier light` / `BPS_CHECK_LOCK_TIER=light`) use a separate bounded light pool (`BPS_CHECK_LOCK_LIGHT_SLOTS`, 1–6, default `3`) so they do not block behind long heavy runs.
 - **Fair FIFO wait queue & hardening**: waiters enqueue an atomic ticket in `<lockDir>.queue` (dead PIDs and stale tickets auto-prune) and print the active holder(s), hold duration, and queue position while waiting. Active locks expire after `BPS_CHECK_LOCK_MAX_HOLD_MS` (default 20 min heavy, 5 min light), clean up on `SIGINT`/`SIGTERM`, and verify ownership before release.
@@ -150,10 +150,10 @@ Cheaper CI checks (RRDPLAT-169 to 173):
   packages count). Import `@pamirascent/code-governance/affected` to build a repo's own `test:affected`.
 - Keep `.cache/tsc/` for `tsc --incremental --tsBuildInfoFile .cache/tsc/<name>.tsbuildinfo`.
 - Guardrails `tsconfig-copies-base`, `eslint-many-projects` and `check-runs-twice` fail a repo that copies the strict base,
-  builds several lint programs, or lists the same `npm run` step twice in one script.
+  builds several lint programs, or lists the same `npm run` / `pnpm run` step twice in one script.
 
-`npx buildproveship-hooks verify-clean` checks committed `HEAD` in a disposable local clone: normal `npm ci`
-(including lifecycle scripts), then `npm run check`. It requires a committed npm lockfile. Dependencies and generated
+`pnpm exec buildproveship-hooks verify-clean` checks committed `HEAD` in a disposable local clone: clean install
+(`pnpm install --frozen-lockfile --config.ignore-scripts=false` when `pnpm-lock.yaml` exists, or `npm ci` for npm repos), then `pnpm run check` / `npm run check`. Dependencies and generated
 outputs must be produced by those ordinary commands; it does not borrow the caller's `node_modules`, ignored output
 or untracked helpers. Paths with spaces are supported. The caller's files and Git configuration are left untouched,
 and the temporary clone is removed on normal success or failure. A terminated process can leave its temporary clone.
@@ -172,12 +172,12 @@ or edit a hook, and never push to `main`; a failing hook is fixed at its cause. 
 
 ### CI workflows
 
-`npm ci` installs `@pamirascent/code-governance` from GitHub Packages, so the callers grant `packages: read` and the workflows pass
+`pnpm install --frozen-lockfile --ignore-scripts` (or `npm ci`) installs `@pamirascent/code-governance` from GitHub Packages, so the callers grant `packages: read` and the workflows pass
 `github.token` as `NODE_AUTH_TOKEN`. Call these from the repo's own workflows with the templates in [`templates/workflows/`](templates/workflows), pinned to
 the full commit sha of a release tag:
 
-- [`reusable-nightly.yml`](.github/workflows/reusable-nightly.yml): the full E2E (`npm run check:full`), by hand only (`workflow_dispatch`): E2E runs only during testing cycles and for E2E tickets, never per pull request, on `main` or on a schedule.
-- [`reusable-release-npm.yml`](.github/workflows/reusable-release-npm.yml): publishes npm packages to GitHub Packages from the `release` environment (the owner approves), after `npm run check` and an optional packed-consumer e2e. Caller: `templates/workflows/release-npm.yml`.
+- [`reusable-nightly.yml`](.github/workflows/reusable-nightly.yml): the full E2E (`pnpm run check:full`), by hand only (`workflow_dispatch`): E2E runs only during testing cycles and for E2E tickets, never per pull request, on `main` or on a schedule.
+- [`reusable-release-npm.yml`](.github/workflows/reusable-release-npm.yml): publishes packages to GitHub Packages from the `release` environment (the owner approves), after `pnpm run check` / `npm run check` and an optional packed-consumer e2e (`package-manager` input selects `pnpm` or `npm`). Caller: `templates/workflows/release-npm.yml`.
 - [`reusable-deploy-pages.yml`](.github/workflows/reusable-deploy-pages.yml): builds a static site and deploys it to Cloudflare Pages (the coming-soon site). Caller: `templates/workflows/deploy-pages.yml`, passing the two Cloudflare secrets by name.
 - [`reusable-buildproveship-deploy.yml`](.github/workflows/reusable-buildproveship-deploy.yml), [`reusable-terraform.yml`](.github/workflows/reusable-terraform.yml) and [`reusable-production-users.yml`](.github/workflows/reusable-production-users.yml): the BuildProveShip build and server deploy, a cloud-platform Terraform plan or apply, and Production sign-in account management. Every job runs in a GitHub environment and AWS comes from the environment's OIDC role. A Terraform `apply` plans, opens an approval issue and ends; the owner's own `approve` comment on it (typed by him, not posted through a GitHub App) starts a run that plans again and applies only if the plan is the one he approved, so no runner waits and there is no time limit (the caller's `scripts/terraform-approval.sh`). A UAT plan that the caller's `scripts/terraform-plan-risk.sh` calls safe (no delete or replace, nothing security-sensitive) applies at once with no issue; any other verdict asks the owner. Callers (continuous-deployment): `templates/workflows/buildproveship-deploy.yml`, `terraform.yml` and `production-users.yml`, passing each secret the reusable workflow declares by name (`secrets: inherit` does not cross organizations) and the job's permissions. The reusable workflow checks out the caller, so the caller's `scripts/` are used.
 - [`reusable-buildproveship-release.yml`](.github/workflows/reusable-buildproveship-release.yml): when a merge to buildproveship's `main` raises `package.json` `version` to an untagged X.Y.Z, tags `vX.Y.Z` on that commit and starts continuous-deployment's UAT deploy of it, so no one pushes a tag or starts the UAT deploy by hand; Production stays the owner's tap. Caller: `templates/workflows/buildproveship-release.yml`, with repository secrets `DEPLOY_APP_ID` and `DEPLOY_APP_PRIVATE_KEY` (a GitHub App on continuous-deployment with Actions read and write).
@@ -201,10 +201,10 @@ Agents and vendors also read [docs/defects-we-dont-create.md](docs/defects-we-do
 18 Nov 2026 cross-repo review. Run it from the repo root:
 
 ```sh
-npx buildproveship-guardrails            # static rules + knip + jscpd; what pr.yml runs (wrap it in npm run check:guardrails)
-npx buildproveship-guardrails --static   # static rules only
-npx buildproveship-guardrails sync       # copy both skills to skills/ and their stubs to .claude/skills/
-npx buildproveship-guardrails baseline   # allow entries for today's findings, reasons left empty
+pnpm exec buildproveship-guardrails            # static rules + knip + jscpd; what pr.yml runs (wrap it in pnpm run check:guardrails)
+pnpm exec buildproveship-guardrails --static   # static rules only
+pnpm exec buildproveship-guardrails sync       # copy both skills to skills/ and their stubs to .claude/skills/
+pnpm exec buildproveship-guardrails baseline   # allow entries for today's findings, reasons left empty
 ```
 
 The rules, the allowlist format (`buildproveship-guardrails.json`, validated by
@@ -285,7 +285,7 @@ by Git, and `main` and checkout-history shorthand are rejected before remote ope
 ## Releasing
 
 Bump `version` in `package.json` and add a `CHANGELOG.md` entry in the pull request, then merge it. The Release
-workflow runs when a merge to `main` changes `package.json`: if `vX.Y.Z` is not tagged yet, it runs `npm run check`,
+workflow runs when a merge to `main` changes `package.json`: if `vX.Y.Z` is not tagged yet, it runs `pnpm run check`,
 creates the tag on the merged commit and publishes with the workflow's `GITHUB_TOKEN`. Nobody pushes a release tag by
 hand (RRDPLAT-40). If a release fails, fix the cause and use "Run workflow" on `main`. Use semver: a new error-level
 rule is a major release.
