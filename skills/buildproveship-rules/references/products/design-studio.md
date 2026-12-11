@@ -75,6 +75,17 @@ or Wix without Jira or technical knowledge.
   computed-render (Dark, Light, 360px) and review checks with up to 2 fix rounds, record first-round pass metrics and
   render evidence bound to the saved revision, and report "Needs fixing" with findings instead of saving a failing draft
   (BPSDS-13).
+- 2026-12-11: Design Studio Components & Manual Composition (BPSDS-176 / BPSDS-28 / BPSDS-114 / BPSDS-47 / BPSDS-26):
+  1. The Components catalogue uses plain customer copy (no legacy "Hub" wording), search, category filter chips, Light/Dark
+     live thumbnails, and a responsive categorized card grid backed by `activeComponentCatalogue` (single source of truth
+     from `@buildproveship/ui-web` + starter patterns).
+  2. Component Detail previews every component state across Light, Dark, and Mobile (390px) viewports and displays three
+     separate version sections: workspace versions (workspace-private by default, never auto-shared), BuildProveShip
+     library versions, and reviewed community components.
+  3. Retired legacy catalogue entries remain read-only for history and are excluded from active browsing, the Component
+     Picker, and AI composition.
+  4. Manual Screen Editor and Component Picker insert approved components and save new `In review` Library versions via
+     `putScreen` with zero AI calls, leaving older approved versions intact and read-only.
 
 ## Where things are
 

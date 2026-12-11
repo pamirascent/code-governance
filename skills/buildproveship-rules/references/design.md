@@ -499,3 +499,11 @@ marked ones (`authRuleFindings`) and warns customers as they edit; the app's bro
   action — and persist server-trusted render evidence bound to the exact screen and Design System digests; static checks
   or model opinion alone are not proof, and old approved revisions stay untouched. Guard:
   `render-checks-browser.e2e.test.ts` and `screen-brief-http.test.ts` (BPSDS-13).
+- 2026-12-11: Shared component library standards (BPSDS-176 / BPSDS-28 / BPSDS-114):
+  1. Timed notifications (`ToastRegion`) must pause auto-dismiss timers on pointer hover and keyboard focus and resume
+     only the remaining time on leave/blur (WCAG 2.2.1); guarded by `v8-controls.test.tsx`.
+  2. Starter page containers (`.bps-starter`) declare `container-type: inline-size` so `@container (max-width:48rem)`
+     responsive stack rules activate reliably on 390px viewports.
+  3. Design Studio Components views render categorized card grids (never bare lists > 12 items) from one canonical
+     catalogue sourced from `@buildproveship/ui-web` and starter pages, with every active specimen checked against
+     `checkScreen` in both Light and Dark themes (`component-catalogue.test.ts`).
