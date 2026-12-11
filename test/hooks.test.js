@@ -331,6 +331,49 @@ test("pre-push runs the repo's npm run check as the gate, and nothing else", () 
   );
 });
 
+test("BuildProveShip uses its protected-main push policy for ordinary script changes", () => {
+  const pkg = {
+    scripts: { check: "exit 1", "check:push": "echo quick check ran" },
+    "buildproveship-hooks": {
+      "hosted-status-check": "ci / ci",
+      "push-policy": "hosted-merge-gate",
+    },
+  };
+  const { work } = makeRepo({ "package.json": JSON.stringify(pkg) });
+  const input = branchWithChange(work, "feature/RRDPLAT-114-script", () =>
+    write(work, "scripts/example.js", "export const example = true;"),
+  );
+  const app = runHook(work, "pre-push", {
+    args: ["origin", "git@github.com:buildproveship/buildproveship.git"],
+    input,
+  });
+  assert.equal(app.status, 0, app.output);
+  assert.match(app.output, /quick check ran/);
+  const edited = branchWithChange(work, "feature/RRDPLAT-114-edit-quick", () =>
+    write(
+      work,
+      "package.json",
+      JSON.stringify({
+        ...pkg,
+        scripts: { check: "exit 1", "check:push": "exit 2" },
+      }),
+    ),
+  );
+  const editedResult = runHook(work, "pre-push", {
+    args: ["origin", "git@github.com:buildproveship/buildproveship.git"],
+    input: edited,
+  });
+  assert.equal(editedResult.status, 0, editedResult.output);
+  assert.match(editedResult.output, /quick check ran/);
+  git(work, "checkout", "--quiet", "feature/RRDPLAT-114-script");
+  const other = runHook(work, "pre-push", {
+    args: ["origin", "git@github.com:example/other.git"],
+    input,
+  });
+  assert.notEqual(other.status, 0, other.output);
+  assert.doesNotMatch(other.output, /quick check ran/);
+});
+
 test("hosted pre-push uses the quick check only with a trusted opt-in and the exact required GitHub Actions check", () => {
   const receipt = join(fixtureRoot, "hosted-prepush-passed");
   const quickScript = "echo quick check ran";

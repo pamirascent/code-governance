@@ -124,9 +124,11 @@ override. It also adds the "Git hooks are the gate" section to `AGENTS.md` and `
 `skill-drift` warns (warn-only in 14.1.0) when a repo's copies are missing or differ. A command that only mentions one of
 the words, such as a commit message, is refused too: rephrase it. Full E2E is never in a hook: run `npm run check:full`.
 
+BuildProveShip can also set `"push-policy": "hosted-merge-gate"` on protected main. With that setting, ordinary pushes to its origin run the trusted quick script and GitHub enforces the required check at merge.
+
 To opt in after GitHub enforces the check, add `"hosted-status-check": "ci / ci"` under
 `"buildproveship-hooks"` and a fast `check:push` npm script on the repository's protected `main`.
-For ordinary branch pushes to GitHub `origin`, the hook uses the quick script only when it matches
+Without the BuildProveShip-specific push policy, the hook uses the quick script only when it matches
 fetched `main` and the signed-in GitHub CLI confirms that this repository requires the named
 GitHub Actions check on `main`. It does not use the machine-wide full-check lock or record a
 full local pass in that case. Changes to the hosted workflow or gate inputs, release tags,
