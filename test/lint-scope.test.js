@@ -83,7 +83,11 @@ function runLint(root, env) {
   return spawnSync(process.execPath, [cli, "lint"], {
     cwd: root,
     encoding: "utf8",
-    env: { PATH: process.env["PATH"] ?? "", ...env },
+    env: {
+      PATH: process.env["PATH"] ?? "",
+      BPS_CHECK_LOCK_DIR: join(fixtureRoot, "check.lock"),
+      ...env,
+    },
   });
 }
 

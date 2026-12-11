@@ -9,7 +9,7 @@ import {
   newerReleaseTag,
   tagNameError,
 } from "./branch-name.js";
-import { withCheckLock } from "./check-lock.js";
+import { lowerPriority, withCheckLock } from "./check-lock.js";
 import { runExtensions } from "./extend.js";
 import { hasRequiredHostedCheck } from "./hosted-check.js";
 import { capture, reportTime, run, withoutGitEnv } from "./run.js";
@@ -219,7 +219,10 @@ export function prePush(root, refs, remote = "", url = "") {
   }
   const checked = withCheckLock(
     `pre-push ${root}`,
-    (env) => run("npm", ["run", "--silent", "check"], { cwd: root, env }),
+    (env) => {
+      lowerPriority(env);
+      return run("npm", ["run", "--silent", "check"], { cwd: root, env });
+    },
     { env: scriptOptions.env },
   );
   reportTime("pre-push", startedAt, BUDGET_SECONDS);

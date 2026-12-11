@@ -132,7 +132,9 @@ GitHub Actions check on `main`. It does not use the machine-wide full-check lock
 full local pass in that case. Changes to the hosted workflow or gate inputs, release tags,
 missing GitHub access, and unverified rules keep the full local check. The hosted workflow still runs `npm run check`.
 
-`npx buildproveship-hooks verify` runs `npm run check`.
+`npx buildproveship-hooks verify` runs `npm run check` under the machine-wide check lock.
+
+`npx buildproveship-hooks run [--] <cmd> [args...]` runs any standalone heavy job (`npm ci`, `npm test`, `npm run build`, `npm run typecheck`, `npm run lint`) under the same machine-wide check lock and below-normal priority (`BPS_CHECK_LOCK_NICE=0` opts out), so competing jobs wait their turn instead of starving Dev on a shared Mac (RRDPLAT-481).
 
 Cheaper CI checks (RRDPLAT-169 to 173):
 

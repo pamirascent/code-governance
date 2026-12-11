@@ -1,5 +1,9 @@
 # Changelog
 
+## 14.18.0 (2026-12-10)
+
+- RRDPLAT-481 extends the machine-wide check lock (`~/.cache/bps-check.lock`) and below-normal scheduling priority (`node:os` `setPriority`) to standalone heavy runners: adds `buildproveship-hooks run [--] <cmd> [args...]`, locks `verify-clean`, `lint`, and full `buildproveship-guardrails` (while leaving `--static` fast pre-commit checks unlocked), adds `withCheckLockAsync`, `runLocked`, `lowerPriority`, and `BPS_CHECK_LOCK_MAX_WAIT_MS` override, and exports `@pamirascent/code-governance/check-lock`. Guard: `test/check-lock.test.js`.
+
 ## 14.17.0 (2026-12-10)
 
 - RRDPLAT-114 adds an opt-in quick pre-push path backed by a repository-required GitHub Actions check. The full local gate remains the default.

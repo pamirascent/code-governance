@@ -4,6 +4,7 @@
 // Scope: runs the guardrails CLI, including real jscpd, in throwaway git repos to check the 1% duplication cap and that generated sources are not counted; it does not run real consumer repos.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { join } from "node:path";
 import { describe, test } from "node:test";
 import { cli, repo } from "./guardrails-repo.js";
 
@@ -32,7 +33,15 @@ describe("jscpd duplication limit", () => {
   /** @param {Record<string, string>} files */
   async function runCli(files) {
     const root = await repo(files);
-    return spawnSync(process.execPath, [cli], { cwd: root, encoding: "utf8" });
+    return spawnSync(process.execPath, [cli], {
+      cwd: root,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        BPS_CHECK_LOCK_DIR: join(root, ".check.lock"),
+        BPS_CHECK_LOCK_HELD: "",
+      },
+    });
   }
 
   test("more than 1% duplicated source fails by default", async () => {
