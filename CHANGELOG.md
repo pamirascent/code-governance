@@ -1,5 +1,12 @@
 # Changelog
 
+## 14.21.0 (2026-12-11)
+
+- RRDPLAT-114 generalizes the hosted CI merge gate (`hooks/hosted-check.js`) beyond `buildproveship/buildproveship`:
+  - Verifies GitHub Actions (`integration_id` / `app_id` `15368`) required status checks on `main` across repository rulesets, organization rulesets, and classic branch protection for any consumer repo opting in on protected `origin/main` (`buildproveship-hooks.hosted-status-check` + optional `"push-policy": "hosted-merge-gate"`).
+  - Narrows `GATE_INPUTS` to `[".github/workflows", ".github/actions", ".husky"]` so ordinary dependency, lockfile, script, and tool-config edits stay on the fast `check:push` path when GitHub Actions runs those checks on the PR.
+  - Adds `hostedMergeGate` rollout config support in `scripts/rollout.js` and `scripts/rollout-repos.json` (`buildproveship`), with generalized opt-in docs in `README.md`. Guard: `test/hosted-check.test.js`.
+
 ## 14.20.0 (2026-12-11)
 
 - RRDPLAT-510 adds two-tier locking (`heavy` vs `light`) and a fair atomic FIFO wait queue to `hooks/check-lock.js`:
