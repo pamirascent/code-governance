@@ -169,11 +169,15 @@ their one source: repos point here and never restate them.
     - Before you push, run the repo's check command once (named in its `AGENTS.md`). Fix every finding it prints in
       one commit, then push once.
     - On a machine other agents share (the owner's Mac), run the full check through `npx buildproveship-hooks verify`
-      and any standalone heavy runner (`npm test`, `npm ci`, `npm run lint`, `npm run build`, `npm run typecheck`,
-      `npm run check:guardrails`) through `npx buildproveship-hooks run -- <command>`, never raw competing jobs:
-      verify, pre-push, lint, verify-clean, full guardrails, and `run` take one machine-wide lock at below-normal
-      priority so heavy jobs run one at a time instead of overloading the machine and stalling Dev or failing on
-      unrelated test timeouts (RRDPLAT-211, RRDPLAT-481). Never delete the lock folder while its owner process is alive.
+      and any standalone check/build runner (`npm test`, `npm ci`, `npm run lint`, `npm run build`, `npm run typecheck`,
+      `npm run check:guardrails`, `npm run format:check`, single-file tests) through `npx buildproveship-hooks run [--tier heavy|light] -- <command>`,
+      never raw competing jobs: `verify`, `pre-push`, `verify-clean`, full `lint`, full `guardrails`, and heavy `run`
+      commands queue on the bounded heavy pool (`BPS_CHECK_LOCK_SLOTS`, default `1`) at below-normal priority, while
+      light jobs (`format:check`, changed-file `lint`, single-file tests, `--tier light` / `BPS_CHECK_LOCK_TIER=light`)
+      use the bounded light pool (`BPS_CHECK_LOCK_LIGHT_SLOTS`, default `3`) without blocking behind a long heavy run
+      (RRDPLAT-211, RRDPLAT-481, RRDPLAT-510). Waiters enter an atomic FIFO ticket queue that reports holder/duration
+      and queue position and auto-prunes dead PIDs/stale tickets; active holds enforce `BPS_CHECK_LOCK_MAX_HOLD_MS`
+      and `SIGINT`/`SIGTERM` cleanup. Never delete the lock folder while its owner process is alive.
 
 ## Before you say "done"
 

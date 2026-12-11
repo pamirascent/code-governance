@@ -1,6 +1,6 @@
 {
-  "version": "14.19.0",
-  "baseCommit": "905ae0b8b2991f4a748dbdd83b6c5e7e2939fb51",
+  "version": "14.20.0",
+  "baseCommit": "c8afc0c05ba84196cc742df545181d21df407f24",
   "classification": "routine",
-  "rationale": "RRDPLAT-509 adds dual npm and pnpm support to shared hooks, guardrails, and the reusable release workflow without changing existing npm consumer behavior or raising thresholds."
+  "rationale": "RRDPLAT-510 adds two-tier (heavy/light) machine-wide check locking, an atomic FIFO wait queue with dead-PID/stale-ticket pruning and holder/position visibility, holder TTL, owner-verified release, signal cleanup, and hosted-merge-gate guidance in verify."
 }

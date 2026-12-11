@@ -1,5 +1,12 @@
 # Changelog
 
+## 14.20.0 (2026-12-11)
+
+- RRDPLAT-510 adds two-tier locking (`heavy` vs `light`) and a fair atomic FIFO wait queue to `hooks/check-lock.js`:
+  - Separates heavy full-suite commands (`check`, `verify`, `verify-clean`, `test:coverage`, `test:e2e`, `guardrails`, `build`, full `lint`, `pre-push`, default 1 slot via `BPS_CHECK_LOCK_SLOTS` 1–4) from light checks (`format:check`, changed-file `buildproveship-hooks lint`, single-file tests/lint, `--static` guardrails, `--tier light`, `BPS_CHECK_LOCK_TIER=light`, default 3 slots via `BPS_CHECK_LOCK_LIGHT_SLOTS` 1–6) with `classifyCommandTier` and `resolveLockTier`.
+  - Replaces 2-second polling races with an atomic file-based FIFO ticket queue (`<tierDir>.queue`) that auto-prunes dead PIDs and stale tickets and reports current holder(s), hold duration, and waiter queue position.
+  - Hardens active locks with holder TTL (`BPS_CHECK_LOCK_MAX_HOLD_MS`, default 20 min heavy / 5 min light), owner-verified release, and `SIGINT`/`SIGTERM` cleanup for both active holds and queued waiters; adds hosted-merge-gate guidance to `buildproveship-hooks verify`. Guard: `test/check-lock.test.js`.
+
 ## 14.19.0 (2026-12-11)
 
 - RRDPLAT-509 adds dual `npm` and `pnpm` support across shared hooks (`verify-clean`, `pre-push`, `verify`, `hosted-check`, `affected`, `lint`), guardrails (`dependency-source`, `unpublished-internal-dependency`, `check-runs-twice`, `build-prerequisite`), and `reusable-release-npm.yml` (`package-manager` input), moves `yaml` into runtime dependencies, and records the owner decision to migrate JS/TS repos to `pnpm` with warm worktrees (`owner-rules.md`).
