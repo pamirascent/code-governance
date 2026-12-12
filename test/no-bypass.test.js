@@ -9,6 +9,8 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  statSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -201,5 +203,46 @@ test("sync writes the hook, merges settings.json and adds the rule text; skill-d
     assert.equal(dropped.length, 1);
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("package.json exposes bps-no-bypass-hook in bin and files, and symlinked bin execution preserves hook behavior", () => {
+  const root = join(import.meta.dirname, "..");
+  const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+  assert.equal(pkg.bin?.["bps-no-bypass-hook"], "./hooks/no-bypass.js");
+  assert.ok(
+    Array.isArray(pkg.files) && pkg.files.includes("hooks/*.js"),
+    "package.json files must include hooks/*.js",
+  );
+
+  const tempBinDir = mkdtempSync(join(tmpdir(), "bps-no-bypass-bin-"));
+  try {
+    assert.ok(
+      (statSync(HOOK).mode & 0o111) !== 0,
+      "hooks/no-bypass.js must be executable for package.json bin",
+    );
+    const binLink = join(tempBinDir, "bps-no-bypass-hook");
+    symlinkSync(HOOK, binLink);
+
+    const blocked = spawnSync(binLink, [], {
+      input: JSON.stringify({
+        tool_name: "Bash",
+        tool_input: { command: "git commit --no-verify -m x" },
+      }),
+      encoding: "utf8",
+    });
+    assert.equal(blocked.status, 2);
+    assert.match(blocked.stderr, /bypasses the git hooks/);
+
+    const allowed = spawnSync(binLink, [], {
+      input: JSON.stringify({
+        tool_name: "Bash",
+        tool_input: { command: "npm run check" },
+      }),
+      encoding: "utf8",
+    });
+    assert.equal(allowed.status, 0);
+  } finally {
+    rmSync(tempBinDir, { recursive: true, force: true });
   }
 });
