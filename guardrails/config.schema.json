@@ -166,6 +166,17 @@
         "properties": { "enabled": { "type": "boolean", "const": false } }
       },
       "then": { "required": ["reason"] }
+    },
+    "skills": {
+      "description": "Additional canonical skills from @pamirascent/code-governance synced into this repo besides the core skills.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "include": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
     }
   }
 }

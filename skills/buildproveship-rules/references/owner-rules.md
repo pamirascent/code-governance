@@ -70,6 +70,11 @@ These apply to every product and every agent. Product files add to them.
   on shared-core/lockfile/workflow changes), and Tier 3 `e2e-release-gate.yml` (`workflow_dispatch`, release tags
   `v*` / `release/*`, nightly `main` schedule). On `hosted-merge-gate` repos, green Cloud CI (`ci / ci`) on the PR head
   SHA is the authoritative merge proof via `buildproveship-hooks merge-proof`, without requiring `~/.cache/bps-prepush-passed`.
+- 2026-12-12: **Recursive Copilot PR review gate (`RRDPLAT-532`):** Every PR uses the recursive review loop in
+  `skills/buildproveship-agent-standards/references/recursive-pr-review-gate.md` — push once after fast local
+  checks, request `copilot-pull-request-reviewer[bot]`, fix every valid finding, reply with the fix commit SHA and
+  resolve every thread, re-request Copilot review on the new head SHA, and repeat until a fresh Copilot review
+  returns **0 new findings**, **0 unresolved threads**, and green `merge-proof` before merging.
 - 2026-12-12: On `hosted-merge-gate` repos, workflow, action, and hook integrity is enforced server-side (required
   GitHub Actions `ci / ci` check, Cloud CI full-suite auto-escalation on `.github/workflows/` changes, and scoped
   `.github/CODEOWNERS` review), so `hooks/hosted-check.js` keeps `.husky/pre-push` on fast Tier 1 `check:push` even when
@@ -219,6 +224,16 @@ trigger needs an owner decision; `check-workflow-cost` fails one that is not on 
 - 2026-11-28: Optimise AI cost without lowering quality: the smallest model that does the job, scripts for waiting and
   log reading, one agent per job, push once after the full local check.
 - 2026-11-25: The product's own AI runs on AWS Bedrock, small model first.
+- 2026-12-12: **Tiered Gemini model routing & cost guardrails (`RRDPLAT-532`):** Never default to the highest model;
+  route by task tier (`gemini-decision-1` 0-output-token gate -> `gemini-3.1-flash-lite` / `gemini-3.5-flash-lite`
+  with `thinking_level: "minimal"` -> `gemini-4-hydrogen` default -> `gemini-4-neon` fast frontier ->
+  `gemini-4-carbon` escalated security/architecture only) using Interactions API string `thinking_level` (never
+  deprecated numeric `thinking_budget` or retired `1.5` / `2.0` / `2.5` / `argon` models), static prompt prefixes >= 4,096
+  tokens for Gemini 4 implicit caching, Files API URIs for multimodal inputs, and hard `BudgetConfig` /
+  `max_total_tokens` circuit breakers (`skills/buildproveship-agent-standards/references/ai-cost-and-model-routing.md`).
+- 2026-12-12: **UAT idle auto-stop & offline Terraform gates (`RRDPLAT-532`):** UAT compute enforces a 45-minute idle
+  auto-stop policy alongside the 80 instance-hours/month ceiling (`cloud-platform.md`), and Terraform checks run
+  strictly offline unless the owner approves an apply issue.
 
 ## Approvals
 

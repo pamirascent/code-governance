@@ -22,13 +22,22 @@ const { values, positionals } = parseArgs({
     static: { type: "boolean", default: false },
     root: { type: "string", default: process.cwd() },
     only: { type: "string", multiple: true },
+    skills: { type: "string", multiple: true },
+    pack: { type: "string" },
   },
 });
 const [command = "check"] = positionals;
 if (command === "merge-duplication") {
   process.exitCode = checkMergeDuplication(positionals.slice(1));
 } else if (command === "sync") {
-  const written = await syncSkill(values.root);
+  const include = (values.skills ?? [])
+    .flatMap((entry) => entry.split(","))
+    .map((name) => name.trim())
+    .filter(Boolean);
+  const written = await syncSkill(values.root, {
+    ...(include.length > 0 ? { include } : {}),
+    ...(values.pack ? { pack: values.pack } : {}),
+  });
   console.log(`wrote ${written.join(", ")}`);
 } else if (command === "baseline") {
   const allow = baseline(await findAll(values.root));

@@ -1,6 +1,6 @@
 {
-  "version": "14.27.0",
-  "baseCommit": "ee82b2f850fa06ee4108f9655acc9aeb8cdace90",
+  "version": "14.28.0",
+  "baseCommit": "7c36b1cc8f7b834714bfbc62a600fc4b56ab0c0b",
   "classification": "routine",
-  "rationale": "RRDPLAT-178: consolidate code-quality rules, gates, scanner pins, reusable quality-scan.yml workflow, and TypeScript scanner engine/CLI into pamirascent/code-governance as the single source of truth."
+  "rationale": "RRDPLAT-532 deduplicates skill/ into canonical skills/, refactors buildproveship-code-quality for progressive disclosure, consolidates buildproveship-design-guardrails and curate-agent-lessons, adds cloud-platform and continuous-deployment domain rules, and ships the Production Specialized Agent skill packs, shared references, opt-in sync support, and skill validation tests without introducing new error-level consumer findings."
 }

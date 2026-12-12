@@ -1,5 +1,13 @@
 # Changelog
 
+## 14.28.0 (2026-12-12)
+
+- RRDPLAT-532 audits cross-repo agent skills against Google Gemini API & Antigravity best practices and establishes `skills/` as the single canonical skill library in `@pamirascent/code-governance`:
+  - Deduplicates `skill/` into `skills/`, updates `package.json`, `hooks/commit-msg.js`, docs, and tests, adds a self-sync guard plus `--pack` / `--skills` / `skills.include` opt-in sync in `guardrails/skill.js` and `guardrails/cli.js`, and warns/cleans retired `releaseready-design-guardrails` aliases.
+  - Refactors `skills/buildproveship-code-quality/SKILL.md` for progressive disclosure by moving the smell lookup table to `references/smell-to-fix.md`.
+  - Consolidates `buildproveship-design-guardrails` (modernized to `--bps-v8-*` and `pnpm`) and `curate-agent-lessons` (`BPS-LESSON-*`), and adds `cloud-platform.md` (UAT 45-min idle auto-stop, 80h/mo budget, offline Terraform gates) and `continuous-deployment.md` under `skills/buildproveship-rules/references/products/` plus updated `owner-rules.md`.
+  - Adds `skills/buildproveship-agent-standards/` (`ai-cost-and-model-routing.md`, `recursive-pr-review-gate.md`, `agent-security-and-evals.md`), 8 Production Specialized Agent skill packs (`skills/agent-*/SKILL.md`), `skills/catalog.json`, `.agents/skills.json`, and `test/skills-validation.test.js`.
+
 ## 14.27.0 (2026-12-12)
 
 - RRDPLAT-178 consolidates `noisegatemusicstudio/code-quality` into `pamirascent/code-governance` as the single source of truth:

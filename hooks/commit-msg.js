@@ -9,7 +9,7 @@ const JIRA_KEY_PATTERN = /^[A-Z][A-Z0-9]+-\d+: \S/;
 const DECISION_RECORD =
   /(^|\/)(approvals\.(md|json)|decisions\.(md|json)|design-standard\.md)$|(^|\/)docs\/decisions\//;
 // The published rules themselves: changing them is the update.
-const RULES_SKILL = /^skill\/buildproveship-rules\//;
+const RULES_SKILL = /^skills\/buildproveship-rules\//;
 const RULES_LINE = /^Rules: (updated \S+|no change \(.{10,}\))\s*$/m;
 
 /** @param {string} subject */

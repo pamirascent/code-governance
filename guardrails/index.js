@@ -41,6 +41,7 @@ const jscpdFormats = "javascript,typescript,jsx,tsx,python";
  * @property {{ paths?: string[] }} [designSystem]
  * @property {{ path: string; reason: string }[]} [contractPaths]
  * @property {{ maxLines?: number; reason?: string; generated?: { path: string; reason: string }[] }} [fileLength]
+ * @property {{ include?: string[] }} [skills]
  */
 
 /**
@@ -288,7 +289,7 @@ export async function findAll(root, config = loadConfig(root)) {
     ...[...rules, ...legacyRules, ...reviewRules].flatMap((rule) =>
       rule(repo, config),
     ),
-    ...(await skillDrift(repo)),
+    ...(await skillDrift(repo, config)),
   ];
 }
 

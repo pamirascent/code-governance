@@ -1,5 +1,5 @@
 // Static rules of buildproveship-guardrails. Each rule names the 18 Nov 2026 review findings it prevents; the skill
-// (skill/buildproveship-code-quality/SKILL.md) explains the fix. Every rule is a pure function of the repo's files.
+// (skills/buildproveship-code-quality/SKILL.md) explains the fix. Every rule is a pure function of the repo's files.
 import {
   parse as parseJsonc,
   parseTree,
@@ -61,8 +61,8 @@ export const alwaysExcluded = [
 
 /** The skill's own text names every marker it forbids; skill-drift checks it instead. */
 export const skillCopies = [
-  "skills/releaseready-code-quality/**",
-  ".claude/skills/releaseready-code-quality/**",
+  "skills/releaseready-{code-quality,design-guardrails}/**",
+  ".claude/skills/releaseready-{code-quality,design-guardrails}/**",
   "skills/buildproveship-code-quality/**",
   ".claude/skills/buildproveship-code-quality/**",
   ".claude/hooks/no-bypass.js",
