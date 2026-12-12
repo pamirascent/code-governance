@@ -1,5 +1,9 @@
 # Changelog
 
+## 14.31.1 (2026-12-12)
+
+- RRDPLAT-567 verifies npm backfill attestations against the main branch and the exact tagged commit. Historical releases use the backfill dist-tag to preserve latest.
+
 ## 14.31.0 (2026-12-12)
 
 - RRDPLAT-567 standardizes cloud-native, zero-Mac-dependency developer and cloud-agent environments:
