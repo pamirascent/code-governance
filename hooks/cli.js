@@ -75,7 +75,12 @@ switch (command) {
     process.exitCode = commitMsg(rest[0] ?? ".git/COMMIT_EDITMSG");
     break;
   case "pre-push":
-    process.exitCode = prePush(root, readFileSync(0, "utf8"));
+    process.exitCode = prePush(
+      root,
+      readFileSync(0, "utf8"),
+      rest[0] ?? "",
+      rest[1] ?? "",
+    );
     break;
   case "merge-proof": {
     const targetRef = rest[0] ?? "HEAD";

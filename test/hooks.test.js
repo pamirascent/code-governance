@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -217,6 +218,33 @@ test("pre-push blocks direct pushes to main", () => {
   assert.match(result.output, /direct pushes to main are blocked/);
 });
 
+/** @param {string} allowedRepo */
+function makeFakeGhDir(allowedRepo) {
+  const binDir = mkdtempSync(join(fixtureRoot, "gh-bin-"));
+  const responder = join(binDir, "gh.cjs");
+  writeFileSync(
+    responder,
+    `const path = process.argv[process.argv.length - 1];
+if (path === "repos/${allowedRepo}/rules/branches/main") {
+  process.stdout.write(JSON.stringify([{
+    type: "required_status_checks",
+    ruleset_source_type: "Repository",
+    ruleset_source: ${JSON.stringify(allowedRepo)},
+    parameters: { required_status_checks: [{ context: "ci / ci", integration_id: 15368 }] },
+  }]));
+  process.exit(0);
+}
+process.exit(1);\n`,
+  );
+  const gh = join(binDir, "gh");
+  writeFileSync(
+    gh,
+    `#!/bin/sh\nexec "${process.execPath}" "${responder}" "$@"\n`,
+  );
+  chmodSync(gh, 0o700);
+  return binDir;
+}
+
 test("pre-push lets feature branches push freely on hosted-merge-gate repos without running check, fetching, or acquiring locks", () => {
   const { work, clone } = makeRepo({
     "package.json": JSON.stringify({
@@ -253,18 +281,33 @@ test("pre-push lets feature branches push freely on hosted-merge-gate repos with
   git(work, "commit", "--quiet", "-m", "RRDPLAT-533: second");
   write(work, "package.json", "{}\n"); // dirty working tree & no check script
 
+  const baseEnv = cleanEnv();
+  const ghBin = makeFakeGhDir("buildproveship/buildproveship");
   const env = {
-    ...cleanEnv(),
+    ...baseEnv,
+    PATH: `${ghBin}:${baseEnv["PATH"] ?? ""}`,
     BPS_CHECK_LOCK_DIR: lockDir,
     BPS_PREPUSH_PASSED_FILE: recordFile,
   };
   for (const input of [wipPush, pushLine(work, "custom-branch-name")]) {
-    const result = runHook(work, "pre-push", { input, env });
+    const result = runHook(work, "pre-push", {
+      args: ["origin", "https://github.com/buildproveship/buildproveship.git"],
+      input,
+      env,
+    });
     assert.equal(result.status, 0, result.output);
     assert.doesNotMatch(result.output, /npm run/);
   }
   assert.equal(existsSync(lockDir), false);
   assert.equal(existsSync(recordFile), false);
+
+  // Pushing to an unverified/other remote URL does not skip local checks.
+  const otherRemote = runHook(work, "pre-push", {
+    args: ["mirror", "https://github.com/example/unprotected.git"],
+    input: pushLine(work, "custom-branch-name"),
+    env,
+  });
+  assert.notEqual(otherRemote.status, 0);
 
   // Configured package.json pre-push extensions fail loudly with an actionable migration message.
   const extRepo = makeRepo({
@@ -293,7 +336,35 @@ test("pre-push runs lock-free local check for consumers without hosted-merge-gat
     BPS_PREPUSH_PASSED_FILE: recordFile,
   };
 
-  git(work, "checkout", "--quiet", "-b", "feature/RRDPLAT-533-local-check");
+  git(work, "checkout", "--quiet", "-b", "feature/RRDPLAT-533-other", "main");
+  write(work, "other-branch.js", "export const o = 1;\n");
+  git(work, "add", ".");
+  git(work, "commit", "--quiet", "-m", "RRDPLAT-533: other branch");
+  const otherPush = pushLine(work, "feature/RRDPLAT-533-other");
+
+  git(
+    work,
+    "checkout",
+    "--quiet",
+    "-b",
+    "feature/RRDPLAT-533-local-check",
+    "main",
+  );
+  // Pushing a non-checked-out commit is rejected before running check.
+  const mismatch = runHook(work, "pre-push", { input: otherPush, env });
+  assert.notEqual(mismatch.status, 0);
+  assert.match(mismatch.output, /checked-out HEAD/);
+
+  // Dirty worktree is rejected before running check.
+  write(work, "dirty.js", "export const d = 1;\n");
+  const dirty = runHook(work, "pre-push", {
+    input: pushLine(work, "feature/RRDPLAT-533-local-check"),
+    env,
+  });
+  assert.notEqual(dirty.status, 0);
+  assert.match(dirty.output, /uncommitted changes/);
+  rmSync(join(work, "dirty.js"));
+
   const failed = runHook(work, "pre-push", {
     input: pushLine(work, "feature/RRDPLAT-533-local-check"),
     env,
@@ -312,14 +383,22 @@ test("pre-push runs lock-free local check for consumers without hosted-merge-gat
     0,
   );
 
-  // Clean passing push records HEAD without creating any cross-repo lock.
-  write(work, "check.js", "process.exit(0);\n");
+  // Clean passing push records HEAD, strips inherited GIT_* env, and never creates a cross-repo lock.
+  write(
+    work,
+    "check.js",
+    "if (process.env.GIT_DIR || process.env.GIT_INDEX_FILE) process.exit(2);\nprocess.exit(0);\n",
+  );
   git(work, "add", "check.js");
   git(work, "commit", "--quiet", "-m", "RRDPLAT-533: pass check");
   const passSha = git(work, "rev-parse", "HEAD");
   const passed = runHook(work, "pre-push", {
     input: pushLine(work, "feature/RRDPLAT-533-local-check"),
-    env,
+    env: {
+      ...env,
+      GIT_DIR: join(work, ".git"),
+      GIT_INDEX_FILE: join(work, ".git", "index"),
+    },
   });
   assert.equal(passed.status, 0, passed.output);
   assert.equal(existsSync(lockDir), false);

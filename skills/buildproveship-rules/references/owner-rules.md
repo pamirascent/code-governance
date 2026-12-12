@@ -66,12 +66,12 @@ These apply to every product and every agent. Product files add to them.
   strict isolation without `shamefully-hoist`, and `pnpm run check` (owner, RRDPLAT-509).
 - 2026-12-12: **Thin local git hooks + Cloud CI single source of truth (`RRDPLAT-533`):** Local `pre-commit` (< 3 s)
   runs cached Prettier (via `lint-staged`) + `gitleaks git --staged` only (zero ESLint, zero guardrails); `commit-msg`
-  checks the Jira key (< 50 ms); `pre-push` (< 2 s) blocks direct pushes to `main` and protects immutable release tags
-  only (zero local `check`/`check:push`, zero `git fetch`/rebase block, zero branch-age limit, zero dirty-tree block,
-  and zero `~/.cache/bps-check.lock` or `~/.cache/bps-prepush-passed` ceremony). `buildproveship-hooks run` is a direct
-  lock-free pass-through. GitHub Actions Cloud CI (`ci / ci`) + GitHub Branch Protection + recursive Copilot PR review
-  are the single source of truth for enforcement (replaces the 2026-12-11 Tier 1 local `check:push` gate and
-  `~/.cache/bps-check.lock` mutex).
+  checks the Jira key (< 50 ms); on repos with `hosted-merge-gate` verified on `main` (`ci / ci` + GitHub Branch
+  Protection + recursive Copilot PR review), `pre-push` (< 2 s) blocks direct pushes to `main` and protects immutable
+  release tags only (zero local `check`/`check:push`, zero `git fetch`/rebase block, zero branch-age limit, zero
+  dirty-tree block on branch pushes, and zero `~/.cache/bps-check.lock`). Non-hosted consumers without a verified
+  hosted gate still run lock-free local `check` on clean `HEAD` branch pushes until Cloud PR CI + branch protection
+  are enabled, and `buildproveship-hooks run` is a direct lock-free pass-through.
 
 - 2026-12-12: **Recursive Copilot PR review gate (`RRDPLAT-532`):** Every PR uses the recursive review loop in
   `skills/buildproveship-agent-standards/references/recursive-pr-review-gate.md` — push once after targeted local

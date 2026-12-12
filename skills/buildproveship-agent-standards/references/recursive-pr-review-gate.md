@@ -6,7 +6,7 @@ Standing delivery gate for every BuildProveShip repository (`RRDPLAT-530`, `RRDP
 
 1. **Isolated worktree & Jira branch:** Work only in an isolated worktree on a Jira-key branch (`feature/<KEY>-<n>-<slug>`, `bugfix/`, `hotfix/`) rebased onto latest `origin/main`. Never mutate another agent's checkout or push directly to `main`.
 2. **Targeted local verification before push (no repeated full suites):**
-   - Run targeted unit/lint checks for changed files first (once cleanly). Local `pre-commit` (< 3 s) runs cached Prettier + `gitleaks`, and `pre-push` (< 2 s) blocks pushes to `main` and protects immutable release tags — let GitHub Actions Cloud CI run full suites (`RRDPLAT-533`).
+   - Run targeted unit/lint checks for changed files first (once cleanly). Local `pre-commit` (< 3 s) runs cached Prettier + `gitleaks`, and `pre-push` stays < 2 s (blocks `main` + immutable release tags) on verified `hosted-merge-gate` repos while Cloud CI (`ci / ci`) runs full suites; non-hosted consumers still run lock-free local `check` on clean branch pushes (`RRDPLAT-533`).
 3. **Open 1 clean PR (draft + `do-not-merge`):** Link the Jira key in the title/body, summarize changes, name every added guard/test, and report exact commands run.
 4. **Recursive Copilot review loop (mandatory before merge):**
    - Request review from `copilot-pull-request-reviewer[bot]` (and wait for the review on the exact current PR head SHA using event/status checks, never a wasteful LLM polling loop).

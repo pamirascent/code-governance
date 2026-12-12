@@ -214,9 +214,9 @@ function readHostedPolicyFromManifest(pkg) {
  * `hosted-merge-gate` is still safe to inspect because `verifyMergeProof()` and `isHostedMergeGate()` separately
  * require GitHub's live branch protection / ruleset API on `main` to enforce that exact GitHub Actions check.
  * @param {string} root
- * @returns {{ context: string; trustedFromBase: boolean } | undefined}
+ * @returns {string | undefined}
  */
-function resolveHostedContextWithTrust(root) {
+function resolveHostedContext(root) {
   const hasOriginMain =
     capture("git", ["rev-parse", "--verify", "--quiet", "origin/main"], {
       cwd: root,
@@ -232,9 +232,7 @@ function resolveHostedContextWithTrust(root) {
           isRecord(parsed) ? parsed : undefined,
         );
         if (basePolicy.explicitNonHosted) return undefined;
-        if (basePolicy.context) {
-          return { context: basePolicy.context, trustedFromBase: true };
-        }
+        if (basePolicy.context) return basePolicy.context;
       } catch {
         // Fall through to local manifest check below.
       }
@@ -243,28 +241,28 @@ function resolveHostedContextWithTrust(root) {
   const localPolicy = readHostedPolicyFromManifest(
     readJsonObject(join(root, "package.json")),
   );
-  if (localPolicy.explicitNonHosted || !localPolicy.context) return undefined;
-  return { context: localPolicy.context, trustedFromBase: false };
+  return localPolicy.explicitNonHosted ? undefined : localPolicy.context;
 }
 
 /**
- * True when this repo uses the hosted merge gate (`ci / ci` + GitHub branch protection) and does not need to run
- * local `check` on branch pushes. Fast local-only lookup once `origin/main` configures `hosted-merge-gate`; during
- * bootstrap before `origin/main` opts in, verifies GitHub already enforces the configured check on `main`.
+ * True when this repo configures `hosted-merge-gate` AND GitHub currently enforces the configured GitHub Actions
+ * check on `main` for the actual push destination (`pushUrl` or `pushRemote`). Keeps local `check` active if the
+ * rule is disabled or when pushing to another remote.
  * @param {string} root
+ * @param {string} [pushRemote]
+ * @param {string} [pushUrl]
  * @returns {boolean}
  */
-export function isHostedMergeGate(root) {
-  const resolved = resolveHostedContextWithTrust(root);
-  if (!resolved) return false;
-  if (resolved.trustedFromBase) return true;
-  const url = capture("git", ["remote", "get-url", "origin"], {
-    cwd: root,
-  }).stdout.trim();
+export function isHostedMergeGate(root, pushRemote = "", pushUrl = "") {
+  const context = resolveHostedContext(root);
+  if (!context) return false;
+  const url =
+    pushUrl.trim() ||
+    capture("git", ["remote", "get-url", pushRemote || "origin"], {
+      cwd: root,
+    }).stdout.trim();
   const repository = githubRepository(url);
-  return repository
-    ? hasEnforcedHostedCheck(root, repository, resolved.context)
-    : false;
+  return repository ? hasEnforcedHostedCheck(root, repository, context) : false;
 }
 
 /**
@@ -278,7 +276,7 @@ export function isHostedMergeGate(root) {
  * @returns {{ ok: true; mode: "hosted"; context: string; sha: string } | { ok: true; mode: "local"; sha: string } | { ok: false; mode: "hosted" | "local"; context?: string; sha: string; reason: string }}
  */
 export function verifyMergeProof(root, sha, options = {}) {
-  const context = resolveHostedContextWithTrust(root)?.context;
+  const context = resolveHostedContext(root);
   if (context) {
     const url =
       options.url ??

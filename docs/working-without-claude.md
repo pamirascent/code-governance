@@ -24,8 +24,9 @@ session, a Claude "thread", a decision "card" or a Claude Remote Control session
 - **Check:** in a clean clone on a pnpm repo, `pnpm install --frozen-lockfile --ignore-scripts` (needs a GitHub Packages
   token for `@buildproveship` and `@pamirascent`; on Rahul's Mac pass `--store-dir /Volumes/A010/caches/pnpm-store`),
   then `pnpm run prepare`. Local `pre-commit` (< 3 s) runs cached Prettier + `gitleaks git --staged`, and `pre-push`
-  (< 2 s) blocks pushes to `main` and protects immutable release tags; run targeted checks locally and let Cloud CI
-  (`ci / ci`) run the full suite.
+  blocks pushes to `main` and protects immutable release tags (< 2 s on verified `hosted-merge-gate` repos; repos
+  without a verified hosted gate still run lock-free local `check` until Cloud PR CI + branch protection are enabled).
+  Run targeted checks locally on hosted-gate repos and let Cloud CI (`ci / ci`) run the full suite.
 - **Merge your own PR:** one branch per ticket (`feature/<KEY>-<n>-<name>`), draft PR with the `do-not-merge` label.
   After `buildproveship-hooks merge-proof` passes on the head commit (green Cloud CI `ci / ci` on `hosted-merge-gate`
   repos without requiring `~/.cache/bps-prepush-passed`, or local `pnpm run check` elsewhere):

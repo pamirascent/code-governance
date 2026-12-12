@@ -5,7 +5,7 @@ description: Enforces BuildProveShip code-quality, reuse, testing, CI-cost, and 
 
 # BuildProveShip code quality
 
-Encodes the 191 defects from the 18 Nov 2026 cross-repo review (`RR-*`, `TM-*`, `TDM-*`, `UPF-*`, `FUI-*`, `OBS-*`) and subsequent CI, security, and design-system findings. `buildproveship-guardrails` (from `@pamirascent/code-governance`) enforces the mechanical checks in Cloud CI (`pnpm run check`), while thin local hooks run cached Prettier + `gitleaks` (`pre-commit`) and `main`/tag safety (`pre-push`); the judgement rules below govern everything else.
+Encodes the 191 defects from the 18 Nov 2026 cross-repo review (`RR-*`, `TM-*`, `TDM-*`, `UPF-*`, `FUI-*`, `OBS-*`) and subsequent CI, security, and design-system findings. `buildproveship-guardrails` (from `@pamirascent/code-governance`) enforces the mechanical checks in Cloud CI (`pnpm run check`) on `hosted-merge-gate` repos (and in lock-free local `pre-push` `check` on non-hosted consumers until Cloud PR CI is enabled), while thin local hooks run cached Prettier + `gitleaks` (`pre-commit`) and `main`/tag safety (`pre-push`); the judgement rules below govern everything else.
 
 ## Guiding principles (owner, 1 Dec 2026, RRDSCRUM-929)
 

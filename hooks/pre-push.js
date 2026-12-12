@@ -4,7 +4,7 @@ import { isReleaseTag, newerReleaseTag, tagNameError } from "./branch-name.js";
 import { extensionCommands } from "./extend.js";
 import { isHostedMergeGate, recordPassed } from "./hosted-check.js";
 import { runScriptCommand } from "./package-manager.js";
-import { capture, reportTime, run } from "./run.js";
+import { capture, reportTime, run, withoutGitEnv } from "./run.js";
 
 const HOSTED_BUDGET_SECONDS = 2;
 const LOCAL_CHECK_BUDGET_SECONDS = 600;
@@ -16,13 +16,15 @@ const ZERO_SHA = /^0+$/;
  *   configured `buildproveship-hooks.pre-push` extension arrays, and protects immutable/ordered semver release tags on
  *   `origin/main`. Full lint, typecheck, guardrails, and tests run in GitHub Actions Cloud CI and are enforced by
  *   GitHub Branch Protection (RRDPLAT-533).
- * - On repos without `hosted-merge-gate`, still runs the lock-free local `check` script on non-deletion branch pushes
- *   until Cloud PR CI and required status checks are enabled.
+ * - On repos without a verified `hosted-merge-gate`, still runs the lock-free local `check` script on clean `HEAD`
+ *   branch pushes until Cloud PR CI and required status checks are enabled.
  * `refs` is what git writes to the hook's stdin: "<local ref> <local sha> <remote ref> <remote sha>" per line.
  * @param {string} root the repo root
  * @param {string} refs
+ * @param {string} [remote] the push remote name
+ * @param {string} [url] the push destination URL
  */
-export function prePush(root, refs) {
+export function prePush(root, refs, remote = "", url = "") {
   const startedAt = Date.now();
   const pushes = refs
     .split("\n")
@@ -126,24 +128,35 @@ export function prePush(root, refs) {
       remoteRef.startsWith("refs/heads/") && !ZERO_SHA.test(localSha),
   );
   let ranLocalCheck = false;
-  if (branchPushes.length > 0 && !isHostedMergeGate(root)) {
-    ranLocalCheck = true;
-    const check = runScriptCommand(root, "check");
-    const status = run(check.command, check.args, { cwd: root });
-    if (status !== 0) return status;
+  if (branchPushes.length > 0 && !isHostedMergeGate(root, remote, url)) {
     const dirty = capture("git", ["status", "--porcelain"], { cwd: root });
+    if (dirty.status !== 0 || dirty.stdout.trim()) {
+      console.error(
+        "pre-push: the working tree has uncommitted changes, so the local check would not test what you are pushing. Commit or stash them before pushing.",
+      );
+      return 1;
+    }
     const head = capture("git", ["rev-parse", "--verify", "HEAD^{commit}"], {
       cwd: root,
     });
     const headSha = head.stdout.trim();
     if (
-      dirty.status === 0 &&
-      !dirty.stdout.trim() &&
-      head.status === 0 &&
-      branchPushes.every(({ localSha }) => localSha === headSha)
+      head.status !== 0 ||
+      branchPushes.some(({ localSha }) => localSha !== headSha)
     ) {
-      recordPassed(headSha);
+      console.error(
+        "pre-push: you are pushing a commit other than checked-out HEAD, so the local check would test the wrong tree. Check out that branch or push HEAD.",
+      );
+      return 1;
     }
+    ranLocalCheck = true;
+    const check = runScriptCommand(root, "check");
+    const status = run(check.command, check.args, {
+      cwd: root,
+      env: withoutGitEnv(process.env),
+    });
+    if (status !== 0) return status;
+    recordPassed(headSha);
   }
 
   reportTime(

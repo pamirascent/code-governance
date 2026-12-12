@@ -1,7 +1,7 @@
 # What CI checks, and how to adopt it
 
 `buildproveship-guardrails` and the shared ESLint config ship in `@pamirascent/code-governance` (one source for every repo).
-Every repo runs them in GitHub Actions Cloud CI (`pnpm run check`) enforced by GitHub Branch Protection (`RRDPLAT-533`). Local hooks stay thin (`pre-commit`: cached Prettier + `gitleaks`; `pre-push`: block `main` + immutable release tags). Merge once the required Cloud CI check and Copilot PR review pass. Agents may merge their own PR then.
+Hosted repos run them in GitHub Actions Cloud CI (`pnpm run check`) enforced by GitHub Branch Protection (`RRDPLAT-533`), where local hooks stay thin (`pre-commit`: cached Prettier + `gitleaks`; `pre-push`: block `main` + immutable release tags); non-hosted repos still run lock-free local `check` on push until Cloud PR CI is enabled. Merge once the required Cloud CI check (or verified local check) and Copilot PR review pass. Agents may merge their own PR then.
 GitHub still blocks pushes to `main` and force pushes.
 
 ## Commands

@@ -90,7 +90,7 @@ non-major dev updates, one group for lint/format/typecheck tooling, security upd
 
 ## Local quality gates
 
-Local git hooks stay thin and fast (< 3 s `pre-commit`, < 2 s `pre-push`), while GitHub Actions Cloud CI and GitHub Branch Protection are the single source of truth for full lint, typecheck, guardrails, and test enforcement. One `prepare` line installs three [Husky](https://typicode.github.io/husky/) hooks, each a script in [`hooks/`](hooks):
+Local `pre-commit` stays thin (< 3 s), while `pre-push` is thin (< 2 s) on repos whose `hosted-merge-gate` Cloud CI check (`ci / ci`) is verified enforced by GitHub Branch Protection (and falls back to running the lock-free local `check` script on non-hosted consumers until Cloud PR CI + branch protection are enabled). GitHub Actions Cloud CI and GitHub Branch Protection are the target single source of truth for full lint, typecheck, guardrails, and test enforcement. One `prepare` line installs three [Husky](https://typicode.github.io/husky/) hooks, each a script in [`hooks/`](hooks):
 
 ```sh
 pnpm add --save-dev @pamirascent/code-governance
@@ -100,11 +100,11 @@ pnpm run prepare # runs prepare when ignore-scripts=true; commit the generated .
 
 `gitleaks` must be on the PATH (`brew install gitleaks`; in CI use [`install-gitleaks`](.github/actions/install-gitleaks)). `install` does nothing when `CI` or `HUSKY=0` is set. It refuses custom hooks or conflicting Husky files before changing Git configuration or hook contents. Integrate consumer hook behavior deliberately before adopting the shared hooks; fresh installs and recognized generated wrappers can be refreshed.
 
-| Hook         | Runs                                                                                                                                                                              | Budget |
-| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| `pre-commit` | lint-staged (cached Prettier on staged files only; a repo's own lint-staged config wins over [the shared one](hooks/lint-staged.config.js)), then `gitleaks git --staged`         | < 3 s  |
-| `commit-msg` | the subject must match `^[A-Z][A-Z0-9]+-\d+: ` (any Jira project key, for example `RRDPLAT-104: add hooks`), so the commit shows in the ticket's Development panel                | < 50ms |
-| `pre-push`   | blocks direct pushes to `main` and protects immutable release tags (valid semver format, cannot delete or move existing tags). Branch pushes and WIP commits push freely to PR CI | < 2 s  |
+| Hook         | Runs                                                                                                                                                                                                                                                                                                                                   | Budget                                   |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| `pre-commit` | lint-staged (cached Prettier on staged files only; a repo's own lint-staged config wins over [the shared one](hooks/lint-staged.config.js)), then `gitleaks git --staged`                                                                                                                                                              | < 3 s                                    |
+| `commit-msg` | the subject must match `^[A-Z][A-Z0-9]+-\d+: ` (any Jira project key, for example `RRDPLAT-104: add hooks`), so the commit shows in the ticket's Development panel                                                                                                                                                                     | < 50ms                                   |
+| `pre-push`   | blocks direct pushes to `main` and protects immutable release tags (valid semver format, cannot delete or move existing tags). Branch pushes stay < 2 s on verified `hosted-merge-gate` repos; repos without a verified `hosted-merge-gate` run the lock-free local `check` script on clean `HEAD` pushes until Cloud PR CI is enabled | < 2 s (hosted) / local `check` otherwise |
 
 A hook prints how long it took and warns when it is over budget; the warning never fails the push.
 
