@@ -135,7 +135,10 @@ jobs:
         run: |
           set -euo pipefail
           npm --version
-          npm publish "$RUNNER_TEMP"/package/*.tgz --registry https://registry.npmjs.org --access public --provenance
+          (
+            cd "$RUNNER_TEMP/package"
+            npm publish ./*.tgz --registry https://registry.npmjs.org --access public --provenance
+          )
           code="000"
           for attempt in 1 2 3 4 5; do
             code=$(curl -s -o /dev/null -w '%{http_code}' "https://registry.npmjs.org/@pamirascent%2Fcode-governance")
@@ -214,7 +217,10 @@ jobs:
         run: |
           set -euo pipefail
           npm --version
-          npm publish "$RUNNER_TEMP"/package/*.tgz --registry https://registry.npmjs.org --access public --provenance
+          (
+            cd "$RUNNER_TEMP/package"
+            npm publish ./*.tgz --registry https://registry.npmjs.org --access public --provenance
+          )
           code="000"
           for attempt in 1 2 3 4 5; do
             code=$(curl -s -o /dev/null -w '%{http_code}' "https://registry.npmjs.org/@pamirascent%2Fcode-governance")

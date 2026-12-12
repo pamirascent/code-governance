@@ -50,6 +50,7 @@ test("release.yml dual-publishes to GitHub Packages and OIDC-gated public npmjs.
   assert.match(npmStep.if ?? "", /vars\.ENABLE_NPMJS_PUBLISH\s*==\s*'true'/);
   assert.equal(npmStep.env?.NPM_CONFIG_USERCONFIG, "/dev/null");
   assert.equal(npmStep.env?.NODE_AUTH_TOKEN, "");
+  assert.match(npmStep.run ?? "", /cd "\$RUNNER_TEMP\/package"/);
   assert.match(npmStep.run ?? "", /--registry https:\/\/registry\.npmjs\.org/);
   assert.match(npmStep.run ?? "", /--access public/);
   assert.match(npmStep.run ?? "", /--provenance/);
