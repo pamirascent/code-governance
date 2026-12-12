@@ -20,8 +20,6 @@ const LONG_LIVED_PATTERN =
  */
 const TAG_PATTERN =
   "^(v|(@[a-z0-9-]+/)?[a-z0-9][a-z0-9.-]*@)[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?$";
-/** The oldest commit a branch may still carry that `main` does not have (short-lived branches). */
-export const MAX_BRANCH_AGE_DAYS = 7;
 
 /**
  * @param {string} name a branch name without `refs/heads/`
@@ -48,14 +46,6 @@ export function isLongLivedBranch(name) {
  */
 export function isReleaseTag(name) {
   return new RegExp(TAG_PATTERN).test(name);
-}
-
-/** @param {string} name */
-export function branchNameError(name) {
-  if (isLongLivedBranch(name)) {
-    return `"${name}" is a long-lived branch, and main is the only one (trunk-based development, RRDPLAT-190). Releases are tags on main (vX.Y.Z), environments deploy a tag, and unfinished work hides behind a feature flag. Work on feature/<KEY>-<number>-<short-name> and merge it into main.`;
-  }
-  return `branch "${name}" is not named after its Jira ticket. Use feature/<KEY>-<number>-<short-name>, for example feature/RRDSCRUM-99-demo (bugfix/ and hotfix/ also work). Rename it: git branch -m feature/<KEY>-<number>-<short-name>`;
 }
 
 /** @param {string} name */

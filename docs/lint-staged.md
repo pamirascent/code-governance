@@ -8,8 +8,8 @@ normal closest-config discovery while keeping the shared defaults at the root, c
 export { default } from "@pamirascent/code-governance/lint-staged";
 ```
 
-Use a package version that includes this export. The config runs ESLint and Prettier for staged code and
-Prettier for the other supported file types. It does not install those tools or generate consumer configs.
+Use a package version that includes this export. The config runs cached Prettier for staged code and supported
+other file types (< 3 s); type-aware ESLint and repo guardrails run in Cloud CI. It does not install those tools or generate consumer configs.
 The shared pre-commit caller remains unchanged: a root config enables normal lint-staged discovery, and
 lint-staged owns partial staging and restoration of unstaged edits.
 

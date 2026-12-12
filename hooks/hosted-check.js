@@ -1,12 +1,10 @@
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { runScriptCommand } from "./package-manager.js";
 import { capture } from "./run.js";
 
 const GITHUB_ACTIONS_APP = 15368;
 const LOOKUP_TIMEOUT_MS = 5000;
-const GATE_INPUTS = [".github/workflows", ".github/actions", ".husky"];
 
 /** @param {unknown} value @returns {value is Record<string, unknown>} */
 function isRecord(value) {
@@ -119,77 +117,12 @@ function hasEnforcedHostedCheck(root, repository, context) {
 }
 
 /**
- * A branch cannot grant itself the short path: the fetched main must opt in,
- * GitHub must enforce the named GitHub Actions check on main, and (unless
- * `push-policy` is `"hosted-merge-gate"`, where required CI + CODEOWNERS +
- * Cloud CI escalation enforce gate integrity server-side) workflow or hook
- * gate definitions must stay unchanged.
- * @param {string} root
- * @param {string} remote
- * @param {string} url
- * @param {string | undefined} quickScript
- */
-export function hostedPushCommand(root, remote, url, quickScript) {
-  if (remote !== "origin") return undefined;
-  const repository = githubRepository(url);
-  if (!repository) return undefined;
-  const trusted = capture("git", ["show", "origin/main:package.json"], {
-    cwd: root,
-  });
-  if (trusted.status !== 0) return undefined;
-  try {
-    /** @type {unknown} */
-    const pkg = JSON.parse(trusted.stdout);
-    if (!isRecord(pkg)) return undefined;
-    const hooks = pkg["buildproveship-hooks"];
-    const scripts = pkg["scripts"];
-    if (!isRecord(hooks) || !isRecord(scripts)) return undefined;
-    const rawContext = hooks["hosted-status-check"];
-    const trustedQuickScript = scripts["check:push"];
-    if (
-      typeof rawContext !== "string" ||
-      !rawContext.trim() ||
-      typeof trustedQuickScript !== "string" ||
-      !trustedQuickScript.trim()
-    )
-      return undefined;
-    const context = rawContext.trim();
-    const pushPolicy = hooks["push-policy"];
-    if (pushPolicy !== undefined && pushPolicy !== "hosted-merge-gate")
-      return undefined;
-    const isHostedMergeGate = pushPolicy === "hosted-merge-gate";
-    if (!isHostedMergeGate && trustedQuickScript !== quickScript)
-      return undefined;
-
-    // Direct hosted-status-check repos without hosted-merge-gate still fall back to full local check on gate edits.
-    // Hosted-merge-gate repos enforce workflow/hook integrity server-side via GitHub required checks,
-    // scoped CODEOWNERS, and Cloud CI full-suite auto-escalation, keeping pre-push on Tier 1 check:push.
-    if (!isHostedMergeGate) {
-      const gateUnchanged = capture(
-        "git",
-        ["diff", "--quiet", "origin/main...HEAD", "--", ...GATE_INPUTS],
-        { cwd: root },
-      );
-      if (gateUnchanged.status !== 0) return undefined;
-    }
-
-    if (!hasEnforcedHostedCheck(root, repository, context)) return undefined;
-
-    return trustedQuickScript === quickScript
-      ? runScriptCommand(root, "check:push", { silent: true })
-      : { command: "sh", args: ["-c", trustedQuickScript] };
-  } catch {
-    return undefined;
-  }
-}
-
-/**
  * Where pre-push records each commit that passed `npm run check` on this machine, one SHA per line. Repos without a
  * hosted merge gate require the PR head SHA here; `hosted-merge-gate` repos use green Cloud CI (`ci / ci`) on the PR
  * head SHA instead (RRDPLAT-530). `BPS_PREPUSH_PASSED_FILE` overrides the path (tests).
  * @returns {string}
  */
-export function passedRecordPath() {
+function passedRecordPath() {
   return (
     process.env["BPS_PREPUSH_PASSED_FILE"] ??
     join(homedir(), ".cache", "bps-prepush-passed")

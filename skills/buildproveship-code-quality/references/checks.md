@@ -1,7 +1,7 @@
 # What CI checks, and how to adopt it
 
 `buildproveship-guardrails` and the shared ESLint config ship in `@pamirascent/code-governance` (one source for every repo).
-Every repo runs them in the pre-push hook (`pnpm run check`), or in Cloud CI on `hosted-merge-gate` repos (owner CI decision, 1 Dec 2026, RRDPLAT-187; 3-tier Cloud CI, RRDPLAT-530). Merge once the required check has passed. Agents may merge their own PR then.
+Every repo runs them in GitHub Actions Cloud CI (`pnpm run check`) enforced by GitHub Branch Protection (`RRDPLAT-533`). Local hooks stay thin (`pre-commit`: cached Prettier + `gitleaks`; `pre-push`: block `main` + immutable release tags). Merge once the required Cloud CI check and Copilot PR review pass. Agents may merge their own PR then.
 GitHub still blocks pushes to `main` and force pushes.
 
 ## Commands
@@ -125,5 +125,5 @@ or compatibility code without a named consumer; search npm, the SDK, the framewo
 helper; import shared code from `@buildproveship/test-management`, TDM `dev-fixtures`, `@pamirascent/code-governance`,
 `@buildproveship/ui-web` or `@buildproveship/tokens`, never copy it; depend on published `^` versions only; never weaken
 a lint rule, test or guard to go green, and give every disable comment a reason; READMEs describe today's code.
-The check command is `<command>`; it runs `pnpm run check:guardrails`, which the pre-push check enforces.
+The check command is `<command>`; it runs `pnpm run check:guardrails` in Cloud CI.
 ```

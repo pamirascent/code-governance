@@ -1,6 +1,6 @@
 {
-  "version": "14.28.0",
-  "baseCommit": "7c36b1cc8f7b834714bfbc62a600fc4b56ab0c0b",
+  "version": "14.29.0",
+  "baseCommit": "b011daed3f454b16e9a9d64c046aa2529324a1b9",
   "classification": "routine",
-  "rationale": "RRDPLAT-532 deduplicates skill/ into canonical skills/, refactors buildproveship-code-quality for progressive disclosure, consolidates buildproveship-design-guardrails and curate-agent-lessons, adds cloud-platform and continuous-deployment domain rules, and ships the Production Specialized Agent skill packs, shared references, opt-in sync support, and skill validation tests without introducing new error-level consumer findings."
+  "rationale": "RRDPLAT-533: adopt industry-standard thin local git hooks (<3s pre-commit Prettier+gitleaks, <2s pre-push main+tag safety), retire ~/.cache/bps-check.lock, and add PR Cloud CI (pr.yml)."
 }

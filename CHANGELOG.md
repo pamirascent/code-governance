@@ -1,5 +1,14 @@
 # Changelog
 
+## 14.29.0 (2026-12-12)
+
+- RRDPLAT-533 replaces heavy custom local git hooks and the machine-wide `~/.cache/bps-check.lock` mutex with the industry-standard thin-hook + Cloud CI workflow:
+  - Simplifies `hooks/lint-staged.config.js` and `hooks/pre-commit.js` (< 3 s budget) to cached Prettier on staged files plus `gitleaks git --staged`, removing local ESLint and `buildproveship-guardrails --static` from `pre-commit`.
+  - Simplifies `hooks/pre-push.js` (< 2 s budget) to block direct pushes to `main` and protect immutable release tags (valid semver format, no delete/move), removing local `check`/`check:push` execution, `git fetch`/rebase blocking, branch-age limits, dirty-tree blocking, and `~/.cache/bps-prepush-passed` writes.
+  - Simplifies `hooks/commit-msg.js` to the lightweight Jira key subject check (< 50 ms).
+  - Retires the `~/.cache/bps-check.lock` mutex and FIFO queue across `hooks/check-lock.js` (lock-free pass-through), `hooks/cli.js`, `guardrails/cli.js`, `hooks/lint.js`, and `hooks/verify-clean.js`.
+  - Adds `.github/workflows/pr.yml` (`ci / ci`) for `pamirascent/code-governance` and updates templates, skills (`buildproveship-rules`, `buildproveship-code-quality`, `buildproveship-agent-standards`), docs, and hook tests (`test/hooks.test.js`, `test/check-lock.test.js`, `test/commit-msg.test.js`, `test/lint-staged-ignored.test.js`, `test/lint-staged-package.test.js`, `test/hosted-check.test.js`).
+
 ## 14.28.0 (2026-12-12)
 
 - RRDPLAT-532 audits cross-repo agent skills against Google Gemini API & Antigravity best practices and establishes `skills/` as the single canonical skill library in `@pamirascent/code-governance`:
