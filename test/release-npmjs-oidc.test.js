@@ -69,5 +69,9 @@ test("release.yml dual-publishes to GitHub Packages and OIDC-gated public npmjs.
   const backfill = workflow.jobs?.backfill_npmjs;
   assert.ok(backfill, "backfill_npmjs job must exist");
   assert.equal(backfill.permissions?.["id-token"], "write");
+  assert.equal(backfill.permissions?.attestations, "read");
   assert.match(backfill.if ?? "", /inputs\.backfill_npmjs_tag/);
+  const backfillText = JSON.stringify(backfill);
+  assert.match(backfillText, /gh attestation verify/);
+  assert.match(backfillText, /@pamirascent\/code-governance/);
 });

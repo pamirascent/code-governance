@@ -77,6 +77,11 @@ test("Dev Container templates and repo devcontainer.json are valid and portable"
     repoDc.postCreateCommand ?? "",
     /pnpm install --frozen-lockfile --ignore-scripts/,
   );
+  assert.match(repoDc.postCreateCommand ?? "", /NODE_AUTH_TOKEN/);
+  assert.equal(
+    repoDc.containerEnv?.NODE_AUTH_TOKEN,
+    "${localEnv:NODE_AUTH_TOKEN}",
+  );
   assert.equal(repoDc.remoteEnv?.TMPDIR, "/tmp");
 
   for (const name of [
