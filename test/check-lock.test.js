@@ -716,12 +716,20 @@ test("light-tier CLI runs and changed-file lint do not block behind a held heavy
 test("light tier uses its own bounded slot pool (default 3, configurable via BPS_CHECK_LOCK_LIGHT_SLOTS)", async () => {
   const dir = join(root, "light-pool");
   const activeLog = join(root, "light-pool.log");
-  const script = `import { appendFileSync } from "node:fs";
+  const releaseFile = join(root, "light-pool-release");
+  const script = `import { appendFileSync, existsSync } from "node:fs";
 import { withCheckLockAsync } from ${JSON.stringify(LOCK_MODULE)};
 const holdMs = Number(process.env.HOLD_MS ?? "400");
 const code = await withCheckLockAsync(process.env.LOCK_LABEL ?? "light", async () => {
   appendFileSync(${JSON.stringify(activeLog)}, "start:" + process.env.LOCK_LABEL + "\\n");
-  await new Promise((resolve) => setTimeout(resolve, holdMs));
+  if (process.env.RELEASE_FILE) {
+    const deadline = Date.now() + 15_000;
+    while (!existsSync(process.env.RELEASE_FILE) && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+  } else {
+    await new Promise((resolve) => setTimeout(resolve, holdMs));
+  }
   appendFileSync(${JSON.stringify(activeLog)}, "end:" + process.env.LOCK_LABEL + "\\n");
   return 0;
 }, { tier: "light" });
@@ -738,11 +746,20 @@ process.exit(code);`;
     });
 
   // Default 3 light slots allow 3 concurrent runs before any finishes.
-  const trio = await Promise.all([
-    runLight("l1"),
-    runLight("l2"),
-    runLight("l3"),
-  ]);
+  const p1 = runLight("l1", { RELEASE_FILE: releaseFile });
+  const p2 = runLight("l2", { RELEASE_FILE: releaseFile });
+  const p3 = runLight("l3", { RELEASE_FILE: releaseFile });
+  await waitFor(
+    () =>
+      existsSync(activeLog) &&
+      readFileSync(activeLog, "utf8")
+        .trim()
+        .split("\n")
+        .filter((l) => l.startsWith("start:")).length === 3,
+    15_000,
+  );
+  writeFileSync(releaseFile, "go");
+  const trio = await Promise.all([p1, p2, p3]);
   assert.deepEqual(
     trio.map((r) => r.code),
     [0, 0, 0],
