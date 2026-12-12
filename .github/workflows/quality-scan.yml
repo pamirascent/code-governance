@@ -1,0 +1,261 @@
+# Reusable BuildProveShip quality scan. Callers pin `code-governance-ref` to a
+# full 40-character commit SHA. See README "Quality scan workflow".
+name: Quality scan
+
+on:
+  workflow_call:
+    inputs:
+      enforce:
+        description: Fail the job on failed/incomplete engines or findings at or above fail-on-severity. Default is advisory.
+        type: boolean
+        default: false
+      node-version:
+        type: string
+        default: 22.23.4
+      scanners:
+        description: "Comma list of eslint, prettier, gitleaks, osv, trivy, semgrep, jscpd, ruff, mypy, pmd, checkstyle, spotbugs, detekt, ktlint, swiftlint, swiftlint-analyze, shellcheck, shfmt, actionlint, zizmor, hadolint, tflint, yamllint, markdownlint, or all (applicable engines only)."
+        type: string
+        default: all
+      code-governance-ref:
+        description: Full 40-character commit SHA of pamirascent/code-governance to run.
+        type: string
+        required: true
+      fail-on-severity:
+        description: "Enforce threshold: info, low, medium, high or critical."
+        type: string
+        default: high
+      osv-mode:
+        description: "online (default; package names, versions and ecosystems are sent to the OSV API), offline (not provisioned, OSV is skipped) or off."
+        type: string
+        default: online
+      baseline-path:
+        description: Optional repo-relative path of a previous report.json for the new-vs-baseline split.
+        type: string
+        default: ""
+      base-ref:
+        description: "Baseline ref for new-code measures on pushes (pull requests use their base SHA). Empty: new-code measures are unknown on pushes."
+        type: string
+        default: ""
+      coverage-report:
+        description: "Optional repo-relative path of an Istanbul coverage-final.json produced by the caller; the scan never runs tests. Empty: coverage is unknown."
+        type: string
+        default: ""
+      eslint-tsconfig:
+        description: 'Optional opt-in for type-aware ESLint (strict-type-checked, stylistic-type-checked): repo-relative path of a tracked tsconfig .json (no "..", extends only tracked files, never node_modules). Dependencies are not installed, so unresolved imports make ESLint incomplete (type-info-partial). Empty: syntax-only rules, unchanged.'
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CQ_REF: ${{ inputs.code-governance-ref }}
+      CQ_SCANNERS: ${{ inputs.scanners }}
+      CQ_ENFORCE: ${{ inputs.enforce }}
+      CQ_FAIL_ON: ${{ inputs.fail-on-severity }}
+      CQ_BASELINE: ${{ inputs.baseline-path }}
+      CQ_OSV_MODE: ${{ inputs.osv-mode }}
+      CQ_BASE_REF: ${{ inputs.base-ref }}
+      CQ_COVERAGE: ${{ inputs.coverage-report }}
+      CQ_ESLINT_TSCONFIG: ${{ inputs.eslint-tsconfig }}
+    steps:
+      - name: Require a full-SHA code-governance-ref
+        run: |
+          if ! [[ "$CQ_REF" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "code-governance-ref must be a full 40-character commit SHA" >&2
+            exit 2
+          fi
+      - name: Check out the commit under test
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Full history: the committed-snapshot scanners reject shallow repositories.
+          fetch-depth: 0
+      - name: Check out the scanner tooling
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: pamirascent/code-governance
+          ref: ${{ inputs.code-governance-ref }}
+          path: .quality-tool
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ inputs.node-version }}
+          package-manager-cache: false
+      - name: Enable pnpm
+        run: corepack enable
+      # Cache public npmjs packages from pnpm-lock.yaml only (no npm cache leaking private packages).
+      - name: Cache pnpm store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.local/share/pnpm/store
+          key: cq-pnpm-store-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.quality-tool/pnpm-lock.yaml') }}
+      # Shared by every JVM engine (Java: PMD, Checkstyle). The scan resolves
+      # `java` from JAVA_HOME (src/java-runtime.ts); add JVM engines here, not a second JDK step.
+      - id: jvm
+        name: Check for JVM files
+        run: |
+          py_ver="$(python3 -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}")')"
+          echo "python=$py_ver" >> "$GITHUB_OUTPUT"
+          if [ -n "$(git ls-files '*.swift' | head -n 1)" ]; then
+            echo "swift=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "swift=false" >> "$GITHUB_OUTPUT"
+          fi
+          list=",$(printf '%s' "$CQ_SCANNERS" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]'),"
+          case "$list" in
+            *,all,*|,,|*,pmd,*|*,checkstyle,*|*,spotbugs,*|*,detekt,*|*,ktlint,*) ;;
+            *) echo "needed=false" >> "$GITHUB_OUTPUT"; exit 0 ;;
+          esac
+          if [ -n "$(git ls-files '*.java' '*.kt' '*.kts' | head -n 1)" ]; then
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Set up JDK for JVM engines
+        if: steps.jvm.outputs.needed == 'true'
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Build the scanner tooling
+        working-directory: .quality-tool
+        run: |
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm run build
+      # gitleaks and jscpd read committed snapshots, which refuse Git older than
+      # 2.47 (README Requirements). Runner images can ship older Git, so build a
+      # pinned release from its sha256-verified source tarball and point the scan at it.
+      - name: Cache pinned Git (2.56.1)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/code-quality/git-2.56.1
+          key: cq-git-${{ runner.os }}-${{ runner.arch }}-2.56.1
+      - name: Provision pinned Git (sha256-verified)
+        env:
+          GIT_VERSION: "2.56.1"
+          GIT_SHA256: f0b0bf89264b9bd2e1c640363e7529643989da76281600473c50745cd34a607f
+        run: |
+          set -euo pipefail
+          prefix="$HOME/.cache/code-quality/git-2.56.1"
+          if [ ! -x "$prefix/bin/git" ]; then
+            curl --proto '=https' --tlsv1.2 -fsSL --retry 3 -o "$RUNNER_TEMP/git.tar.xz" \
+              "https://www.kernel.org/pub/software/scm/git/git-${GIT_VERSION}.tar.xz"
+            echo "${GIT_SHA256}  $RUNNER_TEMP/git.tar.xz" | sha256sum -c -
+            mkdir -p "$RUNNER_TEMP/git-src" "$prefix"
+            tar -xJf "$RUNNER_TEMP/git.tar.xz" -C "$RUNNER_TEMP/git-src" --strip-components=1
+            make -C "$RUNNER_TEMP/git-src" -j"$(nproc)" prefix="$prefix" \
+              NO_CURL=1 NO_EXPAT=1 NO_GETTEXT=1 NO_TCLTK=1 NO_PERL=1 NO_PYTHON=1 NO_OPENSSL=1 install
+          fi
+          "$prefix/bin/git" --version
+          echo "CODE_QUALITY_GIT_EXECUTABLE=$prefix/bin/git" >> "$GITHUB_ENV"
+      # detekt and ktlint are JVM jars. ubuntu-latest ships Temurin (JAVA_HOME);
+      # the scan finds it itself and reports the Kotlin engines `skipped` with a
+      # reason when no runtime exists, so no third-party action is needed.
+      # SwiftLint is the official static Linux binary (no Swift toolchain, no
+      # macOS runner). `--repo` makes the install download it only when the
+      # checkout has tracked .swift files, so other repositories pay nothing.
+      - id: engines-cache
+        name: Cache pinned engines
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/code-quality/engines
+          key: cq-engines-${{ runner.os }}-${{ runner.arch }}-${{ inputs.code-governance-ref }}-${{ inputs.scanners }}-${{ steps.jvm.outputs.swift }}
+      - name: Install pinned engines (sha256-verified)
+        run: |
+          cache_dir="$HOME/.cache/code-quality/engines"
+          target_dir="$RUNNER_TEMP/engines"
+          if [ -f "$cache_dir/install.json" ] && node -e 'const fs = require("fs"); const j = JSON.parse(fs.readFileSync(process.argv[1], "utf8")); process.exit(Object.keys(j.errors || {}).length === 0 ? 0 : 1);' "$cache_dir/install.json"; then
+            cp -a "$cache_dir" "$target_dir"
+            exit 0
+          fi
+          rm -rf "$target_dir" "$cache_dir"
+          mkdir -p "$target_dir"
+          node .quality-tool/dist/src/quality-scan-cli.js install --dir "$target_dir" --scanners "$CQ_SCANNERS" --repo "$GITHUB_WORKSPACE"
+          if [ -f "$target_dir/install.json" ] && node -e 'const fs = require("fs"); const j = JSON.parse(fs.readFileSync(process.argv[1], "utf8")); process.exit(Object.keys(j.errors || {}).length === 0 ? 0 : 1);' "$target_dir/install.json"; then
+            mkdir -p "$(dirname "$cache_dir")"
+            cp -a "$target_dir" "$cache_dir"
+          fi
+      - name: Cache pinned Semgrep venv
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/code-quality/semgrep
+          key: cq-semgrep-${{ runner.os }}-${{ runner.arch }}-py${{ steps.jvm.outputs.python }}-${{ hashFiles('.quality-tool/scanners/semgrep-requirements.txt') }}
+      - name: Install pinned Semgrep (hash-locked)
+        id: semgrep
+        run: |
+          list=",$(printf '%s' "$CQ_SCANNERS" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]'),"
+          case "$list" in *,semgrep,*|*,all,*|,,) ;; *) exit 0 ;; esac
+          venv="$HOME/.cache/code-quality/semgrep"
+          if [ -x "$venv/bin/semgrep" ]; then
+            echo "bin=$venv/bin/semgrep" >> "$GITHUB_OUTPUT"
+          elif python3 -m venv "$venv" \
+            && "$venv/bin/pip" install --quiet --require-hashes --only-binary=:all: --no-deps \
+              -r .quality-tool/scanners/semgrep-requirements.txt; then
+            echo "bin=$venv/bin/semgrep" >> "$GITHUB_OUTPUT"
+          else
+            echo "error=hash-locked semgrep install failed" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Cache pinned yamllint venv
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/code-quality/yamllint
+          key: cq-yamllint-${{ runner.os }}-${{ runner.arch }}-py${{ steps.jvm.outputs.python }}-${{ hashFiles('.quality-tool/scanners/yamllint-requirements.txt') }}
+      - name: Install pinned yamllint (hash-locked)
+        id: yamllint
+        run: |
+          list=",$(printf '%s' "$CQ_SCANNERS" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]'),"
+          case "$list" in *,yamllint,*|*,all,*|,,) ;; *) exit 0 ;; esac
+          venv="$HOME/.cache/code-quality/yamllint"
+          if [ -x "$venv/bin/yamllint" ]; then
+            echo "bin=$venv/bin/yamllint" >> "$GITHUB_OUTPUT"
+          elif python3 -m venv "$venv" \
+            && "$venv/bin/pip" install --quiet --require-hashes --only-binary=:all: --no-deps \
+              -r .quality-tool/scanners/yamllint-requirements.txt; then
+            echo "bin=$venv/bin/yamllint" >> "$GITHUB_OUTPUT"
+          else
+            echo "error=hash-locked yamllint install failed" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Run scans
+        run: |
+          args=(run --repo "$GITHUB_WORKSPACE" --out "$RUNNER_TEMP/quality-scan"
+            --tools-dir "$RUNNER_TEMP/engines" --scanners "$CQ_SCANNERS"
+            --enforce "$CQ_ENFORCE" --fail-on-severity "$CQ_FAIL_ON"
+            --rules "$GITHUB_WORKSPACE/.quality-tool/rules/semgrep"
+            --osv-mode "$CQ_OSV_MODE" --code-quality-ref "$CQ_REF")
+          if [ -n "$SEMGREP_BIN" ]; then args+=(--semgrep "$SEMGREP_BIN"); fi
+          if [ -n "$SEMGREP_ERROR" ]; then args+=(--semgrep-error "$SEMGREP_ERROR"); fi
+          if [ -n "$YAMLLINT_BIN" ]; then args+=(--yamllint "$YAMLLINT_BIN"); fi
+          if [ -n "$YAMLLINT_ERROR" ]; then args+=(--yamllint-error "$YAMLLINT_ERROR"); fi
+          # markdownlint-cli2 comes from the pnpm-lock.yaml (integrity-checked) install above.
+          args+=(--markdownlint-cli2 "$GITHUB_WORKSPACE/.quality-tool/node_modules/markdownlint-cli2/markdownlint-cli2-bin.mjs")
+          if [ -n "$CQ_BASELINE" ]; then args+=(--baseline "$CQ_BASELINE"); fi
+          if [ -n "$CQ_BASE_REF" ]; then args+=(--base-ref "$CQ_BASE_REF"); fi
+          if [ -n "$CQ_COVERAGE" ]; then
+            case "$CQ_COVERAGE" in
+              /*) echo "invalid input: coverage-path must be repository-relative" >&2; exit 2 ;;
+            esac
+            case "/$CQ_COVERAGE/" in
+              */../*) echo "invalid input: coverage-path must stay within repository" >&2; exit 2 ;;
+            esac
+            args+=(--coverage "$GITHUB_WORKSPACE/$CQ_COVERAGE")
+          fi
+          if [ -n "$CQ_ESLINT_TSCONFIG" ]; then args+=(--eslint-tsconfig "$CQ_ESLINT_TSCONFIG"); fi
+          node .quality-tool/dist/src/quality-scan-cli.js "${args[@]}"
+        env:
+          SEMGREP_BIN: ${{ steps.semgrep.outputs.bin }}
+          SEMGREP_ERROR: ${{ steps.semgrep.outputs.error }}
+          YAMLLINT_BIN: ${{ steps.yamllint.outputs.bin }}
+          YAMLLINT_ERROR: ${{ steps.yamllint.outputs.error }}
+      - name: Upload report and envelopes
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: code-quality-results
+          path: ${{ runner.temp }}/quality-scan
+          retention-days: 90
+          if-no-files-found: warn

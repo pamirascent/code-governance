@@ -1,6 +1,6 @@
 {
-  "version": "14.26.0",
-  "baseCommit": "045998e23d7b2650a0b1c5c7a528fd3f4cb17b4f",
+  "version": "14.27.0",
+  "baseCommit": "ee82b2f850fa06ee4108f9655acc9aeb8cdace90",
   "classification": "routine",
-  "rationale": "RRDPLAT-530 removes the GATE_INPUTS local full-suite fallback for hosted-merge-gate repositories in hooks/hosted-check.js so workflow, action, and hook changes stay on fast Tier 1 check:push while server-side required checks and scoped CODEOWNERS enforce gate integrity."
+  "rationale": "RRDPLAT-178: consolidate code-quality rules, gates, scanner pins, reusable quality-scan.yml workflow, and TypeScript scanner engine/CLI into pamirascent/code-governance as the single source of truth."
 }

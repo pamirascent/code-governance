@@ -1,5 +1,12 @@
 # Changelog
 
+## 14.27.0 (2026-12-12)
+
+- RRDPLAT-178 consolidates `noisegatemusicstudio/code-quality` into `pamirascent/code-governance` as the single source of truth:
+  - Migrates the 7 custom Semgrep rules (`rules/semgrep/`), default gate (`gates/default.json`), hash-locked Semgrep and yamllint requirements (`scanners/`), scanner documentation (`docs/eslint-adapter.md`, `docs/language-profiles.md`, `docs/scanner-licensing.md`, `docs/semgrep-partial-parsing.md`), `quality.ignore`, `quality-exceptions.json`, and the TypeScript scanner engine/CLI and test suite (`src/`, `tests/`, compiled via `tsconfig.scanner.json` into `dist/`).
+  - Adds the canonical reusable `.github/workflows/quality-scan.yml` workflow pinned via `code-governance-ref`, incorporating the `#64` cache-correctness fixes (no npm cache leaking private packages, normalized whitespace-stripped scanner-list matching, zero-error `install.json` cache validation, Python-versioned Semgrep/yamllint venv cache keys, and public pnpm store caching) while preserving the `code-quality-results` artifact contract.
+  - Exposes the scanner/import modules and `./ignore` subpath in `package.json` exports and aligns ESLint (`10.15.0`), `typescript-eslint` (`8.73.0`), and Prettier (`3.10.1`) pins. Guard: `test/quality-scan-workflow.test.js`, `test/package.test.js`, `dist/tests/*.test.js`.
+
 ## 14.26.0 (2026-12-12)
 
 - RRDPLAT-530 keeps `hosted-merge-gate` repositories on fast Tier 1 `check:push` in `hooks/hosted-check.js` even when `.github/workflows/`, `.github/actions/`, or `.husky/` change (relying on server-side required `ci / ci`, Cloud CI full-suite auto-escalation, and scoped `.github/CODEOWNERS`), while preserving the `GATE_INPUTS` local full-suite fallback for direct `hosted-status-check` repositories without `"push-policy": "hosted-merge-gate"`, and records the rule in `skill/buildproveship-rules/references/owner-rules.md`. Guard: `test/hosted-check.test.js`.

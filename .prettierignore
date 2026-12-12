@@ -1,3 +1,10 @@
 test/fixtures/
 types/
+dist/
+.fixtures/
 pnpm-lock.yaml
+/src/osv-schema-v1.9.2.json
+tests/fixtures/
+tests/kotlinsamples/
+tests/swiftsamples/
+tests/python-samples/
