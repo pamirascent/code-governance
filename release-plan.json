@@ -1,6 +1,6 @@
 {
-  "version": "14.31.1",
-  "baseCommit": "4af3930c1d2b1bd88f5cad7427bb3f1044741012",
+  "version": "14.31.2",
+  "baseCommit": "a65f61c2d6bf28623c882a5c5dda55d81a0e1b44",
   "classification": "routine",
-  "rationale": "RRDPLAT-567 verifies backfilled npm artifacts against the main workflow ref and exact tagged commit, preserving the latest dist-tag."
+  "rationale": "RRDPLAT-567 isolates npm Trusted Publishing from token configuration and surfaces OIDC exchange diagnostics for releases and backfills."
 }
