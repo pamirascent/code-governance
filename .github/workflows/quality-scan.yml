@@ -235,7 +235,15 @@ jobs:
           args+=(--markdownlint-cli2 "$GITHUB_WORKSPACE/.quality-tool/node_modules/markdownlint-cli2/markdownlint-cli2-bin.mjs")
           if [ -n "$CQ_BASELINE" ]; then args+=(--baseline "$CQ_BASELINE"); fi
           if [ -n "$CQ_BASE_REF" ]; then args+=(--base-ref "$CQ_BASE_REF"); fi
-          if [ -n "$CQ_COVERAGE" ]; then args+=(--coverage "$GITHUB_WORKSPACE/$CQ_COVERAGE"); fi
+          if [ -n "$CQ_COVERAGE" ]; then
+            case "$CQ_COVERAGE" in
+              /*) echo "invalid input: coverage-path must be repository-relative" >&2; exit 2 ;;
+            esac
+            case "/$CQ_COVERAGE/" in
+              */../*) echo "invalid input: coverage-path must stay within repository" >&2; exit 2 ;;
+            esac
+            args+=(--coverage "$GITHUB_WORKSPACE/$CQ_COVERAGE")
+          fi
           if [ -n "$CQ_ESLINT_TSCONFIG" ]; then args+=(--eslint-tsconfig "$CQ_ESLINT_TSCONFIG"); fi
           node .quality-tool/dist/src/quality-scan-cli.js "${args[@]}"
         env:

@@ -86,6 +86,7 @@ import {
   yamllintAdapter,
 } from "./lint-adapters.js";
 import { isBinaryContent } from "./binary-content.js";
+import { systemGit } from "./system-git.js";
 import { adapterLimits, runAdapter } from "./scanner-adapter.js";
 import {
   externalPins,
@@ -250,8 +251,16 @@ async function executableMatches(
 }
 
 /** Committed (tracked) paths of a checkout, sorted for deterministic bounding. */
-export async function trackedPaths(repo: string): Promise<string[]> {
-  const { stdout } = await exec("git", ["-C", repo, "ls-files", "-z"], {
+export async function trackedPaths(
+  repo: string,
+  gitExecutable?: string,
+): Promise<string[]> {
+  const git =
+    gitExecutable ??
+    (process.env.CODE_QUALITY_GIT_EXECUTABLE !== undefined
+      ? systemGit(process.platform, process.env.CODE_QUALITY_GIT_EXECUTABLE)
+      : "git");
+  const { stdout } = await exec(git, ["-C", repo, "ls-files", "-z"], {
     maxBuffer: 64 * 1024 * 1024,
     encoding: "buffer",
   });
@@ -1418,7 +1427,7 @@ export async function runEngines(options: RunOptions): Promise<EngineResult[]> {
   const snapshotEngines = (["gitleaks", "jscpd"] as const).filter(todo);
   if (snapshotEngines.length) {
     try {
-      const { stdout } = await exec("git", [
+      const { stdout } = await exec(options.gitExecutable, [
         "-C",
         options.repo,
         "rev-parse",

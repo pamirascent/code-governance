@@ -5,15 +5,17 @@ Evidence: synthetic
 Scope: Proves the pinned-asset install refusal, bounded file reading, slot-to-result mapping and the reusable workflow's static policy (read-only permissions, SHA-pinned actions, no secrets) using temp directories, fake downloads and the workflow text; runs no scanner engine and downloads nothing.
 */
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
 import {
   access,
   mkdtemp,
   mkdir,
+  readFile,
   rm,
   symlink,
   writeFile,
 } from "node:fs/promises";
-import { readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -32,6 +34,7 @@ import {
   scopeFromEnvironment,
   withParseFailures,
 } from "../src/quality-scan-run.js";
+import { systemGit } from "../src/system-git.js";
 import { isIacCandidate } from "../src/trivy-adapter.js";
 import {
   externalPins,
@@ -450,4 +453,107 @@ await test("semgrep partial parses are named with their own wording and failed r
     withParseFailures(failed, { parseFailures: ["x.ts"], truncated: false }),
     failed,
   );
+});
+
+await test("CLI install creates --dir when selected engines require no external install", async () => {
+  const dir = join(
+    tmpdir(),
+    `cg-install-empty-${String(process.pid)}-${String(Date.now())}`,
+  );
+  try {
+    const cli = join(import.meta.dirname, "..", "src", "quality-scan-cli.js");
+    const result = spawnSync(
+      process.execPath,
+      [cli, "install", "--dir", dir, "--scanners", "eslint"],
+      { encoding: "utf8" },
+    );
+    assert.equal(result.status, 0, result.stderr);
+    const manifest = JSON.parse(
+      await readFile(join(dir, "install.json"), "utf8"),
+    ) as { tools: Record<string, string>; errors: Record<string, string> };
+    assert.deepEqual(manifest, { tools: {}, errors: {} });
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+await test("CLI run rejects repo-escaping baseline/exceptions paths and relative CODE_QUALITY_GIT_EXECUTABLE", () => {
+  const git = systemGit(
+    process.platform,
+    process.env.CODE_QUALITY_GIT_EXECUTABLE,
+  );
+  const repo = mkdtempSync(join(tmpdir(), "cg-cli-guards-"));
+  const out = join(repo, "out");
+  try {
+    assert.equal(
+      spawnSync(git, ["init", "-q", repo], { encoding: "utf8" }).status,
+      0,
+    );
+    assert.equal(
+      spawnSync(
+        git,
+        ["-C", repo, "config", "user.email", "ci@example.invalid"],
+        { encoding: "utf8" },
+      ).status,
+      0,
+    );
+    assert.equal(
+      spawnSync(git, ["-C", repo, "config", "user.name", "CI"], {
+        encoding: "utf8",
+      }).status,
+      0,
+    );
+    assert.equal(
+      spawnSync(
+        git,
+        ["-C", repo, "commit", "--allow-empty", "-q", "-m", "init"],
+        { encoding: "utf8" },
+      ).status,
+      0,
+    );
+    const cli = join(import.meta.dirname, "..", "src", "quality-scan-cli.js");
+    const baseEnv = {
+      PATH: process.env.PATH ?? "",
+      CODE_QUALITY_GIT_EXECUTABLE: git,
+    };
+    for (const args of [
+      ["--baseline", "../escape.json"],
+      ["--baseline", "/etc/hosts"],
+      ["--exceptions", "../escape.json"],
+      ["--exceptions", "/etc/hosts"],
+    ]) {
+      const res = spawnSync(
+        process.execPath,
+        [
+          cli,
+          "run",
+          "--repo",
+          repo,
+          "--out",
+          out,
+          "--scanners",
+          "eslint",
+          ...args,
+        ],
+        { encoding: "utf8", env: baseEnv },
+      );
+      assert.equal(res.status, 2, args.join(" "));
+      assert.match(res.stderr, /must stay within repository/);
+    }
+    const badGit = spawnSync(
+      process.execPath,
+      [cli, "run", "--repo", repo, "--out", out, "--scanners", "eslint"],
+      {
+        encoding: "utf8",
+        env: {
+          PATH: process.env.PATH ?? "",
+          CODE_QUALITY_GIT_EXECUTABLE: "bin/git",
+        },
+      },
+    );
+    assert.equal(badGit.status, 2);
+    assert.match(badGit.stderr, /CODE_QUALITY_GIT_EXECUTABLE/);
+  } finally {
+    rmSync(repo, { recursive: true, force: true });
+  }
 });

@@ -1,5 +1,5 @@
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import {
@@ -20,6 +20,7 @@ import {
   type LocalIdentityFlags,
 } from "./quality-manifest.js";
 import { detectLanguages } from "./language-detection.js";
+import { systemGit } from "./system-git.js";
 import { resolveJava } from "./java-runtime.js";
 import { tsconfigPathProblem } from "./eslint-tsconfig.js";
 import { loadGate, decideWithGate, gateMeasuresFrom } from "./quality-gate.js";
@@ -51,6 +52,21 @@ async function readIfPresent(path: string): Promise<string | undefined> {
 function option(args: string[], name: string): string | undefined {
   const index = args.indexOf(`--${name}`);
   return index >= 0 ? args[index + 1] : undefined;
+}
+
+function resolveRepoPath(repo: string, candidate: string): string | undefined {
+  if (!candidate || candidate.includes("\0") || isAbsolute(candidate))
+    return undefined;
+  const target = resolve(repo, candidate);
+  const rel = relative(repo, target);
+  if (
+    rel === "" ||
+    rel === ".." ||
+    rel.startsWith(`..${sep}`) ||
+    isAbsolute(rel)
+  )
+    return undefined;
+  return target;
 }
 
 /**
@@ -92,6 +108,7 @@ async function install(args: string[]): Promise<number> {
       process.stdout.write(`FAILED ${id}: ${record.errors[id]}\n`);
     }
   }
+  await mkdir(dir, { recursive: true });
   await writeFile(join(dir, "install.json"), JSON.stringify(record, null, 2));
   return 0;
 }
@@ -176,12 +193,43 @@ async function run(args: string[]): Promise<number> {
     process.stderr.write(`invalid input: ${tsconfigProblem.detail}\n`);
     return 2;
   }
+  const gitOverride = process.env.CODE_QUALITY_GIT_EXECUTABLE;
+  let gitExecutable: string;
+  if (gitOverride !== undefined) {
+    try {
+      gitExecutable = systemGit(process.platform, gitOverride);
+    } catch (error) {
+      process.stderr.write(
+        `invalid input: ${error instanceof Error ? error.message : "invalid CODE_QUALITY_GIT_EXECUTABLE"}\n`,
+      );
+      return 2;
+    }
+  } else {
+    gitExecutable = (await exec("sh", ["-c", "command -v git"])).stdout.trim();
+  }
   const enforce = option(args, "enforce") === "true";
   // Reviewed, time-bounded gitleaks exceptions. Pull requests use the BASE
   // commit's file only; see loadExceptions.
   const exceptionsPath =
     option(args, "exceptions") ?? "quality-exceptions.json";
-  const exceptionsFile = resolve(repo, exceptionsPath);
+  const exceptionsFile = resolveRepoPath(repo, exceptionsPath);
+  if (exceptionsFile === undefined) {
+    process.stderr.write(
+      "invalid input: exceptions path must stay within repository\n",
+    );
+    return 2;
+  }
+  const baselinePath = option(args, "baseline");
+  const baselineFile =
+    baselinePath === undefined
+      ? undefined
+      : resolveRepoPath(repo, baselinePath);
+  if (baselinePath !== undefined && baselineFile === undefined) {
+    process.stderr.write(
+      "invalid input: baseline path must stay within repository\n",
+    );
+    return 2;
+  }
   let loaded: ExceptionLoad;
   try {
     loaded = await loadExceptions({
@@ -190,7 +238,7 @@ async function run(args: string[]): Promise<number> {
       readHead: () => readIfPresent(exceptionsFile),
       readBase: async (baseSha) => {
         try {
-          await exec("git", [
+          await exec(gitExecutable, [
             "-C",
             repo,
             "cat-file",
@@ -201,7 +249,7 @@ async function run(args: string[]): Promise<number> {
           throw new Error("base commit missing");
         }
         try {
-          await exec("git", [
+          await exec(gitExecutable, [
             "-C",
             repo,
             "cat-file",
@@ -212,7 +260,7 @@ async function run(args: string[]): Promise<number> {
           return undefined;
         }
         return (
-          await exec("git", [
+          await exec(gitExecutable, [
             "-C",
             repo,
             "show",
@@ -264,11 +312,14 @@ async function run(args: string[]): Promise<number> {
     errors.markdownlint =
       option(args, "markdownlint-cli2-error") ??
       "markdownlint-cli2 not installed";
-  const { stdout: head } = await exec("git", ["-C", repo, "rev-parse", "HEAD"]);
+  const { stdout: head } = await exec(gitExecutable, [
+    "-C",
+    repo,
+    "rev-parse",
+    "HEAD",
+  ]);
   const commitSha = head.trim();
-  const gitExecutable = (
-    await exec("sh", ["-c", "command -v git"])
-  ).stdout.trim();
+  const repoTrackedPaths = await trackedPaths(repo, gitExecutable);
   const scanned: EngineResult[] = await runEngines({
     repo,
     scope: scopeFromEnvironment(
@@ -291,12 +342,9 @@ async function run(args: string[]): Promise<number> {
     applyGitleaksExceptions(r, exceptions, now),
   );
   let baseline = null;
-  const baselinePath = option(args, "baseline");
-  if (baselinePath) {
+  if (baselineFile !== undefined) {
     try {
-      baseline = parseBaseline(
-        await readFile(resolve(repo, baselinePath), "utf8"),
-      );
+      baseline = parseBaseline(await readFile(baselineFile, "utf8"));
     } catch {
       baseline = null;
     }
@@ -314,7 +362,7 @@ async function run(args: string[]): Promise<number> {
   }
   if (failOnOption !== undefined && isSeverity(failOnOption))
     gate = { ...gate, newIssues: { failOnSeverity: failOnOption } };
-  const languages = detectLanguages(await trackedPaths(repo));
+  const languages = detectLanguages(repoTrackedPaths);
   // New-code measures: base from the PR event (pull requests) or --base-ref,
   // read from local git only. The scan never runs tests; coverage is a
   // caller-supplied report.
@@ -335,7 +383,7 @@ async function run(args: string[]): Promise<number> {
     env: process.env,
     readEvent: (path) => readFile(path, "utf8"),
     baseRef: option(args, "base-ref"),
-    tracked: await trackedPaths(repo),
+    tracked: repoTrackedPaths,
     ...(coverageReport === undefined ? {} : { coverageReport }),
     jscpd: results.find((r) => r.engine === "jscpd"),
   });

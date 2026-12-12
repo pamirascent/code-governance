@@ -171,6 +171,53 @@ await test("CLI closed stdout fails quietly without stack or path leakage", asyn
   assert.equal(stderr, "");
 });
 
+await test("CLI eslint-envelope parses valid ESLint JSON with all 10 required flags", () => {
+  const result = invoke(
+    [
+      "eslint-envelope",
+      sha,
+      "--tenant-id=tenant-1",
+      "--project-id=project-1",
+      "--repository=pamirascent/code-governance",
+      "--source-id=source-1",
+      "--job-id=job-1",
+      "--attempt-id=1",
+      "--engine-version=10.15.0",
+      "--ruleset-version=14.27.0",
+      "--config-version=14.27.0",
+      "--path-root=/workspace",
+    ],
+    JSON.stringify([
+      {
+        filePath: "/workspace/src/app.ts",
+        messages: [
+          {
+            ruleId: "no-eval",
+            severity: 2,
+            message: "eval is disallowed",
+            line: 1,
+            column: 1,
+          },
+        ],
+        suppressedMessages: [],
+        errorCount: 1,
+        warningCount: 0,
+        fatalErrorCount: 0,
+        fixableErrorCount: 0,
+        fixableWarningCount: 0,
+      },
+    ]),
+  );
+  assert.equal(result.status, 0);
+  const envelope = result.output as {
+    status: string;
+    findings: { ruleId: string }[];
+  };
+  assert.equal(envelope.status, "completed");
+  assert.equal(envelope.findings.length, 1);
+  assert.equal(envelope.findings[0]?.ruleId, "no-eval");
+});
+
 await test("package consumer can import each public import API", async () => {
   const report = await import("@pamirascent/code-governance/scan-report");
   const eslint = await import("@pamirascent/code-governance/eslint-import");
