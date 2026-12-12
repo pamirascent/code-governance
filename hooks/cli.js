@@ -145,11 +145,7 @@ switch (command) {
     const check = runScriptCommand(root, "check");
     const status = run(check.command, check.args, { cwd: root });
     if (status === 0) {
-      const dirty = capture(
-        "git",
-        ["status", "--porcelain", "--untracked-files=no"],
-        { cwd: root },
-      );
+      const dirty = capture("git", ["status", "--porcelain"], { cwd: root });
       const head = capture("git", ["rev-parse", "--verify", "HEAD^{commit}"], {
         cwd: root,
       });

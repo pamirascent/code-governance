@@ -1,4 +1,4 @@
-import { isReleaseTag, tagNameError } from "./branch-name.js";
+import { isReleaseTag, newerReleaseTag, tagNameError } from "./branch-name.js";
 import { capture, reportTime, run } from "./run.js";
 
 const BUDGET_SECONDS = 2;
@@ -6,9 +6,9 @@ const ZERO_SHA = /^0+$/;
 
 /**
  * Thin industry-standard pre-push hook (< 2 s): blocks direct pushes to `main` and protects immutable release tags
- * (cannot delete, move, push non-semver tags, or tag commits not on `origin/main`). Ordinary branch pushes never fetch
- * or run local checks; full lint, typecheck, guardrails, and tests run in GitHub Actions Cloud CI and are enforced by
- * GitHub Branch Protection (RRDPLAT-533). `refs` is what git writes to the hook's stdin:
+ * (cannot delete, move, push non-semver or out-of-order tags, or tag commits not on `origin/main`). Ordinary branch
+ * pushes never fetch or run local checks; full lint, typecheck, guardrails, and tests run in GitHub Actions Cloud CI
+ * and are enforced by GitHub Branch Protection (RRDPLAT-533). `refs` is what git writes to the hook's stdin:
  * "<local ref> <local sha> <remote ref> <remote sha>" per line.
  * @param {string} root the repo root
  * @param {string} refs
@@ -64,7 +64,22 @@ export function prePush(root, refs) {
       );
       return 1;
     }
-    for (const { localSha } of tagPushes) {
+    const remoteTags = capture(
+      "git",
+      ["ls-remote", "--tags", "--refs", "origin"],
+      { cwd: root },
+    );
+    if (remoteTags.status !== 0) {
+      console.error(
+        "pre-push: could not list the remote tags, so the release order check cannot run.",
+      );
+      return 1;
+    }
+    const existingTags = remoteTags.stdout
+      .split("\n")
+      .map((line) => line.split("refs/tags/")[1] ?? "")
+      .filter(Boolean);
+    for (const { localSha, remoteRef } of tagPushes) {
       const onMain = capture(
         "git",
         ["merge-base", "--is-ancestor", `${localSha}^{commit}`, "origin/main"],
@@ -73,6 +88,14 @@ export function prePush(root, refs) {
       if (onMain.status !== 0) {
         console.error(
           "pre-push: a release tag must point at a commit on origin/main. Merge first, then tag main.",
+        );
+        return 1;
+      }
+      const tag = remoteRef.replace(/^refs\/tags\//, "");
+      const newer = newerReleaseTag(tag, existingTags);
+      if (newer) {
+        console.error(
+          `pre-push: ${newer} is already released, so ${tag} would go backwards. Release the next version after ${newer} instead.`,
         );
         return 1;
       }

@@ -257,8 +257,8 @@ test("pre-push lets feature branches push freely without running check, fetching
   assert.equal(existsSync(recordFile), false);
 });
 
-test("pre-push protects release tag format and immutability without moving or deleting tags", () => {
-  const { work } = makeRepo();
+test("pre-push protects release tag format, ordering, and immutability without moving or deleting tags", () => {
+  const { work, origin } = makeRepo();
   const main = git(work, "rev-parse", "HEAD");
   /** @param {string} tag @param {string} localSha @param {string} [remoteSha] */
   const pushTag = (tag, localSha, remoteSha = ZERO) =>
@@ -269,6 +269,12 @@ test("pre-push protects release tag format and immutability without moving or de
   assert.equal(pushTag("v1.4.0", main).status, 0);
   assert.equal(pushTag("@buildproveship/ui-web@2.0.0", main).status, 0);
   assert.equal(pushTag("v1.5.0-rc.1", main).status, 0);
+
+  // Pushing a version older than an already-published remote tag is blocked.
+  git(origin, "tag", "v1.5.0", main);
+  const backwards = pushTag("v1.4.0", main);
+  assert.notEqual(backwards.status, 0);
+  assert.match(backwards.output, /v1\.5\.0 is already released/);
 
   const named = pushTag("uat-latest", main);
   assert.notEqual(named.status, 0);
@@ -424,6 +430,7 @@ test("merge-proof CLI verifies local pre-push records and fails closed when abse
 
   // `buildproveship-hooks verify` records HEAD when clean and check passes, enabling merge-proof for local-only repos.
   const verifyRepo = makeRepo({
+    ".gitignore": "node_modules\n",
     "package.json": JSON.stringify({
       name: "verify-fixture",
       type: "module",
@@ -432,6 +439,20 @@ test("merge-proof CLI verifies local pre-push records and fails closed when abse
   });
   const verifyRecord = join(fixtureRoot, "verify-merge-proof-passed");
   const verifyEnv = { ...cleanEnv(), BPS_PREPUSH_PASSED_FILE: verifyRecord };
+  write(verifyRepo.work, "untracked.js", "export const u = 1;\n");
+  assert.equal(
+    runHook(verifyRepo.work, "verify", { env: verifyEnv }).status,
+    0,
+  );
+  assert.equal(
+    runHook(verifyRepo.work, "merge-proof", {
+      args: ["HEAD"],
+      env: verifyEnv,
+    }).status,
+    1,
+    "untracked files must prevent verify from writing a merge-proof receipt",
+  );
+  rmSync(join(verifyRepo.work, "untracked.js"));
   assert.equal(
     runHook(verifyRepo.work, "verify", { env: verifyEnv }).status,
     0,
