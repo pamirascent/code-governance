@@ -1,6 +1,6 @@
 {
-  "version": "14.25.0",
-  "baseCommit": "ccbd281ff576d9d94229a4929daa283403d7a616",
+  "version": "14.26.0",
+  "baseCommit": "045998e23d7b2650a0b1c5c7a528fd3f4cb17b4f",
   "classification": "routine",
-  "rationale": "RRDPLAT-531 optimizes reusable workflows and composite actions for GitHub Actions cost, expands scripts/check-workflow-cost.js, updates owner rules, and adds four warn-only workflow-cost guardrails without introducing new error-level consumer enforcement."
+  "rationale": "RRDPLAT-530 removes the GATE_INPUTS local full-suite fallback for hosted-merge-gate repositories in hooks/hosted-check.js so workflow, action, and hook changes stay on fast Tier 1 check:push while server-side required checks and scoped CODEOWNERS enforce gate integrity."
 }

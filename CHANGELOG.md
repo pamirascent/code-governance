@@ -1,5 +1,9 @@
 # Changelog
 
+## 14.26.0 (2026-12-12)
+
+- RRDPLAT-530 keeps `hosted-merge-gate` repositories on fast Tier 1 `check:push` in `hooks/hosted-check.js` even when `.github/workflows/`, `.github/actions/`, or `.husky/` change (relying on server-side required `ci / ci`, Cloud CI full-suite auto-escalation, and scoped `.github/CODEOWNERS`), while preserving the `GATE_INPUTS` local full-suite fallback for direct `hosted-status-check` repositories without `"push-policy": "hosted-merge-gate"`, and records the rule in `skill/buildproveship-rules/references/owner-rules.md`. Guard: `test/hosted-check.test.js`.
+
 ## 14.25.0 (2026-12-12)
 
 - RRDPLAT-531 optimizes reusable workflows and composite actions to reduce billed GitHub Actions minutes and adds permanent CI cost guardrails:
