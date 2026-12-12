@@ -121,6 +121,18 @@ function withFakeGh(work, handler, fn) {
   }
 }
 
+/**
+ * @param {{ "hosted-status-check": string, "push-policy"?: string }} hooks
+ * @param {string} [name]
+ */
+function hostedPkg(hooks, name = "consumer") {
+  return {
+    name,
+    scripts: { check: "exit 1", "check:push": "echo quick" },
+    "buildproveship-hooks": hooks,
+  };
+}
+
 /** @param {string} sourceType @param {string} source @param {string} [context] @param {number} [integrationId] */
 function ruleset(
   sourceType,
@@ -367,15 +379,11 @@ test("accepts organization rulesets and classic branch protection fallback while
   }
 });
 
-test("falls back to full local check on workflow, action, or husky edits and invalid gate configs", () => {
-  const pkg = {
-    name: "consumer",
-    scripts: { check: "exit 1", "check:push": "echo quick" },
-    "buildproveship-hooks": {
-      "hosted-status-check": "ci / ci",
-      "push-policy": "hosted-merge-gate",
-    },
-  };
+test("keeps hosted-merge-gate on Tier 1 check:push for workflow/action/husky edits, falls back without push-policy, and fails closed on invalid configs", () => {
+  const pkg = hostedPkg({
+    "hosted-status-check": "ci / ci",
+    "push-policy": "hosted-merge-gate",
+  });
   const work = initHostedRepo({ "package.json": JSON.stringify(pkg) });
 
   for (const gateFile of [
@@ -390,19 +398,44 @@ test("falls back to full local check on workflow, action, or husky edits and inv
       work,
       () => ({ status: 0, body: ruleset("Repository", "example/consumer") }),
       () => {
-        assert.equal(
+        assert.deepEqual(
           hostedPushCommand(
             work,
             "origin",
             "git@github.com:example/consumer.git",
             "echo quick",
           ),
-          undefined,
+          { command: "npm", args: ["run", "--silent", "check:push"] },
           gateFile,
         );
       },
     );
   }
+
+  // Repos without "push-policy": "hosted-merge-gate" still fall back to full local check on GATE_INPUTS edits.
+  const optInOnly = initHostedRepo({
+    "package.json": JSON.stringify(
+      hostedPkg({ "hosted-status-check": "ci / ci" }, "opt-in-consumer"),
+    ),
+  });
+  checkoutBranch(optInOnly, "feature/RRDPLAT-114-opt-in-gate-change", {
+    ".github/workflows/pr.yml": "changed\n",
+  });
+  withFakeGh(
+    optInOnly,
+    () => ({ status: 0, body: ruleset("Repository", "example/consumer") }),
+    () => {
+      assert.equal(
+        hostedPushCommand(
+          optInOnly,
+          "origin",
+          "git@github.com:example/consumer.git",
+          "echo quick",
+        ),
+        undefined,
+      );
+    },
+  );
 
   checkoutBranch(work, "feature/RRDPLAT-114-ordinary", {
     "src/a.js": "export const a = 1;\n",

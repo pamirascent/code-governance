@@ -70,6 +70,10 @@ These apply to every product and every agent. Product files add to them.
   on shared-core/lockfile/workflow changes), and Tier 3 `e2e-release-gate.yml` (`workflow_dispatch`, release tags
   `v*` / `release/*`, nightly `main` schedule). On `hosted-merge-gate` repos, green Cloud CI (`ci / ci`) on the PR head
   SHA is the authoritative merge proof via `buildproveship-hooks merge-proof`, without requiring `~/.cache/bps-prepush-passed`.
+- 2026-12-12: On `hosted-merge-gate` repos, workflow, action, and hook integrity is enforced server-side (required
+  GitHub Actions `ci / ci` check, Cloud CI full-suite auto-escalation on `.github/workflows/` changes, and scoped
+  `.github/CODEOWNERS` review), so `hooks/hosted-check.js` keeps `.husky/pre-push` on fast Tier 1 `check:push` even when
+  `.github/workflows/`, `.github/actions/`, or `.husky/` change (RRDPLAT-530).
 
 ## Branching and releases (trunk-based)
 

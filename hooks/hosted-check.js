@@ -120,8 +120,10 @@ function hasEnforcedHostedCheck(root, repository, context) {
 
 /**
  * A branch cannot grant itself the short path: the fetched main must opt in,
- * GitHub must enforce the named GitHub Actions check on main, and workflow or
- * hook gate definitions must stay unchanged.
+ * GitHub must enforce the named GitHub Actions check on main, and (unless
+ * `push-policy` is `"hosted-merge-gate"`, where required CI + CODEOWNERS +
+ * Cloud CI escalation enforce gate integrity server-side) workflow or hook
+ * gate definitions must stay unchanged.
  * @param {string} root
  * @param {string} remote
  * @param {string} url
@@ -159,13 +161,17 @@ export function hostedPushCommand(root, remote, url, quickScript) {
     if (!isHostedMergeGate && trustedQuickScript !== quickScript)
       return undefined;
 
-    // A PR changing its workflow or hook gate definitions must still pass the local suite.
-    const gateUnchanged = capture(
-      "git",
-      ["diff", "--quiet", "origin/main...HEAD", "--", ...GATE_INPUTS],
-      { cwd: root },
-    );
-    if (gateUnchanged.status !== 0) return undefined;
+    // Direct hosted-status-check repos without hosted-merge-gate still fall back to full local check on gate edits.
+    // Hosted-merge-gate repos enforce workflow/hook integrity server-side via GitHub required checks,
+    // scoped CODEOWNERS, and Cloud CI full-suite auto-escalation, keeping pre-push on Tier 1 check:push.
+    if (!isHostedMergeGate) {
+      const gateUnchanged = capture(
+        "git",
+        ["diff", "--quiet", "origin/main...HEAD", "--", ...GATE_INPUTS],
+        { cwd: root },
+      );
+      if (gateUnchanged.status !== 0) return undefined;
+    }
 
     if (!hasEnforcedHostedCheck(root, repository, context)) return undefined;
 
