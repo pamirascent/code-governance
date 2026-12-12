@@ -1,6 +1,6 @@
 {
-  "version": "14.29.0",
-  "baseCommit": "b011daed3f454b16e9a9d64c046aa2529324a1b9",
+  "version": "14.30.0",
+  "baseCommit": "130b56c97c8cf66fcb92a206fa7491c6d967e2e9",
   "classification": "routine",
-  "rationale": "RRDPLAT-533: adopt industry-standard thin local git hooks (<3s pre-commit Prettier+gitleaks, <2s pre-push main+tag safety), retire ~/.cache/bps-check.lock, and add PR Cloud CI (pr.yml)."
+  "rationale": "RRDPLAT-538: export bps-no-bypass-hook CLI bin in package.json and document one-line invocation for sibling repos."
 }

@@ -1,6 +1,6 @@
 {
   "name": "@pamirascent/code-governance",
-  "version": "14.29.0",
+  "version": "14.30.0",
   "description": "Shared ESLint flat config, Prettier config, strict tsconfig base, Renovate preset, buildproveship-guardrails, buildproveship-hooks, reusable quality-scan workflow, Semgrep rules, scanner pins, and TypeScript quality scanner engine/CLI for BuildProveShip repos.",
   "license": "Apache-2.0",
   "type": "module",
@@ -235,6 +235,7 @@
     "typescript": "5.9.3"
   },
   "bin": {
+    "bps-no-bypass-hook": "./hooks/no-bypass.js",
     "buildproveship-guardrails": "./guardrails/cli.js",
     "buildproveship-hooks": "./hooks/cli.js"
   },

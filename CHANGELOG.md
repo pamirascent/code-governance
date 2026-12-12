@@ -1,5 +1,9 @@
 # Changelog
 
+## 14.30.0 (2026-12-12)
+
+- RRDPLAT-538 exports `bps-no-bypass-hook` (`./hooks/no-bypass.js`) in `package.json` `bin` (covered by `files: ["hooks/*.js"]`), marks `hooks/no-bypass.js` executable (`100755`), documents the one-line invocation for sibling repositories (`ARCH-31` / `RRDPLAT-565`) in `README.md`, and adds unit tests in `test/no-bypass.test.js` (including symlinked bin execution).
+
 ## 14.29.0 (2026-12-12)
 
 - RRDPLAT-533 replaces heavy custom local git hooks and the machine-wide `~/.cache/bps-check.lock` mutex with the industry-standard thin-hook + Cloud CI workflow:
