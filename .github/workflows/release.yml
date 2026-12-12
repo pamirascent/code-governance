@@ -221,7 +221,8 @@ jobs:
           npm --version
           (
             cd "$RUNNER_TEMP/package"
-            npm publish ./*.tgz --registry https://registry.npmjs.org --access public --provenance --tag backfill
+            # npm reads GITHUB_SHA for the source digest of the verified historical artifact.
+            GITHUB_SHA="$TAG_COMMIT" npm publish ./*.tgz --registry https://registry.npmjs.org --access public --provenance --tag backfill
           )
           code="000"
           for attempt in 1 2 3 4 5; do

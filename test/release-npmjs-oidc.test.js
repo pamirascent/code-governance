@@ -98,7 +98,7 @@ test("release.yml dual-publishes to GitHub Packages and OIDC-gated public npmjs.
     stepRun(
       "Publish backfilled tarball to npmjs.org (OIDC Trusted Publishing)",
     ),
-    /npm publish .* --tag backfill\s/,
+    /^\s*GITHUB_SHA="\$TAG_COMMIT" npm publish .* --provenance --tag backfill\s/m,
   );
   assert.match(backfillText, /@pamirascent\/code-governance/);
 });
