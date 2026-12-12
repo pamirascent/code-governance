@@ -2,15 +2,14 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { check } from "../guardrails/index.js";
 import { runExtensions } from "./extend.js";
-import { capture, run, reportTime } from "./run.js";
+import { run, reportTime } from "./run.js";
 
 const require = createRequire(import.meta.url);
 const SHARED_CONFIG = fileURLToPath(
   new URL("./lint-staged.config.js", import.meta.url),
 );
-const BUDGET_SECONDS = 10;
+const BUDGET_SECONDS = 3;
 
 /**
  * A repo's own lint-staged config wins: a `lint-staged` key in package.json, `.lintstagedrc*` or `lint-staged.config.*`.
@@ -24,27 +23,10 @@ function hasOwnLintStagedConfig(root) {
   );
 }
 
-/** The staged files, deleted ones left out. @param {string} root */
-function stagedFiles(root) {
-  const diff = capture(
-    "git",
-    [
-      "diff",
-      "--cached",
-      "--name-only",
-      "--no-renames",
-      "--diff-filter=d",
-      "-z",
-    ],
-    { cwd: root },
-  );
-  return diff.stdout.split("\0").filter(Boolean);
-}
-
 /**
- * lint-staged (lint, auto-fix and format the staged files), then the static guardrails on the staged files, then
- * gitleaks on the staged diff. The guardrails step catches, before the commit exists, what ESLint cannot fix: a long
- * string written twice, an old brand name in any file type, a diff without the merge base (RRDPLAT-180).
+ * Thin industry-standard pre-commit hook (< 3 s): formats staged files with cached Prettier (via lint-staged) and runs
+ * `gitleaks git --staged` secret scanning. Type-aware ESLint and repo guardrails run in Cloud CI (`pnpm run check`),
+ * not on every local commit (RRDPLAT-533).
  * @param {string} root the repo root
  */
 export async function preCommit(root) {
@@ -63,12 +45,6 @@ export async function preCommit(root) {
     { cwd: root },
   );
   if (lintStaged !== 0) return lintStaged;
-  const staged = stagedFiles(root);
-  if (staged.length > 0) {
-    console.log("▷ buildproveship-guardrails --static (staged files)");
-    const guards = await check(root, { staticOnly: true, only: staged });
-    if (guards !== 0) return guards;
-  }
   // `gitleaks git --staged` replaces the deprecated `gitleaks protect --staged`.
   const leaks = run(
     "gitleaks",

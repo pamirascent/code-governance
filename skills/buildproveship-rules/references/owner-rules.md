@@ -64,28 +64,27 @@ These apply to every product and every agent. Product files add to them.
   with warm worktrees (`control/worktrees.py`), shared store `/Volumes/A010/caches/pnpm-store`, APFS copy-on-write
   `node_modules` snapshots, `.npmrc` `ignore-scripts=true` (requiring explicit `pnpm run prepare` in fresh worktrees),
   strict isolation without `shamefully-hoist`, and `pnpm run check` (owner, RRDPLAT-509).
-- 2026-12-11: Offload full test suites to Cloud CI with 3-tier gating (`RRDPLAT-530`): Tier 1 fast local `pre-push`
-  (`check:push` < 60s, static + affected unit tests only, no heavy `~/.cache/bps-check.lock` hold), Tier 2 cached &
-  scoped PR CI (`.github/workflows/pr.yml` `ci / ci` on `ubuntu-24.04-arm`, escalating to 3-shard parallel `test:node`
-  on shared-core/lockfile/workflow changes), and Tier 3 `e2e-release-gate.yml` (`workflow_dispatch`, release tags
-  `v*` / `release/*`, nightly `main` schedule). On `hosted-merge-gate` repos, green Cloud CI (`ci / ci`) on the PR head
-  SHA is the authoritative merge proof via `buildproveship-hooks merge-proof`, without requiring `~/.cache/bps-prepush-passed`.
+- 2026-12-12: **Thin local git hooks + Cloud CI single source of truth (`RRDPLAT-533`):** Local `pre-commit` (< 3 s)
+  runs cached Prettier (via `lint-staged`) + `gitleaks git --staged` only (zero ESLint, zero guardrails); `commit-msg`
+  checks the Jira key (< 50 ms); on repos with `hosted-merge-gate` verified on `main` (`ci / ci` + GitHub Branch
+  Protection + recursive Copilot PR review), `pre-push` (< 2 s) blocks direct pushes to `main` and protects immutable
+  release tags only (zero local `check`/`check:push`, zero `git fetch`/rebase block, zero branch-age limit, zero
+  dirty-tree block on branch pushes, and zero `~/.cache/bps-check.lock`). Non-hosted consumers without a verified
+  hosted gate still run lock-free local `check` on clean `HEAD` branch pushes until Cloud PR CI + branch protection
+  are enabled, and `buildproveship-hooks run` is a direct lock-free pass-through.
+
 - 2026-12-12: **Recursive Copilot PR review gate (`RRDPLAT-532`):** Every PR uses the recursive review loop in
-  `skills/buildproveship-agent-standards/references/recursive-pr-review-gate.md` — push once after fast local
+  `skills/buildproveship-agent-standards/references/recursive-pr-review-gate.md` — push once after targeted local
   checks, request `copilot-pull-request-reviewer[bot]`, fix every valid finding, reply with the fix commit SHA and
   resolve every thread, re-request Copilot review on the new head SHA, and repeat until a fresh Copilot review
   returns **0 new findings**, **0 unresolved threads**, and green `merge-proof` before merging.
-- 2026-12-12: On `hosted-merge-gate` repos, workflow, action, and hook integrity is enforced server-side (required
-  GitHub Actions `ci / ci` check, Cloud CI full-suite auto-escalation on `.github/workflows/` changes, and scoped
-  `.github/CODEOWNERS` review), so `hooks/hosted-check.js` keeps `.husky/pre-push` on fast Tier 1 `check:push` even when
-  `.github/workflows/`, `.github/actions/`, or `.husky/` change (RRDPLAT-530).
 
 ## Branching and releases (trunk-based)
 
 - 2026-12-02: Trunk-based development in every repo (RRDPLAT-190). `main` is the only long-lived branch and is always
   releasable. Each Jira ticket gets one short-lived branch (`feature/RRDSCRUM-123-short-name`, or `bugfix/`, `hotfix/`)
-  that merges into `main` once pre-push passes, ideally within a day or two; pre-push refuses a branch that carries a
-  commit older than 7 days. Never create a `dev`, `develop`, `uat`, `staging`, `prod`, `release/*` or other
+  that merges into `main` once Cloud CI passes, ideally within a day or two; `pre-push` blocks direct pushes to `main`
+  without blocking WIP branch pushes. Never create a `dev`, `develop`, `uat`, `staging`, `prod`, `release/*` or other
   environment or long-lived branch.
 - 2026-12-02: Releases are tags on `main`, never branches: `vX.Y.Z`, or `<package>@X.Y.Z` in a repo that publishes several
   packages. Dev runs `main`; UAT and Production deploy a tag, and promoting a version deploys the same tag to the next

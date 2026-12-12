@@ -178,12 +178,12 @@ test("packed lint-staged export preserves root and nested ownership through real
           exit: rejected.status,
         });
         git("reset", "--hard", "HEAD");
-        // Root still uses the actual shared ESLint task.
+        // Root still uses the shared Prettier-only task (or owned override).
         put(
           "root file.js",
           mode === "owned"
             ? "export const root=1; // REJECT_NESTED\n"
-            : "export const BAD_ROOT=1;\n",
+            : "export const badSyntax = ;\n",
         );
         git("add", "root file.js");
         const rootRejected = await commit("root rejection");
@@ -196,11 +196,11 @@ test("packed lint-staged export preserves root and nested ownership through real
           rootRejected.stdout + rootRejected.stderr,
           mode === "owned"
             ? /NESTED_OVERRIDE_REJECTED/
-            : /root rejection.*no-restricted-syntax/,
+            : /SyntaxError|prettier/,
         );
         results.push({
           forwarding,
-          case: "root shared ESLint rejection",
+          case: "root shared Prettier rejection",
           exit: rootRejected.status,
         });
         git("reset", "--hard", "HEAD");

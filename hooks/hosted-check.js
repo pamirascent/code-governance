@@ -1,12 +1,10 @@
-import { existsSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
-import { runScriptCommand } from "./package-manager.js";
+import { dirname, join } from "node:path";
 import { capture } from "./run.js";
 
 const GITHUB_ACTIONS_APP = 15368;
 const LOOKUP_TIMEOUT_MS = 5000;
-const GATE_INPUTS = [".github/workflows", ".github/actions", ".husky"];
 
 /** @param {unknown} value @returns {value is Record<string, unknown>} */
 function isRecord(value) {
@@ -119,81 +117,26 @@ function hasEnforcedHostedCheck(root, repository, context) {
 }
 
 /**
- * A branch cannot grant itself the short path: the fetched main must opt in,
- * GitHub must enforce the named GitHub Actions check on main, and (unless
- * `push-policy` is `"hosted-merge-gate"`, where required CI + CODEOWNERS +
- * Cloud CI escalation enforce gate integrity server-side) workflow or hook
- * gate definitions must stay unchanged.
- * @param {string} root
- * @param {string} remote
- * @param {string} url
- * @param {string | undefined} quickScript
- */
-export function hostedPushCommand(root, remote, url, quickScript) {
-  if (remote !== "origin") return undefined;
-  const repository = githubRepository(url);
-  if (!repository) return undefined;
-  const trusted = capture("git", ["show", "origin/main:package.json"], {
-    cwd: root,
-  });
-  if (trusted.status !== 0) return undefined;
-  try {
-    /** @type {unknown} */
-    const pkg = JSON.parse(trusted.stdout);
-    if (!isRecord(pkg)) return undefined;
-    const hooks = pkg["buildproveship-hooks"];
-    const scripts = pkg["scripts"];
-    if (!isRecord(hooks) || !isRecord(scripts)) return undefined;
-    const rawContext = hooks["hosted-status-check"];
-    const trustedQuickScript = scripts["check:push"];
-    if (
-      typeof rawContext !== "string" ||
-      !rawContext.trim() ||
-      typeof trustedQuickScript !== "string" ||
-      !trustedQuickScript.trim()
-    )
-      return undefined;
-    const context = rawContext.trim();
-    const pushPolicy = hooks["push-policy"];
-    if (pushPolicy !== undefined && pushPolicy !== "hosted-merge-gate")
-      return undefined;
-    const isHostedMergeGate = pushPolicy === "hosted-merge-gate";
-    if (!isHostedMergeGate && trustedQuickScript !== quickScript)
-      return undefined;
-
-    // Direct hosted-status-check repos without hosted-merge-gate still fall back to full local check on gate edits.
-    // Hosted-merge-gate repos enforce workflow/hook integrity server-side via GitHub required checks,
-    // scoped CODEOWNERS, and Cloud CI full-suite auto-escalation, keeping pre-push on Tier 1 check:push.
-    if (!isHostedMergeGate) {
-      const gateUnchanged = capture(
-        "git",
-        ["diff", "--quiet", "origin/main...HEAD", "--", ...GATE_INPUTS],
-        { cwd: root },
-      );
-      if (gateUnchanged.status !== 0) return undefined;
-    }
-
-    if (!hasEnforcedHostedCheck(root, repository, context)) return undefined;
-
-    return trustedQuickScript === quickScript
-      ? runScriptCommand(root, "check:push", { silent: true })
-      : { command: "sh", args: ["-c", trustedQuickScript] };
-  } catch {
-    return undefined;
-  }
-}
-
-/**
  * Where pre-push records each commit that passed `npm run check` on this machine, one SHA per line. Repos without a
  * hosted merge gate require the PR head SHA here; `hosted-merge-gate` repos use green Cloud CI (`ci / ci`) on the PR
  * head SHA instead (RRDPLAT-530). `BPS_PREPUSH_PASSED_FILE` overrides the path (tests).
  * @returns {string}
  */
-export function passedRecordPath() {
+function passedRecordPath() {
   return (
     process.env["BPS_PREPUSH_PASSED_FILE"] ??
     join(homedir(), ".cache", "bps-prepush-passed")
   );
+}
+
+/**
+ * Record a commit SHA that passed full local verification (`buildproveship-hooks verify`).
+ * @param {string} sha
+ */
+export function recordPassed(sha) {
+  const file = passedRecordPath();
+  mkdirSync(dirname(file), { recursive: true });
+  appendFileSync(file, `${sha}\n`);
 }
 
 /**
@@ -234,12 +177,46 @@ export function hasPassedHostedCheck(root, repository, sha, context) {
 }
 
 /**
- * Read the trusted `package.json` from `origin/main` when that ref exists (so a PR branch cannot grant itself
- * `hosted-merge-gate`), falling back to the local working tree only when `origin/main` does not exist.
- * @param {string} root
- * @returns {unknown}
+ * @param {string} path
+ * @returns {Record<string, unknown> | undefined}
  */
-function readMergePolicyManifest(root) {
+function readJsonObject(path) {
+  if (!existsSync(path)) return undefined;
+  try {
+    const parsed = JSON.parse(readFileSync(path, "utf8"));
+    return isRecord(parsed) ? parsed : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * @param {Record<string, unknown> | undefined} pkg
+ * @returns {{ explicitNonHosted: boolean; context?: string }}
+ */
+function readHostedPolicyFromManifest(pkg) {
+  const hooks = isRecord(pkg) ? pkg["buildproveship-hooks"] : undefined;
+  if (!isRecord(hooks)) return { explicitNonHosted: false };
+  const pushPolicy = hooks["push-policy"];
+  if (pushPolicy !== "hosted-merge-gate") {
+    return { explicitNonHosted: pushPolicy !== undefined };
+  }
+  const rawContext = hooks["hosted-status-check"];
+  if (typeof rawContext === "string" && rawContext.trim()) {
+    return { explicitNonHosted: false, context: rawContext.trim() };
+  }
+  return { explicitNonHosted: false };
+}
+
+/**
+ * Read the trusted `package.json` from `origin/main` when that ref exists (so a PR branch cannot override an
+ * existing base policy). When `origin/main` defines no hosted policy yet, a PR branch opting into
+ * `hosted-merge-gate` is still safe to inspect because `verifyMergeProof()` and `isHostedMergeGate()` separately
+ * require GitHub's live branch protection / ruleset API on `main` to enforce that exact GitHub Actions check.
+ * @param {string} root
+ * @returns {string | undefined}
+ */
+function resolveHostedContext(root) {
   const hasOriginMain =
     capture("git", ["rev-parse", "--verify", "--quiet", "origin/main"], {
       cwd: root,
@@ -248,20 +225,44 @@ function readMergePolicyManifest(root) {
     const trusted = capture("git", ["show", "origin/main:package.json"], {
       cwd: root,
     });
-    if (trusted.status !== 0) return undefined;
-    try {
-      return JSON.parse(trusted.stdout);
-    } catch {
-      return undefined;
+    if (trusted.status === 0) {
+      try {
+        const parsed = JSON.parse(trusted.stdout);
+        const basePolicy = readHostedPolicyFromManifest(
+          isRecord(parsed) ? parsed : undefined,
+        );
+        if (basePolicy.explicitNonHosted) return undefined;
+        if (basePolicy.context) return basePolicy.context;
+      } catch {
+        // Fall through to local manifest check below.
+      }
     }
   }
-  const localPath = join(root, "package.json");
-  if (!existsSync(localPath)) return undefined;
-  try {
-    return JSON.parse(readFileSync(localPath, "utf8"));
-  } catch {
-    return undefined;
-  }
+  const localPolicy = readHostedPolicyFromManifest(
+    readJsonObject(join(root, "package.json")),
+  );
+  return localPolicy.explicitNonHosted ? undefined : localPolicy.context;
+}
+
+/**
+ * True when this repo configures `hosted-merge-gate` AND GitHub currently enforces the configured GitHub Actions
+ * check on `main` for the actual push destination (`pushUrl` or `pushRemote`). Keeps local `check` active if the
+ * rule is disabled or when pushing to another remote.
+ * @param {string} root
+ * @param {string} [pushRemote]
+ * @param {string} [pushUrl]
+ * @returns {boolean}
+ */
+export function isHostedMergeGate(root, pushRemote = "", pushUrl = "") {
+  const context = resolveHostedContext(root);
+  if (!context) return false;
+  const url =
+    pushUrl.trim() ||
+    capture("git", ["remote", "get-url", pushRemote || "origin"], {
+      cwd: root,
+    }).stdout.trim();
+  const repository = githubRepository(url);
+  return repository ? hasEnforcedHostedCheck(root, repository, context) : false;
 }
 
 /**
@@ -275,17 +276,8 @@ function readMergePolicyManifest(root) {
  * @returns {{ ok: true; mode: "hosted"; context: string; sha: string } | { ok: true; mode: "local"; sha: string } | { ok: false; mode: "hosted" | "local"; context?: string; sha: string; reason: string }}
  */
 export function verifyMergeProof(root, sha, options = {}) {
-  const pkg = readMergePolicyManifest(root);
-  const hooks = isRecord(pkg) ? pkg["buildproveship-hooks"] : undefined;
-  const pushPolicy = isRecord(hooks) ? hooks["push-policy"] : undefined;
-  const rawContext = isRecord(hooks) ? hooks["hosted-status-check"] : undefined;
-
-  if (
-    pushPolicy === "hosted-merge-gate" &&
-    typeof rawContext === "string" &&
-    rawContext.trim()
-  ) {
-    const context = rawContext.trim();
+  const context = resolveHostedContext(root);
+  if (context) {
     const url =
       options.url ??
       capture("git", ["remote", "get-url", "origin"], {

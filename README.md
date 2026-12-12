@@ -90,8 +90,7 @@ non-major dev updates, one group for lint/format/typecheck tooling, security upd
 
 ## Local quality gates
 
-Repositories use the full local pre-push check by default. A repository with an enforced GitHub Actions gate can opt into the quick path below. One `prepare` line installs
-three [Husky](https://typicode.github.io/husky/) hooks, each a script in [`hooks/`](hooks):
+Local `pre-commit` stays thin (< 3 s), while `pre-push` is thin (< 2 s) on repos whose `hosted-merge-gate` Cloud CI check (`ci / ci`) is verified enforced by GitHub Branch Protection (and falls back to running the lock-free local `check` script on non-hosted consumers until Cloud PR CI + branch protection are enabled). GitHub Actions Cloud CI and GitHub Branch Protection are the target single source of truth for full lint, typecheck, guardrails, and test enforcement. One `prepare` line installs three [Husky](https://typicode.github.io/husky/) hooks, each a script in [`hooks/`](hooks):
 
 ```sh
 pnpm add --save-dev @pamirascent/code-governance
@@ -101,19 +100,16 @@ pnpm run prepare # runs prepare when ignore-scripts=true; commit the generated .
 
 `gitleaks` must be on the PATH (`brew install gitleaks`; in CI use [`install-gitleaks`](.github/actions/install-gitleaks)). `install` does nothing when `CI` or `HUSKY=0` is set. It refuses custom hooks or conflicting Husky files before changing Git configuration or hook contents. Integrate consumer hook behavior deliberately before adopting the shared hooks; fresh installs and recognized generated wrappers can be refreshed.
 
-| Hook         | Runs                                                                                                                                                                                                                                                                                           | Budget  |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| `pre-commit` | lint-staged (ESLint `--fix` and Prettier, both with `--cache` in `.cache/`, on staged files only; a repo's own lint-staged config wins over [the shared one](hooks/lint-staged.config.js)), the static guardrails on the staged files, then `gitleaks git --staged`                            | ~10 s   |
-| `commit-msg` | the subject must match `^[A-Z][A-Z0-9]+-\d+: ` (any Jira project key, for example `RRDPLAT-104: add hooks`), so the commit shows in the ticket's Development panel                                                                                                                             | instant |
-| `pre-push`   | blocks pushes to `main` and a new branch not named after its Jira ticket (`feature/RRDSCRUM-99-demo`); fetches `origin/main` and requires the branch to be rebased on it; then runs the repo's `pnpm run check` unless the hosted opt-in applies. A repo with no `check` script fails the push | minutes |
-
-`pre-push` checks the working tree, so it only accepts the checked-out branch (one branch per push) with no uncommitted
-changes to tracked files.
+| Hook         | Runs                                                                                                                                                                                                                                                                                                                                   | Budget                                   |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| `pre-commit` | lint-staged (cached Prettier on staged files only; a repo's own lint-staged config wins over [the shared one](hooks/lint-staged.config.js)), then `gitleaks git --staged`                                                                                                                                                              | < 3 s                                    |
+| `commit-msg` | the subject must match `^[A-Z][A-Z0-9]+-\d+: ` (any Jira project key, for example `RRDPLAT-104: add hooks`), so the commit shows in the ticket's Development panel                                                                                                                                                                     | < 50ms                                   |
+| `pre-push`   | blocks direct pushes to `main` and protects immutable release tags (valid semver format, cannot delete or move existing tags). Branch pushes stay < 2 s on verified `hosted-merge-gate` repos; repos without a verified `hosted-merge-gate` run the lock-free local `check` script on clean `HEAD` pushes until Cloud PR CI is enabled | < 2 s (hosted) / local `check` otherwise |
 
 A hook prints how long it took and warns when it is over budget; the warning never fails the push.
 
-Extend a shared hook without a custom `.husky/<hook>` file: list shell commands under
-`"buildproveship-hooks": { "pre-push": ["…"], "pre-commit": ["…"] }` in `package.json`. They run first, in order. A custom
+Extend `pre-commit` without a custom `.husky/pre-commit` file: list shell commands under
+`"buildproveship-hooks": { "pre-commit": ["…"] }` in `package.json`. They run first, in order. A custom
 wrapper makes `install` refuse (so a fresh worktree never gets `.husky/_`); one that still calls the shared hook is
 accepted and left alone.
 
@@ -122,18 +118,13 @@ No agent may bypass a hook. `buildproveship-guardrails sync` writes `.claude/hoo
 `PreToolUse` hook that refuses Bash commands using the hook-skip flags, `git commit -n`, the Husky off switch or a hooks-path
 override. It also adds the "Git hooks are the gate" section to `AGENTS.md` and `CLAUDE.md`, which Codex and Copilot read.
 `skill-drift` warns (warn-only in 14.1.0) when a repo's copies are missing or differ. A command that only mentions one of
-the words, such as a commit message, is refused too: rephrase it. Full E2E is never in a hook: run `npm run check:full`.
+the words, such as a commit message, is refused too: rephrase it. Full E2E is never in a hook: run `pnpm run check:full`.
 
-To opt in after GitHub enforces a required GitHub Actions check on `main`, add `"hosted-status-check": "<context>"` (for example `"ci / ci"`) under `"buildproveship-hooks"` and a fast `check:push` script on the repository's protected `main`. Any consumer repository can also set `"push-policy": "hosted-merge-gate"` under `"buildproveship-hooks"` so branch pushes that edit or omit `scripts["check:push"]` still run the trusted `check:push` command from `origin/main` while GitHub enforces the required check at merge; without `"push-policy": "hosted-merge-gate"`, editing `scripts["check:push"]` falls back to the full local `check`.
+GitHub Actions Cloud CI + Branch Protection (`ci / ci`) is the single source of truth for merge enforcement. `npx buildproveship-hooks merge-proof [sha]` verifies merge readiness for `HEAD` or `[sha]`: on repos with `"hosted-status-check"` and `"push-policy": "hosted-merge-gate"`, it verifies green required Cloud CI on the commit SHA; elsewhere it checks `BPS_PREPUSH_PASSED_FILE`.
 
-For ordinary branch pushes to GitHub `origin` (including dependency, lockfile, script, and tool-config edits), the hook verifies via `gh api` that `main` enforces the named GitHub Actions check (`integration_id` / `app_id` `15368`) through a repository or organization ruleset or classic branch protection, then runs the quick script without taking the machine-wide full-check lock or recording a full local pass. With `"push-policy": "hosted-merge-gate"`, branch pushes editing `.github/workflows`, `.github/actions`, or `.husky` also stay on `check:push` while server-side required checks, Cloud CI full-suite auto-escalation, and scoped `.github/CODEOWNERS` enforce gate integrity; without `"push-policy": "hosted-merge-gate"`, those gate edits fall back to the full local check. Release tags, missing `gh` access, and unverified rules always keep the full local check. `npx buildproveship-hooks merge-proof [sha]` verifies merge readiness for `HEAD` or `[sha]`: on `hosted-merge-gate` repos it accepts green required Cloud CI (`ci / ci`) on the commit SHA without requiring `~/.cache/bps-prepush-passed`; on local-only repos it checks `~/.cache/bps-prepush-passed`.
+`pnpm exec buildproveship-hooks verify` runs `pnpm run check` directly without acquiring any machine-wide lock.
 
-`pnpm exec buildproveship-hooks verify` runs `pnpm run check` under the heavy machine-wide check lock.
-
-`pnpm exec buildproveship-hooks run [--tier heavy|light] [--] <cmd> [args...]` runs any standalone command under the machine-wide check lock and below-normal priority (`BPS_CHECK_LOCK_NICE=0` opts out), so competing jobs wait their turn instead of starving Dev on a shared Mac (RRDPLAT-481, RRDPLAT-510):
-
-- **Two-tier locking**: heavy full-suite jobs (`check`, `verify`, `verify-clean`, `test:coverage`, `test:e2e`, `guardrails`, `build`, full `lint`, `pre-push` full check) share a bounded heavy pool (`BPS_CHECK_LOCK_SLOTS`, 1–4, default `1`). Light/fast jobs (`format:check`, changed-file `buildproveship-hooks lint`, single-file tests/lint, `--static` guardrails, or `--tier light` / `BPS_CHECK_LOCK_TIER=light`) use a separate bounded light pool (`BPS_CHECK_LOCK_LIGHT_SLOTS`, 1–6, default `3`) so they do not block behind long heavy runs.
-- **Fair FIFO wait queue & hardening**: waiters enqueue an atomic ticket in `<lockDir>.queue` (dead PIDs and stale tickets auto-prune) and print the active holder(s), hold duration, and queue position while waiting. Active locks expire after `BPS_CHECK_LOCK_MAX_HOLD_MS` (default 20 min heavy, 5 min light), clean up on `SIGINT`/`SIGTERM`, and verify ownership before release.
+`pnpm exec buildproveship-hooks run [--tier heavy|light] [--] <cmd> [args...]` is a direct lock-free pass-through (retained for backward compatibility with existing `package.json` scripts while consumers remove the wrapper); the machine-wide `~/.cache/bps-check.lock` mutex is retired (`RRDPLAT-533`).
 
 Cheaper CI checks (RRDPLAT-169 to 173):
 
@@ -189,7 +180,7 @@ the full commit sha of a release tag:
   The copied workflow includes an immutable installer reference; the rollout renderer substitutes the already-selected Config release SHA.
   Both paths install the scanner once. The agent rules tell it to run `npx buildproveship-hooks verify` before it opens a pull request.
 
-There is no shared pull-request CI (owner CI decision, 1 Dec 2026, RRDPLAT-187): `reusable-ci.yml`, `route-runner.yml`, `reusable-branch-name.yml`, `classify-changes.yml` and the `templates/workflows/pr.yml` caller were removed in 14.0.0, with the runner router, its GitHub App secrets and the `-paused` label convention. The pre-push hook on the owner's Mac is the gate; merge once it has passed. Callers pinned the removed workflow by SHA, so they keep working until they delete their own `pr.yml`. The E2E workflow never runs for pull requests, on `main` or on a schedule.
+This repository runs `.github/workflows/pr.yml` (`ci / ci`) on pull requests and `.github/workflows/release.yml` on merges to `main`. Every repository adopting thin local hooks relies on GitHub Actions Cloud CI + GitHub Branch Protection (`ci / ci`) as the single source of truth for merge enforcement. The E2E workflow never runs on pull requests or pushes to `main`.
 
 Owner ruling (1 Dec 2026): every repo keeps only thin callers (`uses: pamirascent/code-governance/.github/workflows/<name>.yml@<sha>`, each declared secret passed by name where needed, since `secrets: inherit` does not cross organizations, no `steps:`); a real difference becomes an input of the reusable workflow. The `thin-workflows` guardrail warns about a consumer job with its own steps (`copilot-setup-steps.yml`, which GitHub requires to have steps, and this repo are exempt). `rollout.js` does not rewrite a repo's existing workflows (they need review): copy the template and pin the sha by hand.
 

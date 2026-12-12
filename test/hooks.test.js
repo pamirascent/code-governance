@@ -1,7 +1,7 @@
 // Test classification: integration
 // Review status: Not Reviewed
 // Evidence: synthetic
-// Scope: shared hooks and workflows using temporary repositories and controlled subprocess failures.
+// Scope: shared thin hooks (pre-commit, commit-msg, pre-push, install) and workflows using temporary repositories.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
@@ -35,15 +35,13 @@ test("capture reports a command that cannot start without throwing", () => {
   assert.match(result.stderr, /ENOENT/);
 });
 
-/** Environment for spawned git and hooks: no GIT_* (tests run inside the pre-push hook) and no CI. */
+/** Environment for spawned git and hooks: no GIT_* and no CI. */
 function cleanEnv() {
   /** @type {NodeJS.ProcessEnv} */
   const env = {};
   for (const [name, value] of Object.entries(process.env)) {
     if (!name.startsWith("GIT_") && name !== "CI") env[name] = value;
   }
-  // Fixture pushes take their own check lock, never the machine's (RRDPLAT-211).
-  env["BPS_CHECK_LOCK_DIR"] = join(fixtureRoot, "check.lock");
   return env;
 }
 
@@ -100,23 +98,13 @@ function makeRepo(files = {}) {
       scripts: { check: "node check.js" },
     }),
   );
-  // Stands in for the repo's real `npm run check`: fails on a leaked GIT_DIR, FAIL_CHECK, or src/broken.js.
-  write(
-    work,
-    "check.js",
-    'import { existsSync } from "node:fs";\nprocess.exit(process.env["GIT_DIR"] || process.env["FAIL_CHECK"] || existsSync("src/broken.js") ? 1 : 0);\n',
-  );
-  write(
-    work,
-    "eslint.config.js",
-    'export default [{ files: ["**/*.js"], rules: { "no-undef": "error" } }];\n',
-  );
+  write(work, "check.js", "process.exit(1);\n");
   for (const [name, content] of Object.entries(files))
     write(work, name, content);
   git(work, "add", ".");
   git(work, "commit", "--quiet", "-m", "RRDPLAT-104: fixture");
   git(work, "push", "--quiet", "origin", "main");
-  // eslint, prettier and lint-staged resolve from this repo's node_modules.
+  // prettier and lint-staged resolve from this repo's node_modules.
   symlinkSync(join(REPO, "node_modules"), join(work, "node_modules"));
   return { work, origin, clone };
 }
@@ -153,40 +141,26 @@ test("gitleaks is installed (the secret test must run, never skip)", () => {
   );
 });
 
-test("pre-commit blocks a lint error and lets clean code through", () => {
-  const { work } = makeRepo();
-  write(work, "bad.js", "undefinedThing();\n");
-  git(work, "add", "bad.js");
-  const blocked = runHook(work, "pre-commit");
-  assert.notEqual(blocked.status, 0);
-  assert.match(blocked.output, /no-undef/);
-
-  git(work, "reset", "--quiet", "bad.js");
-  write(work, "good.js", "export const answer = 42;\n");
-  git(work, "add", "good.js");
-  assert.equal(runHook(work, "pre-commit").status, 0);
-});
-
-test("pre-commit blocks a guardrail finding in the staged files only (RRDPLAT-180)", () => {
-  // Built at run time so this test file holds no long literal twice itself.
+test("pre-commit formats staged files with Prettier without running ESLint or guardrails", () => {
   const policy = `"${"Your session has ended. Sign in again to keep working on this workspace. ".repeat(2)}"`;
   const { work } = makeRepo({
-    "scripts/old.sh": "git diff --name-only origin/main HEAD\n",
+    "eslint.config.js":
+      'export default [{ files: ["**/*.js"], rules: { "no-undef": "error" } }];\n',
     "src/messages.js": `export const ended = ${policy};\n`,
   });
-  // A finding already on main, in a file this commit does not touch, does not block it.
-  write(work, "src/ok.js", "export const answer = 42;\n");
-  git(work, "add", "src/ok.js");
-  assert.equal(runHook(work, "pre-commit").status, 0);
-
-  // A second copy of a long literal in a staged file does.
+  // ESLint undefined-variable error and static guardrail findings do not block local pre-commit (Cloud CI enforces them).
+  write(work, "src/unformatted.js", "export const   answer={a:1,b:2}\n");
   write(work, "src/errors.js", `export const expired = ${policy};\n`);
-  git(work, "add", "src/errors.js");
-  const blocked = runHook(work, "pre-commit");
-  assert.notEqual(blocked.status, 0);
-  // The first copy (in path order) is reported, naming the staged file.
-  assert.match(blocked.output, /duplicated-long-literal .*src\/errors\.js/);
-  assert.doesNotMatch(blocked.output, /diff-without-merge-base/);
+  write(work, "src/undef.js", "undefinedThing();\n");
+  git(work, "add", "src/unformatted.js", "src/errors.js", "src/undef.js");
+  const result = runHook(work, "pre-commit");
+  assert.equal(result.status, 0, result.output);
+  assert.equal(
+    readFileSync(join(work, "src/unformatted.js"), "utf8"),
+    "export const answer = { a: 1, b: 2 };\n",
+  );
+  assert.doesNotMatch(result.output, /buildproveship-guardrails/);
+  assert.doesNotMatch(result.output, /no-undef/);
 });
 
 test("pre-commit blocks a leaked secret", () => {
@@ -235,35 +209,7 @@ test("commit-msg blocks a subject with no Jira key", () => {
   }
 });
 
-test("pre-push blocks a branch that is behind the latest origin/main, then passes once rebased", () => {
-  const { work, clone } = makeRepo();
-  git(work, "checkout", "--quiet", "-b", "feature/RRDPLAT-1-feature");
-  write(work, "feature.js", "export const a = 1;\n");
-  git(work, "add", ".");
-  git(work, "commit", "--quiet", "-m", "RRDPLAT-104: feature");
-
-  const other = clone("other"); // somebody else lands a commit on main; `work` has not fetched it
-  write(other, "other.js", "export const b = 2;\n");
-  git(other, "add", ".");
-  git(other, "commit", "--quiet", "-m", "RRDPLAT-1: other");
-  git(other, "push", "--quiet", "origin", "main");
-
-  const stale = runHook(work, "pre-push", {
-    input: pushLine(work, "feature/RRDPLAT-1-feature"),
-  });
-  assert.notEqual(stale.status, 0);
-  assert.match(stale.output, /not rebased on the latest origin\/main/);
-
-  git(work, "rebase", "--quiet", "origin/main");
-  assert.equal(
-    runHook(work, "pre-push", {
-      input: pushLine(work, "feature/RRDPLAT-1-feature"),
-    }).status,
-    0,
-  );
-});
-
-test("pre-push blocks a direct push to main", () => {
+test("pre-push blocks direct pushes to main", () => {
   const { work } = makeRepo();
   const result = runHook(work, "pre-push", {
     input: `refs/heads/main ${git(work, "rev-parse", "HEAD")} refs/heads/main ${ZERO}\n`,
@@ -272,330 +218,247 @@ test("pre-push blocks a direct push to main", () => {
   assert.match(result.output, /direct pushes to main are blocked/);
 });
 
-/** A repo whose `check` script stands in for a real check (see makeRepo).
- * @param {Record<string, string>} extraFiles
- */
-function makeScriptedRepo(extraFiles = {}) {
-  return makeRepo(extraFiles);
-}
-
-/**
- * Commit one change on a new branch off main and return its push line.
- * @param {string} work
- * @param {string} branch
- * @param {() => void} change
- */
-function branchWithChange(work, branch, change) {
-  git(work, "checkout", "--quiet", "-b", branch, "main");
-  change();
-  git(work, "add", ".");
-  git(work, "commit", "--quiet", "-m", "RRDPLAT-104: change");
-  return pushLine(work, branch);
-}
-
-test("pre-push runs the repo's npm run check as the gate, and nothing else", () => {
-  const { work } = makeScriptedRepo();
-  /** @param {string} branch @param {string} file */
-  const branchWith = (branch, file) =>
-    branchWithChange(work, branch, () =>
-      write(work, file, "export const a = 1;\n"),
-    );
-
-  const failing = runHook(work, "pre-push", {
-    input: branchWith("feature/RRDPLAT-1-broken", "src/broken.js"),
-  });
-  assert.notEqual(failing.status, 0);
-  assert.match(failing.output, /npm run --silent check/);
-
-  // Git gives hooks GIT_DIR; the repo's check must not see it (it would point temporary repos at this one).
-  const fine = runHook(work, "pre-push", {
-    input: branchWith("feature/RRDPLAT-1-fine", "src/ok.js"),
-    env: { ...cleanEnv(), GIT_DIR: join(work, ".git") },
-  });
-  assert.equal(fine.status, 0, fine.output);
-
-  const failed = runHook(work, "pre-push", {
-    input: pushLine(work, "feature/RRDPLAT-1-fine"),
-    env: { ...cleanEnv(), FAIL_CHECK: "1" },
-  });
-  assert.notEqual(failed.status, 0);
-
-  // A docs-only change is checked too: the gate has no exemptions.
-  const docs = branchWith("feature/RRDPLAT-1-docs", "README.md");
-  assert.notEqual(
-    runHook(work, "pre-push", {
-      input: docs,
-      env: { ...cleanEnv(), FAIL_CHECK: "1" },
-    }).status,
-    0,
-  );
-});
-
-test("hosted-merge-gate verifies GitHub ruleset enforcement for any consumer repo and keeps protected quick script", () => {
-  const pkg = {
-    scripts: { check: "exit 1", "check:push": "echo quick check ran" },
-    "buildproveship-hooks": {
-      "hosted-status-check": "ci / ci",
-      "push-policy": "hosted-merge-gate",
-    },
-  };
-  const { work } = makeRepo({ "package.json": JSON.stringify(pkg) });
-  const bin = join(work, ".git", "fixture-bin-policy");
-  mkdirSync(bin);
-  const gh = join(bin, "gh");
+/** @param {string} allowedRepo */
+function makeFakeGhDir(allowedRepo) {
+  const binDir = mkdtempSync(join(fixtureRoot, "gh-bin-"));
+  const responder = join(binDir, "gh.cjs");
   writeFileSync(
-    gh,
-    [
-      "#!/bin/sh",
-      'if [ "$*" = "api --hostname github.com repos/buildproveship/frontend-ui/rules/branches/main" ]; then',
-      '  printf \'[{"type":"required_status_checks","ruleset_source_type":"Repository","ruleset_source":"buildproveship/frontend-ui","parameters":{"required_status_checks":[{"context":"ci / ci","integration_id":15368}]}}]\'',
-      "  exit 0",
-      "fi",
-      'printf "[]"',
-    ].join("\n"),
-    { mode: 0o700 },
-  );
-  const env = {
-    ...cleanEnv(),
-    PATH: `${bin}:${process.env["PATH"] ?? ""}`,
-  };
-  const input = branchWithChange(work, "feature/RRDPLAT-114-script", () =>
-    write(work, "scripts/example.js", "export const example = true;"),
-  );
-  const app = runHook(work, "pre-push", {
-    args: ["origin", "git@github.com:buildproveship/frontend-ui.git"],
-    input,
-    env,
-  });
-  assert.equal(app.status, 0, app.output);
-  assert.match(app.output, /quick check ran/);
-  const edited = branchWithChange(work, "feature/RRDPLAT-114-edit-quick", () =>
-    write(
-      work,
-      "package.json",
-      JSON.stringify({
-        ...pkg,
-        scripts: { check: "exit 1", "check:push": "exit 2" },
-      }),
-    ),
-  );
-  const editedResult = runHook(work, "pre-push", {
-    args: ["origin", "git@github.com:buildproveship/frontend-ui.git"],
-    input: edited,
-    env,
-  });
-  assert.equal(editedResult.status, 0, editedResult.output);
-  assert.match(editedResult.output, /quick check ran/);
-  git(work, "checkout", "--quiet", "feature/RRDPLAT-114-script");
-  const other = runHook(work, "pre-push", {
-    args: ["origin", "git@github.com:example/other.git"],
-    input,
-    env,
-  });
-  assert.notEqual(other.status, 0, other.output);
-  assert.doesNotMatch(other.output, /quick check ran/);
-});
-
-test("hosted pre-push uses the quick check only with a trusted opt-in and the exact required GitHub Actions check", () => {
-  const receipt = join(fixtureRoot, "hosted-prepush-passed");
-  const quickScript = "echo quick check ran";
-  const packageJson = {
-    name: "hosted-fixture",
-    type: "module",
-    scripts: { check: "node check.js", "check:push": quickScript },
-    "buildproveship-hooks": { "hosted-status-check": "ci / ci" },
-  };
-  const { work } = makeRepo({ "package.json": JSON.stringify(packageJson) });
-  const bin = join(work, ".git", "fixture-bin");
-  mkdirSync(bin);
-  const gh = join(bin, "gh");
-  writeFileSync(
-    gh,
-    '#!/bin/sh\n[ "$*" = "api --hostname github.com repos/example/repo/rules/branches/main" ] || exit 1\nprintf "%s" "$FIXTURE_GH_RULES"\n',
-    { mode: 0o700 },
-  );
-  const remote = ["origin", "git@github.com:example/repo.git"];
-  const rule = {
+    responder,
+    `const path = process.argv[process.argv.length - 1];
+if (path === "repos/${allowedRepo}/rules/branches/main") {
+  process.stdout.write(JSON.stringify([{
     type: "required_status_checks",
     ruleset_source_type: "Repository",
-    ruleset_source: "example/repo",
-    parameters: {
-      required_status_checks: [{ context: "ci / ci", integration_id: 15368 }],
-    },
-  };
-  const input = branchWithChange(work, "feature/RRDPLAT-114-hosted", () =>
-    write(work, "README.md", "ordinary branch"),
+    ruleset_source: ${JSON.stringify(allowedRepo)},
+    parameters: { required_status_checks: [{ context: "ci / ci", integration_id: 15368 }] },
+  }]));
+  process.exit(0);
+}
+process.exit(1);\n`,
   );
-  const env = {
-    ...cleanEnv(),
-    PATH: `${bin}:${process.env["PATH"] ?? ""}`,
-    BPS_PREPUSH_PASSED_FILE: receipt,
-    FAIL_CHECK: "1",
-  };
-  const match = runHook(work, "pre-push", {
-    args: remote,
-    input,
-    env: { ...env, FIXTURE_GH_RULES: JSON.stringify([rule]) },
-  });
-  assert.equal(match.status, 0, match.output);
-  assert.match(match.output, /quick check ran/);
-  assert.ok(!existsSync(receipt), "quick checks must not record a full pass");
-
-  for (const unverified of [
-    [],
-    [{ ...rule, ruleset_source_type: "Organization" }],
-    [{ ...rule, ruleset_source: "example/other" }],
-    [
-      {
-        ...rule,
-        parameters: {
-          required_status_checks: [{ context: "ci / ci", integration_id: 1 }],
-        },
-      },
-    ],
-  ]) {
-    const result = runHook(work, "pre-push", {
-      args: remote,
-      input,
-      env: { ...env, FIXTURE_GH_RULES: JSON.stringify(unverified) },
-    });
-    assert.notEqual(result.status, 0, result.output);
-    assert.match(result.output, /npm run --silent check\n/);
-    assert.doesNotMatch(result.output, /quick check ran/);
-  }
-  const mismatched = runHook(work, "pre-push", {
-    args: ["origin", "https://github.com/example/other.git"],
-    input,
-    env: { ...env, FIXTURE_GH_RULES: JSON.stringify([rule]) },
-  });
-  assert.notEqual(mismatched.status, 0, mismatched.output);
-
-  const changed = branchWithChange(
-    work,
-    "feature/RRDPLAT-114-edited-script",
-    () =>
-      write(
-        work,
-        "package.json",
-        JSON.stringify({
-          ...packageJson,
-          scripts: { ...packageJson.scripts, "check:push": "node --version" },
-        }),
-      ),
+  const gh = join(binDir, "gh");
+  writeFileSync(
+    gh,
+    `#!/bin/sh\nexec "${process.execPath}" "${responder}" "$@"\n`,
   );
-  const modified = runHook(work, "pre-push", {
-    args: remote,
-    input: changed,
-    env: { ...env, FIXTURE_GH_RULES: JSON.stringify([rule]) },
-  });
-  assert.notEqual(modified.status, 0, modified.output);
-  assert.match(modified.output, /npm run --silent check\n/);
+  chmodSync(gh, 0o700);
+  return binDir;
+}
 
-  const editedWorkflow = branchWithChange(
-    work,
-    "feature/RRDPLAT-114-gate-edit",
-    () => write(work, ".github/workflows/pr.yml", "name: changed workflow"),
-  );
-  const gateChange = runHook(work, "pre-push", {
-    args: remote,
-    input: editedWorkflow,
-    env: { ...env, FIXTURE_GH_RULES: JSON.stringify([rule]) },
-  });
-  assert.notEqual(gateChange.status, 0, gateChange.output);
-  assert.match(gateChange.output, /npm run --silent check\n/);
-});
-
-test("pre-push fails clearly in a repo with no check script", () => {
-  const { work } = makeRepo({
-    "package.json": JSON.stringify({ name: "fixture", type: "module" }),
-  });
-  const input = branchWithChange(work, "feature/RRDPLAT-1-nocheck", () =>
-    write(work, "src/a.js", "export const a = 1;\n"),
-  );
-  const result = runHook(work, "pre-push", { input });
-  assert.notEqual(result.status, 0);
-  assert.match(result.output, /no "check" script/);
-});
-
-test("pre-push runs a repo's extension commands first, and one that fails stops the push", () => {
-  const { work } = makeRepo({
+test("pre-push lets feature branches push freely on hosted-merge-gate repos without running check, fetching, or acquiring locks", () => {
+  const { work, clone } = makeRepo({
     "package.json": JSON.stringify({
-      name: "fixture",
+      name: "hosted-fixture",
       type: "module",
       scripts: { check: "node check.js" },
       "buildproveship-hooks": {
-        "pre-push": ["echo first-extension", "exit 7"],
+        "hosted-status-check": "ci / ci",
+        "push-policy": "hosted-merge-gate",
       },
     }),
   });
-  const input = branchWithChange(work, "feature/RRDPLAT-1-extend", () =>
-    write(work, "src/a.js", "export const a = 1;\n"),
-  );
-  const result = runHook(work, "pre-push", { input });
-  assert.equal(result.status, 7, result.output);
-  assert.match(result.output, /first-extension/);
+  const lockDir = join(fixtureRoot, "never-created.lock");
+  const recordFile = join(fixtureRoot, "never-written-passed");
+
+  // Move origin/main ahead without rebasing work.
+  const other = clone("other");
+  write(other, "other.js", "export const b = 2;\n");
+  git(other, "add", ".");
+  git(other, "commit", "--quiet", "-m", "RRDPLAT-533: other");
+  git(other, "push", "--quiet", "origin", "main");
+
+  // Old commit, behind origin/main, failing check script, dirty working tree, and even a non-checked-out branch.
+  git(work, "checkout", "--quiet", "-b", "feature/RRDPLAT-533-wip", "main");
+  write(work, "src/wip.js", "export const a = 1;\n");
+  git(work, "add", ".");
+  const old = new Date(Date.now() - 10 * 86_400_000).toISOString();
+  git(work, "commit", "--quiet", "--date", old, "-m", "RRDPLAT-533: old wip");
+  const wipPush = pushLine(work, "feature/RRDPLAT-533-wip");
+
+  git(work, "checkout", "--quiet", "-b", "custom-branch-name", "main");
+  write(work, "src/second.js", "export const b = 2;\n");
+  git(work, "add", ".");
+  git(work, "commit", "--quiet", "-m", "RRDPLAT-533: second");
+  write(work, "package.json", "{}\n"); // dirty working tree & no check script
+
+  const baseEnv = cleanEnv();
+  const ghBin = makeFakeGhDir("buildproveship/buildproveship");
+  const env = {
+    ...baseEnv,
+    PATH: `${ghBin}:${baseEnv["PATH"] ?? ""}`,
+    BPS_CHECK_LOCK_DIR: lockDir,
+    BPS_PREPUSH_PASSED_FILE: recordFile,
+  };
+  for (const input of [wipPush, pushLine(work, "custom-branch-name")]) {
+    const result = runHook(work, "pre-push", {
+      args: ["origin", "https://github.com/buildproveship/buildproveship.git"],
+      input,
+      env,
+    });
+    assert.equal(result.status, 0, result.output);
+    assert.doesNotMatch(result.output, /npm run/);
+  }
+  assert.equal(existsSync(lockDir), false);
+  assert.equal(existsSync(recordFile), false);
+
+  // Pushing to an unverified/other remote URL does not skip local checks.
+  const otherRemote = runHook(work, "pre-push", {
+    args: ["mirror", "https://github.com/example/unprotected.git"],
+    input: pushLine(work, "custom-branch-name"),
+    env,
+  });
+  assert.notEqual(otherRemote.status, 0);
+
+  // Configured package.json pre-push extensions fail loudly with an actionable migration message.
+  const extRepo = makeRepo({
+    "package.json": JSON.stringify({
+      name: "ext-fixture",
+      "buildproveship-hooks": { "pre-push": ["npm run check:push"] },
+    }),
+  });
+  git(extRepo.work, "checkout", "--quiet", "-b", "feature/RRDPLAT-533-ext");
+  const extPush = runHook(extRepo.work, "pre-push", {
+    input: pushLine(extRepo.work, "feature/RRDPLAT-533-ext"),
+  });
+  assert.notEqual(extPush.status, 0);
+  assert.match(extPush.output, /"buildproveship-hooks"\."pre-push"/);
 });
 
-test("pre-push only vouches for the checked-out commit", () => {
-  const { work } = makeScriptedRepo();
-  const first = branchWithChange(work, "feature/RRDPLAT-1-first", () =>
-    write(work, "src/a.js", "export const a = 1;\n"),
-  );
-  branchWithChange(work, "feature/RRDPLAT-1-second", () =>
-    write(work, "src/b.js", "export const b = 1;\n"),
-  );
-  // `first` is pushed while `second` is checked out: the scripts would test the wrong code.
-  const other = runHook(work, "pre-push", { input: first });
-  assert.notEqual(other.status, 0);
-  assert.match(other.output, /one branch at a time/);
+test("pre-push runs lock-free local check for consumers without hosted-merge-gate and skips it on branch deletion", () => {
+  const { work } = makeRepo({
+    ".gitignore": "node_modules\n",
+  });
+  const lockDir = join(fixtureRoot, "non-hosted-never-created.lock");
+  const recordFile = join(fixtureRoot, "non-hosted-passed");
+  const env = {
+    ...cleanEnv(),
+    BPS_CHECK_LOCK_DIR: lockDir,
+    BPS_PREPUSH_PASSED_FILE: recordFile,
+  };
 
-  write(
+  git(work, "checkout", "--quiet", "-b", "feature/RRDPLAT-533-other", "main");
+  write(work, "other-branch.js", "export const o = 1;\n");
+  git(work, "add", ".");
+  git(work, "commit", "--quiet", "-m", "RRDPLAT-533: other branch");
+  const otherPush = pushLine(work, "feature/RRDPLAT-533-other");
+
+  git(
     work,
-    "package.json",
-    `${readFileSync(join(work, "package.json"), "utf8")}\n`,
+    "checkout",
+    "--quiet",
+    "-b",
+    "feature/RRDPLAT-533-local-check",
+    "main",
   );
+  // Pushing a non-checked-out commit is rejected before running check.
+  const mismatch = runHook(work, "pre-push", { input: otherPush, env });
+  assert.notEqual(mismatch.status, 0);
+  assert.match(mismatch.output, /checked-out HEAD/);
+
+  // Dirty worktree is rejected before running check.
+  write(work, "dirty.js", "export const d = 1;\n");
   const dirty = runHook(work, "pre-push", {
-    input: pushLine(work, "feature/RRDPLAT-1-second"),
+    input: pushLine(work, "feature/RRDPLAT-533-local-check"),
+    env,
   });
   assert.notEqual(dirty.status, 0);
   assert.match(dirty.output, /uncommitted changes/);
+  rmSync(join(work, "dirty.js"));
+
+  const failed = runHook(work, "pre-push", {
+    input: pushLine(work, "feature/RRDPLAT-533-local-check"),
+    env,
+  });
+  assert.notEqual(failed.status, 0);
+  assert.equal(existsSync(lockDir), false);
+  assert.equal(existsSync(recordFile), false);
+
+  // Branch deletion never runs local check.
+  const head = git(work, "rev-parse", "HEAD");
+  assert.equal(
+    runHook(work, "pre-push", {
+      input: `(delete) ${ZERO} refs/heads/feature/RRDPLAT-533-local-check ${head}\n`,
+      env,
+    }).status,
+    0,
+  );
+
+  // Clean passing push records HEAD, strips inherited GIT_* env, and never creates a cross-repo lock.
+  write(
+    work,
+    "check.js",
+    "if (process.env.GIT_DIR || process.env.GIT_INDEX_FILE) process.exit(2);\nprocess.exit(0);\n",
+  );
+  git(work, "add", "check.js");
+  git(work, "commit", "--quiet", "-m", "RRDPLAT-533: pass check");
+  const passSha = git(work, "rev-parse", "HEAD");
+  const passed = runHook(work, "pre-push", {
+    input: pushLine(work, "feature/RRDPLAT-533-local-check"),
+    env: {
+      ...env,
+      GIT_DIR: join(work, ".git"),
+      GIT_INDEX_FILE: join(work, ".git", "index"),
+    },
+  });
+  assert.equal(passed.status, 0, passed.output);
+  assert.equal(existsSync(lockDir), false);
+  assert.match(readFileSync(recordFile, "utf8"), new RegExp(passSha));
 });
 
-test("pre-push fails when Git cannot inspect the working tree status", () => {
-  const { work } = makeScriptedRepo();
-  const input = branchWithChange(work, "feature/RRDPLAT-1-inspection", () =>
-    write(work, "src/a.js", "export const a = 1;\n"),
-  );
-  const bin = join(work, "fake-bin");
-  mkdirSync(bin);
-  const realGit = spawnSync("which", ["git"], {
-    encoding: "utf8",
-  }).stdout.trim();
-  writeFileSync(
-    join(bin, "git"),
-    `#!/bin/sh
-if [ "$1" = "$FAIL_GIT_COMMAND" ]; then
-  echo "synthetic inspection failure" >&2
-  exit 2
-fi
-exec "$REAL_GIT" "$@"
-`,
-  );
-  chmodSync(join(bin, "git"), 0o755);
-  for (const command of ["status"]) {
-    const result = runHook(work, "pre-push", {
-      input,
-      env: {
-        ...cleanEnv(),
-        PATH: `${bin}:${process.env["PATH"]}`,
-        REAL_GIT: realGit,
-        FAIL_GIT_COMMAND: command,
-      },
+test("pre-push protects release tag format, ordering, and immutability without moving or deleting tags", () => {
+  const { work, origin } = makeRepo();
+  const main = git(work, "rev-parse", "HEAD");
+  /** @param {string} tag @param {string} localSha @param {string} [remoteSha] */
+  const pushTag = (tag, localSha, remoteSha = ZERO) =>
+    runHook(work, "pre-push", {
+      input: `refs/tags/${tag} ${localSha} refs/tags/${tag} ${remoteSha}\n`,
     });
-    assert.notEqual(result.status, 0, `${command}: ${result.output}`);
-    assert.match(result.output, /synthetic inspection failure/);
-    assert.doesNotMatch(result.output, /npm run/);
-  }
+
+  assert.equal(pushTag("v1.4.0", main).status, 0);
+  assert.equal(pushTag("@buildproveship/ui-web@2.0.0", main).status, 0);
+  assert.equal(pushTag("v1.5.0-rc.1", main).status, 0);
+
+  // Pushing a version older than an already-published remote tag is blocked.
+  git(origin, "tag", "v1.5.0", main);
+  const backwards = pushTag("v1.4.0", main);
+  assert.notEqual(backwards.status, 0);
+  assert.match(backwards.output, /v1\.5\.0 is already released/);
+
+  const named = pushTag("uat-latest", main);
+  assert.notEqual(named.status, 0);
+  assert.match(named.output, /not a release tag/);
+
+  const moved = pushTag("v1.4.0", main, main);
+  assert.notEqual(moved.status, 0);
+  assert.match(moved.output, /release tags never move/);
+
+  const deleted = pushTag("v1.4.0", ZERO, main);
+  assert.notEqual(deleted.status, 0);
+  assert.match(deleted.output, /cannot be deleted/);
+
+  // A commit that is not on origin/main cannot be tagged as a release.
+  git(
+    work,
+    "checkout",
+    "--quiet",
+    "-b",
+    "feature/RRDPLAT-533-unmerged",
+    "main",
+  );
+  write(work, "src/ok.js", "export const a = 1;\n");
+  git(work, "add", ".");
+  git(work, "commit", "--quiet", "-m", "RRDPLAT-533: unmerged");
+  const offMain = pushTag("v1.6.0", git(work, "rev-parse", "HEAD"));
+  assert.notEqual(offMain.status, 0);
+  assert.match(offMain.output, /must point at a commit on origin\/main/);
+
+  // Deleting a branch is always allowed.
+  assert.equal(
+    runHook(work, "pre-push", {
+      input: `(delete) ${ZERO} refs/heads/feature/RRDPLAT-533-done ${main}\n`,
+    }).status,
+    0,
+  );
 });
 
 test("install fails without writing hooks when Git configuration is locked", () => {
@@ -685,7 +548,7 @@ test("workflows install from GitHub Packages with a token, and the ones that run
     assert.match(text, /packages: read/, file);
   }
   // Config's own check includes test/hooks.test.js, which needs gitleaks.
-  for (const file of ["release.yml", "copilot-setup-steps.yml"]) {
+  for (const file of ["pr.yml", "release.yml", "copilot-setup-steps.yml"]) {
     const text = readFileSync(join(REPO, ".github/workflows", file), "utf8");
     assert.match(text, /uses: \.\/\.github\/actions\/install-gitleaks/, file);
   }
@@ -696,169 +559,6 @@ test("the package ships the hooks bin and its files", () => {
   assert.equal(pkg.bin["buildproveship-hooks"], "./hooks/cli.js");
   assert.ok(pkg.files.includes("hooks/*.js"));
   assert.ok(pkg.files.includes("templates"));
-});
-
-test("pre-push blocks a branch not named after its Jira ticket, new or already pushed, and lets bot branches through", () => {
-  const { work } = makeRepo();
-  const head = git(work, "rev-parse", "HEAD");
-  /** @param {string} branch @param {string} remoteSha */
-  const push = (branch, remoteSha) =>
-    runHook(work, "pre-push", {
-      input: `refs/heads/${branch} ${head} refs/heads/${branch} ${remoteSha}\n`,
-    });
-
-  const unnamed = push("claude/fix-things", ZERO);
-  assert.notEqual(unnamed.status, 0);
-  assert.match(unnamed.output, /not named after its Jira ticket/);
-
-  // Trunk-based development (RRDPLAT-190): a branch pushed before the naming rule no longer gets through either.
-  assert.notEqual(push("claude/fix-things", head).status, 0);
-  assert.equal(push("renovate/node-24.x", ZERO).status, 0);
-  assert.equal(push("feature/RRDSCRUM-99-demo", ZERO).status, 0);
-  // Deleting an old branch is always allowed: that is the clean-up.
-  assert.equal(
-    runHook(work, "pre-push", {
-      input: `(delete) ${ZERO} refs/heads/claude/fix-things ${head}\n`,
-    }).status,
-    0,
-  );
-});
-
-test("pre-push blocks environment and release branches next to main (RRDPLAT-190)", () => {
-  const { work } = makeRepo();
-  const head = git(work, "rev-parse", "HEAD");
-  for (const branch of [
-    "develop",
-    "dev",
-    "uat",
-    "staging",
-    "production",
-    "release/1.4",
-  ]) {
-    for (const remoteSha of [ZERO, head]) {
-      const result = runHook(work, "pre-push", {
-        input: `refs/heads/${branch} ${head} refs/heads/${branch} ${remoteSha}\n`,
-      });
-      assert.notEqual(result.status, 0, branch);
-      assert.match(
-        result.output,
-        /long-lived branch, and main is the only one/,
-        branch,
-      );
-    }
-  }
-});
-
-test("pre-push allows a release tag on main only, and never moves or deletes one (RRDPLAT-190)", () => {
-  const { work } = makeScriptedRepo();
-  const main = git(work, "rev-parse", "HEAD");
-  /** @param {string} tag @param {string} localSha @param {string} [remoteSha] */
-  const pushTag = (tag, localSha, remoteSha = ZERO) =>
-    runHook(work, "pre-push", {
-      input: `refs/tags/${tag} ${localSha} refs/tags/${tag} ${remoteSha}\n`,
-    });
-
-  assert.equal(pushTag("v1.4.0", main).status, 0);
-  assert.equal(pushTag("@buildproveship/ui-web@2.0.0", main).status, 0);
-  assert.equal(pushTag("v1.5.0-rc.1", main).status, 0);
-
-  const named = pushTag("uat-latest", main);
-  assert.notEqual(named.status, 0);
-  assert.match(named.output, /not a release tag/);
-
-  const moved = pushTag("v1.4.0", main, main);
-  assert.notEqual(moved.status, 0);
-  assert.match(moved.output, /release tags never move/);
-
-  const deleted = pushTag("v1.4.0", ZERO, main);
-  assert.notEqual(deleted.status, 0);
-  assert.match(deleted.output, /cannot be deleted/);
-
-  // A release never goes backwards (the 2 Dec 2026 v14.5.0-after-v14.5.1 tag).
-  git(work, "tag", "v2.0.0");
-  git(work, "push", "--quiet", "origin", "refs/tags/v2.0.0");
-  const backwards = pushTag("v1.9.0", main);
-  assert.notEqual(backwards.status, 0);
-  assert.match(backwards.output, /v2\.0\.0 is already released/);
-
-  // A commit that is not on origin/main cannot be released.
-  branchWithChange(work, "feature/RRDPLAT-1-unmerged", () =>
-    write(work, "src/ok.js", "export const a = 1;\n"),
-  );
-  const offMain = pushTag("v1.6.0", git(work, "rev-parse", "HEAD"));
-  assert.notEqual(offMain.status, 0);
-  assert.match(offMain.output, /must point at a commit on origin\/main/);
-});
-
-test("pre-push refuses a branch that carries a commit older than a week (RRDPLAT-190)", () => {
-  const { work } = makeScriptedRepo();
-  git(work, "checkout", "--quiet", "-b", "feature/RRDPLAT-1-old", "main");
-  write(work, "src/ok.js", "export const a = 1;\n");
-  git(work, "add", ".");
-  const old = new Date(Date.now() - 10 * 86_400_000).toISOString();
-  git(work, "commit", "--quiet", "--date", old, "-m", "RRDPLAT-1: old work");
-  const result = runHook(work, "pre-push", {
-    input: pushLine(work, "feature/RRDPLAT-1-old"),
-  });
-  assert.notEqual(result.status, 0);
-  assert.match(result.output, /branches live at most 7 days/);
-});
-
-test("pre-push records the commit that passed npm run check, and only that one, for the merge guard", () => {
-  const { work } = makeScriptedRepo();
-  const record = join(fixtureRoot, "prepush-passed");
-  const env = { ...cleanEnv(), BPS_PREPUSH_PASSED_FILE: record };
-  const broken = runHook(work, "pre-push", {
-    input: branchWithChange(work, "feature/RRDPLAT-187-broken", () =>
-      write(work, "src/broken.js", "export const a = 1;\n"),
-    ),
-    env,
-  });
-  assert.notEqual(broken.status, 0);
-  assert.throws(() => readFileSync(record, "utf8"), /ENOENT/);
-
-  const fine = runHook(work, "pre-push", {
-    input: branchWithChange(work, "feature/RRDPLAT-187-fine", () =>
-      write(work, "src/ok.js", "export const a = 1;\n"),
-    ),
-    env,
-  });
-  assert.equal(fine.status, 0, fine.output);
-  const head = git(work, "rev-parse", "HEAD").trim();
-  assert.deepEqual(readFileSync(record, "utf8").trim().split("\n"), [head]);
-});
-
-test("pre-push runs pnpm run --silent check when pnpm-lock.yaml is committed", () => {
-  const { work } = makeScriptedRepo({
-    "pnpm-lock.yaml": "lockfileVersion: '9.0'\n",
-  });
-  const binDir = mkdtempSync(join(fixtureRoot, "pnpm-bin-"));
-  const logFile = join(binDir, "calls.log");
-  write(
-    binDir,
-    "pnpm",
-    `#!/bin/sh
-echo "$@" >> ${JSON.stringify(logFile)}
-exit 0
-`,
-  );
-  chmodSync(join(binDir, "pnpm"), 0o755);
-  const baseEnv = cleanEnv();
-  const env = {
-    ...baseEnv,
-    PATH: `${binDir}:${baseEnv["PATH"] ?? ""}`,
-    BPS_PREPUSH_PASSED_FILE: join(fixtureRoot, "pnpm-prepush-passed"),
-  };
-  const result = runHook(work, "pre-push", {
-    input: branchWithChange(work, "feature/RRDPLAT-509-pnpm", () =>
-      write(work, "src/ok.js", "export const a = 1;\n"),
-    ),
-    env,
-  });
-  assert.equal(result.status, 0, result.output);
-  assert.deepEqual(readFileSync(logFile, "utf8").trim().split("\n"), [
-    "run --silent check",
-  ]);
 });
 
 test("merge-proof CLI verifies local pre-push records and fails closed when absent", () => {
@@ -875,4 +575,40 @@ test("merge-proof CLI verifies local pre-push records and fails closed when abse
   const present = runHook(work, "merge-proof", { args: ["HEAD"], env });
   assert.equal(present.status, 0, present.output);
   assert.match(present.output, /merge-proof: ok/);
+
+  // `buildproveship-hooks verify` records HEAD when clean and check passes, enabling merge-proof for local-only repos.
+  const verifyRepo = makeRepo({
+    ".gitignore": "node_modules\n",
+    "package.json": JSON.stringify({
+      name: "verify-fixture",
+      type: "module",
+      scripts: { check: "node -e 'process.exit(0)'" },
+    }),
+  });
+  const verifyRecord = join(fixtureRoot, "verify-merge-proof-passed");
+  const verifyEnv = { ...cleanEnv(), BPS_PREPUSH_PASSED_FILE: verifyRecord };
+  write(verifyRepo.work, "untracked.js", "export const u = 1;\n");
+  assert.equal(
+    runHook(verifyRepo.work, "verify", { env: verifyEnv }).status,
+    0,
+  );
+  assert.equal(
+    runHook(verifyRepo.work, "merge-proof", {
+      args: ["HEAD"],
+      env: verifyEnv,
+    }).status,
+    1,
+    "untracked files must prevent verify from writing a merge-proof receipt",
+  );
+  rmSync(join(verifyRepo.work, "untracked.js"));
+  assert.equal(
+    runHook(verifyRepo.work, "verify", { env: verifyEnv }).status,
+    0,
+  );
+  const verified = runHook(verifyRepo.work, "merge-proof", {
+    args: ["HEAD"],
+    env: verifyEnv,
+  });
+  assert.equal(verified.status, 0, verified.output);
+  assert.match(verified.output, /merge-proof: ok/);
 });

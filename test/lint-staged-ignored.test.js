@@ -1,59 +1,48 @@
-// Classification: integration; the shared lint-staged ESLint command against a temporary repo that ignores a generated file; Not Reviewed.
+// Classification: integration; the shared lint-staged Prettier-only config against a temporary repo; Not Reviewed.
 // Evidence: synthetic.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import config from "../hooks/lint-staged.config.js";
 
 const source = fileURLToPath(new URL("../", import.meta.url));
-const [eslintCommand] = config["*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"];
+const jsCommand = config["*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"];
 
-/**
- * @param {string} directory
- * @param {string} command
- */
-function lint(directory, command) {
-  const [bin, ...args] = command.split(" ");
+test("shared lint-staged config runs Prettier only (no ESLint) on staged JS/TS files", (t) => {
+  assert.equal(typeof jsCommand, "string");
+  assert.match(jsCommand, /^prettier\b/);
+  assert.doesNotMatch(JSON.stringify(config), /\beslint\b/);
+
+  const directory = mkdtempSync(join(tmpdir(), "lint-staged-prettier-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const file = join(directory, "sample.js");
+  writeFileSync(file, "export const   x={a:1}\n");
+  const [bin = "", ...args] = jsCommand.split(" ");
   const result = spawnSync(
     join(source, "node_modules/.bin", bin),
-    [...args.filter((arg) => arg !== "--fix"), "generated.js"],
-    { cwd: directory, encoding: "utf8" },
+    [...args, "sample.js"],
+    {
+      cwd: directory,
+      encoding: "utf8",
+    },
   );
-  // A missing binary is a broken test, never a lint result.
   assert.equal(result.error, undefined);
-  return result;
-}
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.equal(readFileSync(file, "utf8"), "export const x = { a: 1 };\n");
 
-test("A staged file the repo's ESLint config ignores does not fail the commit, and the guard is the flag", (t) => {
-  const directory = mkdtempSync(join(tmpdir(), "lint-staged-ignored-"));
-  t.after(() => rmSync(directory, { recursive: true, force: true }));
-  writeFileSync(
-    join(directory, "eslint.config.js"),
-    'export default [{ ignores: ["generated.js"] }];\n',
+  // Unparseable JS fails Prettier so syntax errors are still caught on staged files.
+  writeFileSync(file, "export const x = ;\n");
+  const bad = spawnSync(
+    join(source, "node_modules/.bin", bin),
+    [...args, "sample.js"],
+    {
+      cwd: directory,
+      encoding: "utf8",
+    },
   );
-  writeFileSync(join(directory, "generated.js"), "export const x = 1;\n");
-  const shared = lint(directory, eslintCommand);
-  assert.equal(shared.status, 0, shared.stdout + shared.stderr);
-  // Without the flag ESLint warns about the ignored file and --max-warnings 0 fails: the bug this prevents.
-  const without = lint(
-    directory,
-    eslintCommand.replace(" --no-warn-ignored", ""),
-  );
-  assert.notEqual(without.status, 0);
-  assert.match(without.stdout + without.stderr, /ignored/);
-});
-
-test("The shared command still fails on a real warning or error in a file ESLint does check", (t) => {
-  const directory = mkdtempSync(join(tmpdir(), "lint-staged-checked-"));
-  t.after(() => rmSync(directory, { recursive: true, force: true }));
-  writeFileSync(
-    join(directory, "eslint.config.js"),
-    'export default [{ rules: { "no-undef": "error" }, languageOptions: { sourceType: "module" } }];\n',
-  );
-  writeFileSync(join(directory, "generated.js"), "missing();\n");
-  assert.notEqual(lint(directory, eslintCommand).status, 0);
+  assert.notEqual(bad.status, 0);
 });

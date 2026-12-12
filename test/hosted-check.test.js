@@ -13,7 +13,6 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import {
   hasPassedHostedCheck,
-  hostedPushCommand,
   verifyMergeProof,
 } from "../hooks/hosted-check.js";
 
@@ -100,12 +99,7 @@ function withFakeGh(work, handler, fn) {
       ? process.env["FAKE_GH_EXTRA_SUFFIXES"].split(",")
       : []),
   ]) {
-    for (const repo of [
-      "buildproveship/buildproveship",
-      "buildproveship/frontend-ui",
-      "BuildProveShip/Frontend-UI",
-      "example/consumer",
-    ]) {
+    for (const repo of ["buildproveship/buildproveship", "example/consumer"]) {
       const apiPath = `repos/${repo}/${suffix}`;
       responses[apiPath] = handler(apiPath);
     }
@@ -119,18 +113,6 @@ function withFakeGh(work, handler, fn) {
     if (prevResponses === undefined) delete process.env["FAKE_GH_RESPONSES"];
     else process.env["FAKE_GH_RESPONSES"] = prevResponses;
   }
-}
-
-/**
- * @param {{ "hosted-status-check": string, "push-policy"?: string }} hooks
- * @param {string} [name]
- */
-function hostedPkg(hooks, name = "consumer") {
-  return {
-    name,
-    scripts: { check: "exit 1", "check:push": "echo quick" },
-    "buildproveship-hooks": hooks,
-  };
 }
 
 /** @param {string} sourceType @param {string} source @param {string} [context] @param {number} [integrationId] */
@@ -152,375 +134,10 @@ function ruleset(
   ];
 }
 
-test("generalizes hosted-merge-gate across consumer repos and ordinary config, lockfile, and script edits", () => {
-  const trustedQuick = "npm run format:check && npm run lint";
-  const basePkg = {
-    name: "consumer",
-    scripts: { check: "npm test", "check:push": trustedQuick },
-    "buildproveship-hooks": {
-      "hosted-status-check": "verify / pr",
-      "push-policy": "hosted-merge-gate",
-    },
-  };
-  const work = initHostedRepo({
-    "package.json": JSON.stringify(basePkg),
-    "package-lock.json": '{"lockfileVersion":3}\n',
-  });
-
-  checkoutBranch(work, "feature/RRDPLAT-114-deps-and-configs", {
-    "package.json": JSON.stringify({
-      ...basePkg,
-      dependencies: { zod: "^4.0.0" },
-    }),
-    "package-lock.json": '{"lockfileVersion":3,"packages":{"a":{}}}\n',
-    "pnpm-lock.yaml": "lockfileVersion: '9.0'\n",
-    "scripts/helper.js": "export const x = 1;\n",
-    "tsconfig.json": '{"compilerOptions":{"strict":true}}\n',
-    "eslint.config.js": "export default [];\n",
-    "vitest.config.ts": "export default {};\n",
-    "buildproveship-guardrails.json": '{"allow":[]}\n',
-  });
-
-  withFakeGh(
-    work,
-    (apiPath) =>
-      apiPath === "repos/buildproveship/frontend-ui/rules/branches/main"
-        ? {
-            status: 0,
-            body: ruleset(
-              "Repository",
-              "buildproveship/frontend-ui",
-              "verify / pr",
-            ),
-          }
-        : { status: 1 },
-    () => {
-      assert.deepEqual(
-        hostedPushCommand(
-          work,
-          "origin",
-          "git@github.com:buildproveship/frontend-ui.git",
-          trustedQuick,
-        ),
-        { command: "pnpm", args: ["run", "--silent", "check:push"] },
-      );
-    },
-  );
-});
-
-test("hosted-merge-gate runs the protected origin/main script when a branch edits or removes check:push", () => {
-  const trustedQuick = "echo trusted quick";
-  const basePkg = {
-    name: "consumer",
-    scripts: { check: "exit 1", "check:push": trustedQuick },
-    "buildproveship-hooks": {
-      "hosted-status-check": "ci / ci",
-      "push-policy": "hosted-merge-gate",
-    },
-  };
-  const work = initHostedRepo({ "package.json": JSON.stringify(basePkg) });
-  checkoutBranch(work, "feature/RRDPLAT-114-edited-check-push", {
-    "package.json": JSON.stringify({
-      ...basePkg,
-      scripts: { check: "exit 1", "check:push": "echo hijacked" },
-    }),
-  });
-
-  withFakeGh(
-    work,
-    (apiPath) =>
-      apiPath === "repos/example/consumer/rules/branches/main"
-        ? { status: 0, body: ruleset("Repository", "example/consumer") }
-        : { status: 1 },
-    () => {
-      assert.deepEqual(
-        hostedPushCommand(
-          work,
-          "origin",
-          "https://github.com/example/consumer.git",
-          "echo hijacked",
-        ),
-        { command: "sh", args: ["-c", trustedQuick] },
-      );
-      assert.deepEqual(
-        hostedPushCommand(
-          work,
-          "origin",
-          "https://github.com/example/consumer.git",
-          undefined,
-        ),
-        { command: "sh", args: ["-c", trustedQuick] },
-      );
-    },
-  );
-});
-
-test("hosted-merge-gate fails closed when GitHub ruleset and protection are absent or failing", () => {
-  const pkg = {
-    name: "buildproveship",
-    scripts: { check: "exit 1", "check:push": "echo quick" },
-    "buildproveship-hooks": {
-      "hosted-status-check": "ci / ci",
-      "push-policy": "hosted-merge-gate",
-    },
-  };
-  const work = initHostedRepo({ "package.json": JSON.stringify(pkg) });
-  checkoutBranch(work, "feature/RRDPLAT-114-unverified", {
-    "src/app.js": "export const ok = true;\n",
-  });
-
-  for (const response of [{ status: 1 }, { status: 0, body: [] }]) {
-    withFakeGh(
-      work,
-      (apiPath) =>
-        apiPath.endsWith("rules/branches/main") ? response : { status: 1 },
-      () => {
-        assert.equal(
-          hostedPushCommand(
-            work,
-            "origin",
-            "git@github.com:buildproveship/buildproveship.git",
-            "echo quick",
-          ),
-          undefined,
-        );
-      },
-    );
-  }
-});
-
-test("accepts organization rulesets and classic branch protection fallback while rejecting unverified apps", () => {
-  const pkg = {
-    name: "consumer",
-    scripts: { check: "exit 1", "check:push": "echo quick" },
-    "buildproveship-hooks": {
-      "hosted-status-check": "ci / ci",
-      "push-policy": "hosted-merge-gate",
-    },
-  };
-  const work = initHostedRepo({ "package.json": JSON.stringify(pkg) });
-  checkoutBranch(work, "feature/RRDPLAT-114-org-and-classic", {
-    "README.md": "updated\n",
-  });
-
-  // Organization ruleset matching owner (and case-insensitive repo URL).
-  withFakeGh(
-    work,
-    (apiPath) =>
-      apiPath === "repos/BuildProveShip/Frontend-UI/rules/branches/main"
-        ? { status: 0, body: ruleset("Organization", "buildproveship") }
-        : { status: 1 },
-    () => {
-      assert.deepEqual(
-        hostedPushCommand(
-          work,
-          "origin",
-          "https://github.com/BuildProveShip/Frontend-UI.git",
-          "echo quick",
-        ),
-        { command: "npm", args: ["run", "--silent", "check:push"] },
-      );
-    },
-  );
-
-  // Classic branch protection fallback with GitHub Actions app_id 15368.
-  withFakeGh(
-    work,
-    (apiPath) => {
-      if (apiPath === "repos/example/consumer/rules/branches/main")
-        return { status: 0, body: [] };
-      if (
-        apiPath ===
-        "repos/example/consumer/branches/main/protection/required_status_checks"
-      )
-        return {
-          status: 0,
-          body: { checks: [{ context: "ci / ci", app_id: 15368 }] },
-        };
-      return { status: 1 };
-    },
-    () => {
-      assert.deepEqual(
-        hostedPushCommand(
-          work,
-          "origin",
-          "git@github.com:example/consumer.git",
-          "echo quick",
-        ),
-        { command: "npm", args: ["run", "--silent", "check:push"] },
-      );
-    },
-  );
-
-  // Classic branch protection with null or non-Actions app_id must fail closed.
-  for (const appId of [null, 1]) {
-    withFakeGh(
-      work,
-      (apiPath) => {
-        if (apiPath === "repos/example/consumer/rules/branches/main")
-          return { status: 0, body: [] };
-        return {
-          status: 0,
-          body: { checks: [{ context: "ci / ci", app_id: appId }] },
-        };
-      },
-      () => {
-        assert.equal(
-          hostedPushCommand(
-            work,
-            "origin",
-            "git@github.com:example/consumer.git",
-            "echo quick",
-          ),
-          undefined,
-        );
-      },
-    );
-  }
-});
-
-test("keeps hosted-merge-gate on Tier 1 check:push for workflow/action/husky edits, falls back without push-policy, and fails closed on invalid configs", () => {
-  const pkg = hostedPkg({
-    "hosted-status-check": "ci / ci",
-    "push-policy": "hosted-merge-gate",
-  });
-  const work = initHostedRepo({ "package.json": JSON.stringify(pkg) });
-
-  for (const gateFile of [
-    ".github/workflows/pr.yml",
-    ".github/actions/setup/action.yml",
-    ".husky/pre-push",
-  ]) {
-    checkoutBranch(work, "feature/RRDPLAT-114-gate-change", {
-      [gateFile]: "changed\n",
-    });
-    withFakeGh(
-      work,
-      () => ({ status: 0, body: ruleset("Repository", "example/consumer") }),
-      () => {
-        assert.deepEqual(
-          hostedPushCommand(
-            work,
-            "origin",
-            "git@github.com:example/consumer.git",
-            "echo quick",
-          ),
-          { command: "npm", args: ["run", "--silent", "check:push"] },
-          gateFile,
-        );
-      },
-    );
-  }
-
-  // Repos without "push-policy": "hosted-merge-gate" still fall back to full local check on GATE_INPUTS edits.
-  const optInOnly = initHostedRepo({
-    "package.json": JSON.stringify(
-      hostedPkg({ "hosted-status-check": "ci / ci" }, "opt-in-consumer"),
-    ),
-  });
-  checkoutBranch(optInOnly, "feature/RRDPLAT-114-opt-in-gate-change", {
-    ".github/workflows/pr.yml": "changed\n",
-  });
-  withFakeGh(
-    optInOnly,
-    () => ({ status: 0, body: ruleset("Repository", "example/consumer") }),
-    () => {
-      assert.equal(
-        hostedPushCommand(
-          optInOnly,
-          "origin",
-          "git@github.com:example/consumer.git",
-          "echo quick",
-        ),
-        undefined,
-      );
-    },
-  );
-
-  checkoutBranch(work, "feature/RRDPLAT-114-ordinary", {
-    "src/a.js": "export const a = 1;\n",
-  });
-  withFakeGh(
-    work,
-    () => ({ status: 0, body: ruleset("Repository", "example/consumer") }),
-    () => {
-      assert.equal(
-        hostedPushCommand(
-          work,
-          "upstream",
-          "git@github.com:example/consumer.git",
-          "echo quick",
-        ),
-        undefined,
-      );
-      assert.equal(
-        hostedPushCommand(
-          work,
-          "origin",
-          "git@gitlab.com:example/consumer.git",
-          "echo quick",
-        ),
-        undefined,
-      );
-    },
-  );
-
-  // Unknown push-policy or branch-only opt-in must fail closed.
-  const badPolicy = initHostedRepo({
-    "package.json": JSON.stringify({
-      ...pkg,
-      "buildproveship-hooks": {
-        "hosted-status-check": "ci / ci",
-        "push-policy": "unknown-policy",
-      },
-    }),
-  });
-  checkoutBranch(badPolicy, "feature/RRDPLAT-114-bad-policy", {
-    "src/a.js": "export const a = 1;\n",
-  });
-  withFakeGh(
-    badPolicy,
-    () => ({ status: 0, body: ruleset("Repository", "example/consumer") }),
-    () => {
-      assert.equal(
-        hostedPushCommand(
-          badPolicy,
-          "origin",
-          "git@github.com:example/consumer.git",
-          "echo quick",
-        ),
-        undefined,
-      );
-    },
-  );
-
-  const branchOnly = initHostedRepo({
-    "package.json": JSON.stringify({ scripts: { check: "exit 1" } }),
-  });
-  checkoutBranch(branchOnly, "feature/RRDPLAT-114-self-grant", {
-    "package.json": JSON.stringify(pkg),
-  });
-  withFakeGh(
-    branchOnly,
-    () => ({ status: 0, body: ruleset("Repository", "example/consumer") }),
-    () => {
-      assert.equal(
-        hostedPushCommand(
-          branchOnly,
-          "origin",
-          "git@github.com:example/consumer.git",
-          "echo quick",
-        ),
-        undefined,
-      );
-    },
-  );
-});
-
 test("verifyMergeProof accepts green Cloud CI (ci / ci) on hosted-merge-gate repos without ~/.cache/bps-prepush-passed", () => {
   const pkg = {
     name: "buildproveship",
-    scripts: { check: "exit 1", "check:push": "echo quick" },
+    scripts: { check: "exit 1" },
     "buildproveship-hooks": {
       "hosted-status-check": "ci / ci",
       "push-policy": "hosted-merge-gate",
@@ -640,6 +257,51 @@ test("verifyMergeProof accepts green Cloud CI (ci / ci) on hosted-merge-gate rep
       );
     }
 
+    // Configuring hosted-status-check without explicit push-policy: "hosted-merge-gate"
+    // must NOT activate hosted merge proof.
+    const statusWithoutPolicy = initHostedRepo({
+      "package.json": JSON.stringify({
+        name: "status-only",
+        scripts: { check: "exit 0" },
+        "buildproveship-hooks": { "hosted-status-check": "ci / ci" },
+      }),
+    });
+    const statusOnlySha = runGit(statusWithoutPolicy, "rev-parse", "HEAD");
+    process.env["FAKE_GH_EXTRA_SUFFIXES"] =
+      `commits/${statusOnlySha}/check-runs`;
+    withFakeGh(
+      statusWithoutPolicy,
+      (apiPath) => {
+        if (apiPath === "repos/example/consumer/rules/branches/main")
+          return { status: 0, body: ruleset("Repository", "example/consumer") };
+        if (
+          apiPath ===
+          `repos/example/consumer/commits/${statusOnlySha}/check-runs`
+        )
+          return {
+            status: 0,
+            body: {
+              check_runs: [
+                {
+                  name: "ci / ci",
+                  status: "completed",
+                  conclusion: "success",
+                  app: { id: 15368 },
+                },
+              ],
+            },
+          };
+        return { status: 1 };
+      },
+      () => {
+        const res = verifyMergeProof(statusWithoutPolicy, statusOnlySha, {
+          url: "https://github.com/example/consumer.git",
+        });
+        assert.equal(res.ok, false);
+        assert.equal(res.mode, "local");
+      },
+    );
+
     // Local-only repos still require BPS_PREPUSH_PASSED_FILE to list the SHA.
     const localOnly = initHostedRepo({
       "package.json": JSON.stringify({
@@ -655,6 +317,71 @@ test("verifyMergeProof accepts green Cloud CI (ci / ci) on hosted-merge-gate rep
       mode: "local",
       sha: localSha,
     });
+
+    // Bootstrapping hosted-merge-gate on a PR branch works when main branch protection enforces ci / ci,
+    // and fails closed when main does not enforce it.
+    checkoutBranch(localOnly, "feature/RRDPLAT-533-bootstrap-hosted", {
+      "package.json": JSON.stringify({
+        name: "local-only",
+        scripts: { check: "exit 0" },
+        "buildproveship-hooks": {
+          "hosted-status-check": "ci / ci",
+          "push-policy": "hosted-merge-gate",
+        },
+      }),
+    });
+    const bootstrapSha = runGit(localOnly, "rev-parse", "HEAD");
+    process.env["FAKE_GH_EXTRA_SUFFIXES"] =
+      `commits/${bootstrapSha}/check-runs`;
+    withFakeGh(
+      localOnly,
+      () => ({ status: 1 }),
+      () => {
+        const res = verifyMergeProof(localOnly, bootstrapSha, {
+          url: "https://github.com/example/consumer.git",
+        });
+        assert.equal(res.ok, false);
+        assert.match(res.reason, /not enforced/);
+      },
+    );
+    withFakeGh(
+      localOnly,
+      (apiPath) => {
+        if (apiPath === "repos/example/consumer/rules/branches/main")
+          return { status: 0, body: ruleset("Repository", "example/consumer") };
+        if (
+          apiPath ===
+          `repos/example/consumer/commits/${bootstrapSha}/check-runs`
+        )
+          return {
+            status: 0,
+            body: {
+              check_runs: [
+                {
+                  name: "ci / ci",
+                  status: "completed",
+                  conclusion: "success",
+                  app: { id: 15368 },
+                },
+              ],
+            },
+          };
+        return { status: 1 };
+      },
+      () => {
+        assert.deepEqual(
+          verifyMergeProof(localOnly, bootstrapSha, {
+            url: "https://github.com/example/consumer.git",
+          }),
+          {
+            ok: true,
+            mode: "hosted",
+            context: "ci / ci",
+            sha: bootstrapSha,
+          },
+        );
+      },
+    );
   } finally {
     if (prevRecord === undefined) delete process.env["BPS_PREPUSH_PASSED_FILE"];
     else process.env["BPS_PREPUSH_PASSED_FILE"] = prevRecord;

@@ -3,32 +3,28 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { affectedProjects, affectedTests } from "./affected.js";
 import { changedFiles } from "./changed-files.js";
-import {
-  classifyCommandTier,
-  resolveLockTier,
-  runLocked,
-} from "./check-lock.js";
+import { runLocked } from "./check-lock.js";
 import { commitMsg } from "./commit-msg.js";
-import { verifyMergeProof } from "./hosted-check.js";
+import { recordPassed, verifyMergeProof } from "./hosted-check.js";
 import { install } from "./install.js";
 import { lint } from "./lint.js";
 import { runScriptCommand } from "./package-manager.js";
 import { preCommit } from "./pre-commit.js";
 import { prePush } from "./pre-push.js";
 import { verifyClean } from "./verify-clean.js";
-import { capture } from "./run.js";
+import { capture, run } from "./run.js";
 
 const USAGE = `buildproveship-hooks <command>
 
   install               set up Husky and the three shared hooks (use as the "prepare" script)
-  pre-commit            lint-staged (cached Prettier and ESLint on staged files), guardrails, then gitleaks
-  commit-msg <file>     require a Jira key, and a Rules: line when a decision record changes
-  pre-push              not main, Jira branch name, rebased on origin/main, then full local checks or an enforced hosted opt-in
+  pre-commit            format staged files (cached Prettier via lint-staged) and scan staged diff with gitleaks (< 3s)
+  commit-msg <file>     require a Jira key in the commit subject
+  pre-push              block direct pushes to main and protect immutable release tags (< 2s)
   merge-proof [sha]     verify merge readiness for HEAD or [sha] (green Cloud CI on hosted-merge-gate repos, or ~/.cache/bps-prepush-passed)
   lint [eslint args]    ESLint with a persistent cache: changed files on a pull request, everything elsewhere
   affected tests|projects <tsconfig…>  print the test files, or the tsconfig projects, the PR's changes can affect
-  verify                full check command (for hosted-merge-gate repos, prefer focused checks + git push)
-  run [--tier heavy|light] [--] <cmd> [args]  run a command under the machine-wide check lock (auto-classifies light vs heavy)
+  verify                run the repo's check script directly
+  run [--tier heavy|light] [--] <cmd> [args]  run a command directly (lock-free pass-through)
   verify-clean          install and check committed HEAD in a disposable clone
   claude-no-bypass      Claude Code PreToolUse hook: refuse commands that bypass the git hooks (reads the hook JSON on stdin)`;
 
@@ -79,7 +75,12 @@ switch (command) {
     process.exitCode = commitMsg(rest[0] ?? ".git/COMMIT_EDITMSG");
     break;
   case "pre-push":
-    process.exitCode = prePush(root, readFileSync(0, "utf8"), rest[0], rest[1]);
+    process.exitCode = prePush(
+      root,
+      readFileSync(0, "utf8"),
+      rest[0] ?? "",
+      rest[1] ?? "",
+    );
     break;
   case "merge-proof": {
     const targetRef = rest[0] ?? "HEAD";
@@ -147,10 +148,17 @@ switch (command) {
       // Missing or invalid package.json is handled by runScriptCommand below.
     }
     const check = runScriptCommand(root, "check");
-    process.exitCode = runLocked(`verify ${root}`, check.command, check.args, {
-      cwd: root,
-      tier: "heavy",
-    });
+    const status = run(check.command, check.args, { cwd: root });
+    if (status === 0) {
+      const dirty = capture("git", ["status", "--porcelain"], { cwd: root });
+      const head = capture("git", ["rev-parse", "--verify", "HEAD^{commit}"], {
+        cwd: root,
+      });
+      if (dirty.status === 0 && !dirty.stdout.trim() && head.status === 0) {
+        recordPassed(head.stdout.trim());
+      }
+    }
+    process.exitCode = status;
     break;
   }
   case "run": {
@@ -166,17 +174,12 @@ switch (command) {
       process.exitCode = 2;
       break;
     }
-    const [cmd, ...args] = parsed.cmdArgs;
-    const tier = resolveLockTier(
-      parsed.tier,
-      process.env,
-      classifyCommandTier(cmd, args),
-    );
+    const [cmd = "", ...args] = parsed.cmdArgs;
     process.exitCode = runLocked(
       `run ${parsed.cmdArgs.join(" ")} (${root})`,
       cmd,
       args,
-      { cwd: process.cwd(), tier },
+      { cwd: process.cwd() },
     );
     break;
   }

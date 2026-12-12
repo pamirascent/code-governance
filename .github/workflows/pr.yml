@@ -1,0 +1,72 @@
+name: PR check
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+concurrency:
+  group: pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  ci:
+    name: ci / ci
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: scope
+        name: Classify changed files
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          changed=$(git diff --name-only "origin/${BASE_REF}...HEAD")
+          if [[ -n "$changed" ]] && ! grep -qvE '(^|/)(README|CHANGELOG|LICENSE)(\.md)?$|\.md$|^docs/' <<<"$changed"; then
+            echo "docs_only=true" >> "$GITHUB_OUTPUT"
+            echo "Docs-only PR: running secret scan, format check, and static guardrails only."
+          else
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: ./.github/actions/install-gitleaks
+      - name: Scan PR commits for secrets
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: gitleaks git --log-opts="origin/${BASE_REF}..HEAD" --redact --no-banner --exit-code 1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: corepack enable
+      - name: Cache pnpm store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.local/share/pnpm/store
+          key: pnpm-store-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            pnpm-store-${{ runner.os }}-${{ runner.arch }}-
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Docs-only lightweight validation
+        if: steps.scope.outputs.docs_only == 'true'
+        run: pnpm run format:check && node guardrails/cli.js --static
+      - name: Full repository checks
+        if: steps.scope.outputs.docs_only != 'true'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          head_ver=$(node -p 'JSON.parse(require("fs").readFileSync("package.json","utf8")).version')
+          base_ver=$(git show "origin/${BASE_REF}:package.json" | node -p 'JSON.parse(require("fs").readFileSync(0,"utf8")).version')
+          if [[ "$head_ver" != "$base_ver" ]]; then
+            pnpm run release:check
+          fi
+          pnpm run check

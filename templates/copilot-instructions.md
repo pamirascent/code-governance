@@ -19,7 +19,7 @@
 
 Load `skills/buildproveship-rules/SKILL.md` before any design, product or feature work: its owner rules always, its
 design rules for any screen or copy, and the file for the product you work on. When the owner decides something,
-update that file in pamirascent/code-governance in the same piece of work, and put a `Rules:` line in the commit.
+update that file in pamirascent/code-governance in the same piece of work.
 
 ## Design before implementation
 
@@ -33,8 +33,8 @@ This is the owner's standing rule for every project. A project's own rules may a
 
 ## Local quality gates
 
-- Git hooks (Husky, from `@pamirascent/code-governance`) check every commit and push: lint and secrets on commit, a Jira key (`RRDPLAT-123: what changed`) in the commit subject, and a branch rebased on `origin/main` with `pnpm run check` passing on push.
+- **Hooks & Cloud CI:** Local git hooks (Husky, from `@pamirascent/code-governance`) keep `pre-commit` thin (< 3 s: cached Prettier on staged files + `gitleaks git --staged`) and `commit-msg` lightweight (Jira key `RRDPLAT-123: what changed`). `pre-push` blocks direct pushes to `main` and protects immutable release tags in < 2 s on verified `hosted-merge-gate` repos (where Cloud CI `ci / ci` + GitHub Branch Protection enforce full checks on PRs); non-hosted consumers without a verified `hosted-merge-gate` still run lock-free local `check` on clean `HEAD` pushes until Cloud PR CI is enabled.
 - **Agents never use `--no-verify`, `git commit -n`, `HUSKY=0` or a `core.hooksPath` override, never disable a hook and never push to `main`.** Claude Code refuses these through `.claude/settings.json`; every other agent follows the same rule. If a hook fails, fix the cause. If a hook itself looks wrong, stop and say so in the pull request.
-- Before opening a pull request, run `pnpm exec buildproveship-hooks verify` (or `ci / ci` on `hosted-merge-gate` repos) and report the result.
-- Trunk-based development (RRDPLAT-190): `main` is the only long-lived branch. One short-lived branch per Jira ticket (`feature/<KEY>-<n>-<name>`, `bugfix/`, `hotfix/`) merges into `main` within days; unfinished work hides behind a feature flag. Never create `dev`, `uat`, `prod`, `develop`, `staging` or `release/*` branches. Releases are tags on `main` (`vX.Y.Z` or `<package>@X.Y.Z`) that never move; environments deploy a tag. Pre-push enforces all of this.
-- Merge your own PR only after pre-push `pnpm run check` (or Cloud CI `ci / ci` on `hosted-merge-gate` repos) passed on the branch head you are merging; hold it with the `do-not-merge` label until then. A history-preserving move uses a merge commit (`needs-merge-commit`). Check a Renovate PR out on the Mac and run `pnpm run check` before merging; Renovate runs once a month and never automerges.
+- Before opening a pull request, run targeted checks for changed files and let Cloud CI (`ci / ci`) run full suites before merging.
+- Trunk-based development (RRDPLAT-190): `main` is the only long-lived branch. One short-lived branch per Jira ticket (`feature/<KEY>-<n>-<name>`, `bugfix/`, `hotfix/`) merges into `main`; unfinished work hides behind a feature flag. Never create `dev`, `uat`, `prod`, `develop`, `staging` or `release/*` branches. Releases are tags on `main` (`vX.Y.Z` or `<package>@X.Y.Z`) that never move; environments deploy a tag.
+- Merge your own PR only after Cloud CI (`ci / ci`) + `buildproveship-hooks merge-proof` pass on the branch head you are merging and the recursive Copilot PR review loop is clean; hold it with the `do-not-merge` label until then. A history-preserving move uses a merge commit (`needs-merge-commit`). Check a Renovate PR against green Cloud CI before merging; Renovate runs once a month and never automerges.

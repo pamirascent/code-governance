@@ -23,8 +23,10 @@ session, a Claude "thread", a decision "card" or a Claude Remote Control session
   before editing; other clients are not claimed enforced until their entry routes are connected.
 - **Check:** in a clean clone on a pnpm repo, `pnpm install --frozen-lockfile --ignore-scripts` (needs a GitHub Packages
   token for `@buildproveship` and `@pamirascent`; on Rahul's Mac pass `--store-dir /Volumes/A010/caches/pnpm-store`),
-  then `pnpm run prepare` and push through the pre-push hook (`check:push` on `hosted-merge-gate` repos, or
-  `pnpm run check` elsewhere).
+  then `pnpm run prepare`. Local `pre-commit` (< 3 s) runs cached Prettier + `gitleaks git --staged`, and `pre-push`
+  blocks pushes to `main` and protects immutable release tags (< 2 s on verified `hosted-merge-gate` repos; repos
+  without a verified hosted gate still run lock-free local `check` until Cloud PR CI + branch protection are enabled).
+  Run targeted checks locally on hosted-gate repos and let Cloud CI (`ci / ci`) run the full suite.
 - **Merge your own PR:** one branch per ticket (`feature/<KEY>-<n>-<name>`), draft PR with the `do-not-merge` label.
   After `buildproveship-hooks merge-proof` passes on the head commit (green Cloud CI `ci / ci` on `hosted-merge-gate`
   repos without requiring `~/.cache/bps-prepush-passed`, or local `pnpm run check` elsewhere):
@@ -43,4 +45,4 @@ session, a Claude "thread", a decision "card" or a Claude Remote Control session
   question at a time with your recommended option, on the Jira ticket (and in your own chat with him). Give him exact
   copy-paste commands for anything he must run (`bash <script>` / `zsh <script>` as its shebang says).
 - **Record decisions** the same day: a Jira comment plus the matching file in pamirascent/code-governance
-  `skills/buildproveship-rules/`, with a `Rules:` line in the commit.
+  `skills/buildproveship-rules/`.
