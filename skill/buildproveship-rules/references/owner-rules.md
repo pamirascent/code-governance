@@ -194,6 +194,15 @@ for the owner (RRDPLAT-210).
   approval issue and ends, and Rahul's own "approve" comment, whenever he gets to it, runs the apply of the plan he saw
   (RRDPLAT-118, after two 30-minute polling windows passed unseen). Replaces the 30 Nov polling approval for Terraform.
 
+## GitHub Actions cost rules (non-negotiable)
+
+- 2026-12-12: **PR concurrency & draft skips:** Every `pull_request` workflow must set `concurrency` with `cancel-in-progress: true` (never cancel `merge_group` or deploy/release workflows), skip draft PRs (`if: ${{ !github.event.pull_request.draft }}`), and include `ready_for_review` in `pull_request.types` whenever `types:` is specified.
+- 2026-12-12: **Docs-only skipping:** Skip docs-only (`*.md`, `docs/**`, `LICENSE`) PRs. Use `paths-ignore` only when no required branch-protection check exists; on repos with required status checks (`ci / ci`, `verify`), classify changed files inside the job before `actions/checkout` and exit 0 so the required check does not hang.
+- 2026-12-12: **Lockfile-only store caches:** Never include `${{ github.sha }}` or `${{ github.run_id }}` in a package-manager store cache key (`~/.local/share/pnpm/store`, `~/.npm`, `~/.cache/pip`, `~/.cache/uv`); key store caches strictly on `hashFiles()` of the lockfile. Keep small incremental check caches (`.cache/tsc`, `.cache/eslint`, `.cache/prettier`) in a separate cache entry.
+- 2026-12-12: **No uncached installs or tool builds:** Every hosted job running `pnpm install`, `npm ci`, or tool installers (`oasdiff`, `gitleaks`, Playwright Chromium, Terraform, TFLint/Checkov) must restore a version/lockfile-keyed cache.
+- 2026-12-12: **Check registry before building:** In deploy workflows, check ECR for immutable tags (`$REF-$ARCH`) before running `setup-node`, `pnpm install`, or `build`. Use BuildKit inline cache (`--cache-to type=inline` with `--cache-from type=registry,ref=$repo:$prev_tag` and `--provenance=false --sbom=false`) against immutable ECR repositories instead of GitHub Actions cache for Docker layers.
+- 2026-12-12: **No micro-job splits & no cross-org `secrets: inherit`:** Merge sequential jobs on the same runner/environment unless a privilege boundary requires separation. Pass secrets explicitly by name when calling cross-org reusable workflows (`pamirascent/code-governance`). Never use unapproved third-party actions (`allowed_actions: selected` allows GitHub-owned + org-owned actions only).
+
 ## E2E runs
 
 E2E runs only by hand, during testing cycles and for E2E tickets (owner, 30 Nov 2026), or in the dedicated Tier 3

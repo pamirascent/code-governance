@@ -176,8 +176,25 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
+          package-manager-cache: false
           registry-url: https://npm.pkg.github.com
           scope: "@buildproveship"
+      - name: Cache pnpm store (identity triggers)
+        if: endsWith(needs.route.outputs.root, '/identity') && hashFiles('app/pnpm-lock.yaml') != ''
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.local/share/pnpm/store
+          key: pnpm-store-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('app/pnpm-lock.yaml') }}
+          restore-keys: |
+            pnpm-store-${{ runner.os }}-${{ runner.arch }}-
+      - name: Cache npm packages (identity triggers)
+        if: endsWith(needs.route.outputs.root, '/identity') && hashFiles('app/pnpm-lock.yaml') == '' && hashFiles('app/package-lock.json') != ''
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.npm
+          key: npm-cache-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('app/package-lock.json') }}
+          restore-keys: |
+            npm-cache-${{ runner.os }}-${{ runner.arch }}-
       - name: Build the Cognito trigger packages
         if: endsWith(needs.route.outputs.root, '/identity')
         working-directory: app
@@ -185,8 +202,14 @@ jobs:
           NODE_AUTH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          npm ci
-          npm run build:auth-trigger
+          if [[ -f pnpm-lock.yaml ]]; then
+            corepack enable
+            pnpm install --frozen-lockfile --ignore-scripts
+            pnpm run build:auth-trigger
+          else
+            npm ci --ignore-scripts --no-audit --no-fund
+            npm run build:auth-trigger
+          fi
           dist="$GITHUB_WORKSPACE/app/dist"
           {
             echo "TF_VAR_auth_trigger_package_path=$dist/auth-trigger.zip"
@@ -197,8 +220,31 @@ jobs:
         env:
           ROLE_ARN: ${{ vars.TF_ROLE_ARN }}
         run: bash "$GITHUB_WORKSPACE/cd/scripts/aws-oidc-login.sh" "$ROLE_ARN" "terraform-${{ github.run_id }}" ap-south-1
+      - id: tf-cache
+        name: Cache Terraform binary
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.local/bin
+          key: terraform-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('cd/scripts/install-terraform.sh') }}
       - name: Install Terraform
-        run: bash "$GITHUB_WORKSPACE/cd/scripts/install-terraform.sh"
+        run: |
+          if [[ -x "$HOME/.local/bin/terraform" ]]; then
+            echo "$HOME/.local/bin" >>"$GITHUB_PATH"
+            "$HOME/.local/bin/terraform" version | head -1
+          else
+            bash "$GITHUB_WORKSPACE/cd/scripts/install-terraform.sh"
+          fi
+      - name: Cache Terraform providers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.terraform.d/plugin-cache
+          key: tf-plugins-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('cloud-platform/**/.terraform.lock.hcl') }}
+          restore-keys: |
+            tf-plugins-${{ runner.os }}-${{ runner.arch }}-
+      - name: Configure Terraform plugin cache
+        run: |
+          mkdir -p "$HOME/.terraform.d/plugin-cache"
+          echo "TF_PLUGIN_CACHE_DIR=$HOME/.terraform.d/plugin-cache" >>"$GITHUB_ENV"
       # The backend settings and the owner-only inputs (emails, admin names) live in this environment's secrets,
       # written to git-ignored files for this run only.
       - name: Backend and private inputs

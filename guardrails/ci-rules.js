@@ -369,6 +369,269 @@ export function thinWorkflows(repo) {
   return findings;
 }
 
+const workflowGlob = ".github/workflows/*.{yml,yaml}";
+const packageStorePattern =
+  /pnpm\/store|~\/\.npm|\/\.npm|\.cache\/pip|\.cache\/uv/;
+const volatileCacheKeyPattern = /github\.sha|github\.run_id/;
+const installCommandPattern = /\b(?:pnpm\s+install|npm\s+ci)\b/;
+
+/**
+ * Top-level `on:` section of a workflow YAML file.
+ *
+ * @param {string} text
+ * @returns {string}
+ */
+function workflowOnSection(text) {
+  const lines = text.split("\n");
+  const start = lines.findIndex((l) => /^on:\s*(?:#.*)?$/.test(l));
+  if (start < 0) return "";
+  const section = [lines[start] ?? ""];
+  for (let i = start + 1; i < lines.length; i++) {
+    const line = lines[i] ?? "";
+    if (/^[a-zA-Z0-9_-]+:/.test(line)) break;
+    section.push(line);
+  }
+  return section.join("\n");
+}
+
+/**
+ * PR workflows must cancel superseded runs on new pushes so stale commits do not burn billed minutes.
+ *
+ * @param {RepoFiles} repo
+ * @returns {Finding[]}
+ */
+export function workflowMissingConcurrency(repo) {
+  /** @type {Finding[]} */
+  const findings = [];
+  for (const path of repo.paths.filter((p) => matches(p, workflowGlob))) {
+    const text = repo.read(path);
+    const onSection = workflowOnSection(text);
+    if (!/^\s*(?:-\s*)?pull_request(?::|\s|$)/m.test(onSection)) continue;
+    const hasCancel =
+      /^\s*cancel-in-progress:\s*(?:true|\$\{\{[^}]*(?:pull_request|true)[^}]*\}\})/m.test(
+        text,
+      );
+    if (/^\s*concurrency:\s*(?:#.*)?$/m.test(text) && hasCancel) continue;
+    findings.push({
+      rule: "workflow-missing-concurrency",
+      path,
+      line: 1,
+      severity: "warning",
+      message:
+        "pull_request workflow lacks concurrency with cancel-in-progress: true (stale pushes waste billed minutes)",
+      text: "pull_request",
+    });
+  }
+  return findings;
+}
+
+/**
+ * Cross-org `secrets: inherit` silently drops secrets when calling `pamirascent/code-governance`.
+ *
+ * @param {RepoFiles} repo
+ * @returns {Finding[]}
+ */
+export function workflowCrossOrgSecretsInherit(repo) {
+  const manifest = repo.paths.includes("package.json")
+    ? readJsonc(repo.read("package.json"))
+    : undefined;
+  if (
+    isRecord(manifest) &&
+    typeof manifest.name === "string" &&
+    manifest.name.startsWith("@pamirascent/")
+  )
+    return [];
+  /** @type {Finding[]} */
+  const findings = [];
+  for (const path of repo.paths.filter((p) => matches(p, workflowGlob))) {
+    /** @type {Map<string, { uses?: string; secrets?: string; secretsLine?: number }>} */
+    const byJob = new Map();
+    for (const entry of jobKeys(repo.read(path))) {
+      const current = byJob.get(entry.job) ?? {};
+      if (entry.key === "uses") current.uses = entry.value;
+      if (entry.key === "secrets") {
+        current.secrets = entry.value;
+        current.secretsLine = entry.line;
+      }
+      byJob.set(entry.job, current);
+    }
+    for (const [job, info] of byJob) {
+      if (
+        info.uses?.startsWith(governanceWorkflows) &&
+        info.secrets === "inherit"
+      ) {
+        findings.push({
+          rule: "workflow-cross-org-secrets-inherit",
+          path,
+          line: info.secretsLine ?? 0,
+          severity: "warning",
+          message: `job "${job}" uses secrets: inherit with cross-org workflow ${governanceWorkflows}; pass declared secrets by name`,
+          text: "secrets: inherit",
+        });
+      }
+    }
+  }
+  return findings;
+}
+
+/**
+ * Package-manager store caches keyed on `github.sha` or `github.run_id` re-upload hundreds of MB on every commit.
+ *
+ * @param {RepoFiles} repo
+ * @returns {Finding[]}
+ */
+export function workflowCacheKeySha(repo) {
+  /** @type {Finding[]} */
+  const findings = [];
+  for (const path of repo.paths.filter((p) => matches(p, workflowGlob))) {
+    const lines = repo.read(path).split("\n");
+    let inCacheStep = false;
+    let stepIndent = -1;
+    let inPathBlock = false;
+    let pathBlockIndent = -1;
+    let pathText = "";
+    let keyText = "";
+    let keyLine = 0;
+    let keyLineText = "";
+
+    const flush = () => {
+      if (
+        inCacheStep &&
+        packageStorePattern.test(pathText) &&
+        volatileCacheKeyPattern.test(keyText)
+      ) {
+        findings.push({
+          rule: "workflow-cache-key-sha",
+          path,
+          line: keyLine,
+          severity: "warning",
+          message:
+            "package-manager store cache key includes github.sha or github.run_id; key it on hashFiles() of the lockfile only",
+          text: keyLineText,
+        });
+      }
+      inCacheStep = false;
+      inPathBlock = false;
+      pathText = "";
+      keyText = "";
+      keyLine = 0;
+      keyLineText = "";
+    };
+
+    for (let i = 0; i < lines.length; i++) {
+      const raw = lines[i] ?? "";
+      const trimmed = raw.trim();
+      if (!trimmed || trimmed.startsWith("#")) continue;
+      const indent = raw.search(/\S/);
+      if (trimmed.startsWith("- ") && indent <= stepIndent) flush();
+      if (indent === 0) flush();
+      if (/^-\s+(?:id:|name:|uses:)/.test(trimmed)) {
+        flush();
+        stepIndent = indent;
+      }
+      if (/^(?:-\s+)?uses:\s*actions\/cache@/.test(trimmed)) {
+        inCacheStep = true;
+        if (stepIndent < 0) stepIndent = indent;
+        continue;
+      }
+      if (!inCacheStep) continue;
+      if (inPathBlock) {
+        if (indent > pathBlockIndent) {
+          pathText += `\n${trimmed}`;
+          continue;
+        }
+        inPathBlock = false;
+      }
+      const pathMatch = /^path:\s*(.*)$/.exec(trimmed);
+      if (pathMatch) {
+        const val = pathMatch[1] ?? "";
+        if (val === "|" || val === ">") {
+          inPathBlock = true;
+          pathBlockIndent = indent;
+        } else {
+          pathText += `\n${val}`;
+        }
+        continue;
+      }
+      const keyMatch = /^key:\s*(.*)$/.exec(trimmed);
+      if (keyMatch) {
+        keyText = keyMatch[1] ?? "";
+        keyLine = i + 1;
+        keyLineText = trimmed;
+      }
+    }
+    flush();
+  }
+  return findings;
+}
+
+/**
+ * Hosted jobs running `pnpm install` or `npm ci` must enable lockfile-keyed store caching.
+ *
+ * @param {RepoFiles} repo
+ * @returns {Finding[]}
+ */
+export function workflowUncachedInstall(repo) {
+  /** @type {Finding[]} */
+  const findings = [];
+  for (const path of repo.paths.filter((p) => matches(p, workflowGlob))) {
+    const lines = repo.read(path).split("\n");
+    const start = lines.findIndex((l) => /^jobs:\s*(?:#.*)?$/.test(l));
+    if (start < 0) continue;
+    let jobIndent = -1;
+    let jobName = "";
+    let jobLines = /** @type {{ line: number; text: string }[]} */ ([]);
+
+    const flushJob = () => {
+      if (!jobName || jobLines.length === 0) return;
+      const joined = jobLines.map((l) => l.text).join("\n");
+      const hasSteps = jobLines.some((l) =>
+        /^\s+steps:\s*(?:#.*)?$/.test(l.text),
+      );
+      const selfHosted = /(?:runs-on:\s*.*(?:self-hosted|rr-local))/.test(
+        joined,
+      );
+      if (!hasSteps || selfHosted) return;
+      const installEntry = jobLines.find((l) =>
+        installCommandPattern.test(l.text),
+      );
+      if (!installEntry) return;
+      const hasSetupNodeCache =
+        /^\s+cache:\s*(?!false\b|""\s*$|''\s*$)\S+/m.test(joined);
+      const hasActionsCache =
+        /actions\/cache@/.test(joined) && packageStorePattern.test(joined);
+      if (!hasSetupNodeCache && !hasActionsCache) {
+        findings.push({
+          rule: "workflow-uncached-install",
+          path,
+          line: installEntry.line,
+          severity: "warning",
+          message: `job "${jobName}" installs dependencies without lockfile-keyed package-manager caching`,
+          text: installEntry.text.trim(),
+        });
+      }
+    };
+
+    for (let i = start + 1; i < lines.length; i++) {
+      const raw = lines[i] ?? "";
+      const trimmed = raw.trim();
+      if (!trimmed || trimmed.startsWith("#")) continue;
+      const indent = raw.search(/\S/);
+      if (indent === 0) break;
+      if (jobIndent < 0) jobIndent = indent;
+      if (indent === jobIndent) {
+        flushJob();
+        jobName = trimmed.replace(/:.*$/, "");
+        jobLines = [];
+      } else {
+        jobLines.push({ line: i + 1, text: raw });
+      }
+    }
+    flushJob();
+  }
+  return findings;
+}
+
 /** The CI-cost and workflow rules, in report order. */
 export const ciRules = [
   tsconfigCopiesBase,
@@ -376,6 +639,10 @@ export const ciRules = [
   checkRunsTwice,
   slowCiSettings,
   thinWorkflows,
+  workflowMissingConcurrency,
+  workflowCrossOrgSecretsInherit,
+  workflowCacheKeySha,
+  workflowUncachedInstall,
   bareGetByLabel,
   diffWithoutMergeBase,
 ];

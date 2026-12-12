@@ -10,6 +10,11 @@ description: Run gitleaks, trivy fs, semgrep and zizmor on Linux x64 or macOS ar
 runs:
   using: composite
   steps:
+    - name: Cache security scan tools
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/security-scan-tools
+        key: security-scan-${{ runner.os }}-${{ runner.arch }}-gl8.30.1-tv0.76.2-sg1.186.0-zm1.32.0
     - name: gitleaks
       shell: bash
       env:
@@ -21,10 +26,15 @@ runs:
         if [ "$RUNNER_OS-$RUNNER_ARCH" = "macOS-ARM64" ]; then asset=darwin_arm64; sha="$GITLEAKS_SHA256_DARWIN_ARM64"
         elif [ "$RUNNER_OS-$RUNNER_ARCH" = "Linux-X64" ]; then asset=linux_x64; sha="$GITLEAKS_SHA256_LINUX_X64"
         else echo "unsupported runner $RUNNER_OS-$RUNNER_ARCH" >&2; exit 1; fi
-        curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 -o "$RUNNER_TEMP/gitleaks.tgz" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_${asset}.tar.gz"
-        echo "${sha}  $RUNNER_TEMP/gitleaks.tgz" | shasum -a 256 -c -
+        cache_dir="$HOME/.cache/security-scan-tools"
+        mkdir -p "$cache_dir"
+        cache_tgz="$cache_dir/gitleaks-${GITLEAKS_VERSION}-${asset}.tgz"
+        if [ ! -f "$cache_tgz" ]; then
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 -o "$cache_tgz" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_${asset}.tar.gz"
+        fi
+        echo "${sha}  $cache_tgz" | shasum -a 256 -c -
         rm -rf "$RUNNER_TEMP/gitleaks"
-        mkdir "$RUNNER_TEMP/gitleaks" && tar -xzf "$RUNNER_TEMP/gitleaks.tgz" -C "$RUNNER_TEMP/gitleaks" gitleaks
+        mkdir "$RUNNER_TEMP/gitleaks" && tar -xzf "$cache_tgz" -C "$RUNNER_TEMP/gitleaks" gitleaks
         args=(git --redact --no-banner --exit-code 1)
         [ -f .gitleaks-baseline.json ] && args+=(--baseline-path .gitleaks-baseline.json)
         [ -f .gitleaks.toml ] && args+=(--config .gitleaks.toml)
@@ -52,10 +62,15 @@ runs:
         if [ "$RUNNER_OS-$RUNNER_ARCH" = "macOS-ARM64" ]; then asset=macOS-ARM64; sha="$TRIVY_SHA256_DARWIN_ARM64"
         elif [ "$RUNNER_OS-$RUNNER_ARCH" = "Linux-X64" ]; then asset=Linux-64bit; sha="$TRIVY_SHA256_LINUX_X64"
         else echo "unsupported runner $RUNNER_OS-$RUNNER_ARCH" >&2; exit 1; fi
-        curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 -o "$RUNNER_TEMP/trivy.tgz" "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_${asset}.tar.gz"
-        echo "${sha}  $RUNNER_TEMP/trivy.tgz" | shasum -a 256 -c -
+        cache_dir="$HOME/.cache/security-scan-tools"
+        mkdir -p "$cache_dir"
+        cache_tgz="$cache_dir/trivy-${TRIVY_VERSION}-${asset}.tgz"
+        if [ ! -f "$cache_tgz" ]; then
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 -o "$cache_tgz" "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_${asset}.tar.gz"
+        fi
+        echo "${sha}  $cache_tgz" | shasum -a 256 -c -
         rm -rf "$RUNNER_TEMP/trivy"
-        mkdir "$RUNNER_TEMP/trivy" && tar -xzf "$RUNNER_TEMP/trivy.tgz" -C "$RUNNER_TEMP/trivy" trivy
+        mkdir "$RUNNER_TEMP/trivy" && tar -xzf "$cache_tgz" -C "$RUNNER_TEMP/trivy" trivy
         args=(fs --scanners vuln,secret,misconfig --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 --skip-dirs node_modules)
         [ -f .trivyignore ] && args+=(--ignorefile .trivyignore)
         "$RUNNER_TEMP/trivy/trivy" "${args[@]}" .
@@ -66,13 +81,17 @@ runs:
         SEMGREP_VERSION: 1.186.0
       run: |
         set -euo pipefail
-        rm -rf "$RUNNER_TEMP/semgrep"
-        python3 -m venv "$RUNNER_TEMP/semgrep"
-        "$RUNNER_TEMP/semgrep/bin/pip" install --quiet "semgrep==${SEMGREP_VERSION}"
+        semgrep_dir="$HOME/.cache/security-scan-tools/semgrep-${SEMGREP_VERSION}"
+        if [ ! -x "$semgrep_dir/bin/semgrep" ]; then
+          rm -rf "$semgrep_dir"
+          mkdir -p "$HOME/.cache/security-scan-tools"
+          python3 -m venv "$semgrep_dir"
+          "$semgrep_dir/bin/pip" install --quiet "semgrep==${SEMGREP_VERSION}"
+        fi
         # One rule is excluded, for this reason: npm-missing-minimum-release-age wants `min-release-age = 7` in .npmrc,
         # which needs npm >= 11.10 (we pin 11.4.2) and would block our own @buildproveship packages for 7 days after
         # each release. Versions are pinned by the lockfile and Renovate. Revisit when npm is upgraded.
-        "$RUNNER_TEMP/semgrep/bin/semgrep" scan --config p/default --error --metrics=off --quiet --exclude node_modules \
+        "$semgrep_dir/bin/semgrep" scan --config p/default --error --metrics=off --quiet --exclude node_modules \
           --exclude-rule package_managers.npm.npm-missing-minimum-release-age.npm-missing-minimum-release-age
     - name: semgrep satisfies identifier
       if: ${{ !cancelled() }}
@@ -93,10 +112,15 @@ runs:
         if [ "$RUNNER_OS-$RUNNER_ARCH" = "macOS-ARM64" ]; then asset=aarch64-apple-darwin; sha="$ZIZMOR_SHA256_DARWIN_ARM64"
         elif [ "$RUNNER_OS-$RUNNER_ARCH" = "Linux-X64" ]; then asset=x86_64-unknown-linux-gnu; sha="$ZIZMOR_SHA256_LINUX_X64"
         else echo "unsupported runner $RUNNER_OS-$RUNNER_ARCH" >&2; exit 1; fi
-        curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 -o "$RUNNER_TEMP/zizmor.tgz" "https://github.com/zizmorcore/zizmor/releases/download/v${ZIZMOR_VERSION}/zizmor-${asset}.tar.gz"
-        echo "${sha}  $RUNNER_TEMP/zizmor.tgz" | shasum -a 256 -c -
+        cache_dir="$HOME/.cache/security-scan-tools"
+        mkdir -p "$cache_dir"
+        cache_tgz="$cache_dir/zizmor-${ZIZMOR_VERSION}-${asset}.tgz"
+        if [ ! -f "$cache_tgz" ]; then
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 -o "$cache_tgz" "https://github.com/zizmorcore/zizmor/releases/download/v${ZIZMOR_VERSION}/zizmor-${asset}.tar.gz"
+        fi
+        echo "${sha}  $cache_tgz" | shasum -a 256 -c -
         rm -rf "$RUNNER_TEMP/zizmor"
-        mkdir "$RUNNER_TEMP/zizmor" && tar -xzf "$RUNNER_TEMP/zizmor.tgz" -C "$RUNNER_TEMP/zizmor"
+        mkdir "$RUNNER_TEMP/zizmor" && tar -xzf "$cache_tgz" -C "$RUNNER_TEMP/zizmor"
         args=(--offline --no-progress)
         [ -f .github/zizmor.yml ] && args+=(--config .github/zizmor.yml)
         "$RUNNER_TEMP/zizmor/zizmor" "${args[@]}" .

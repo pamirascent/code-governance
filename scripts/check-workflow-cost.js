@@ -57,6 +57,19 @@ function moreOftenThanWeekly(cron) {
   return dayOfMonth === "*" && month === "*" && dayOfWeek === "*";
 }
 
+const PACKAGE_STORE_PATH =
+  /pnpm\/store|~\/\.npm|\/\.npm|\.cache\/pip|\.cache\/uv/;
+const VOLATILE_CACHE_KEY = /github\.sha|github\.run_id/;
+
+/** @param {unknown} concurrency */
+function cancelsPullRequests(concurrency) {
+  if (!concurrency || typeof concurrency !== "object") return false;
+  const record = /** @type {Record<string, unknown>} */ (concurrency);
+  const cancel = record["cancel-in-progress"];
+  if (cancel === true) return true;
+  return typeof cancel === "string" && /pull_request|true/.test(cancel);
+}
+
 /**
  * @param {string} file label used in messages
  * @param {string} text workflow YAML
@@ -74,6 +87,11 @@ export function findCostProblems(file, text) {
   if (events.includes("push") && events.includes("pull_request")) {
     problems.push(
       `${file}: push and pull_request both run the checks; main needs an up-to-date branch, so drop push`,
+    );
+  }
+  if (events.includes("pull_request") && !cancelsPullRequests(wf.concurrency)) {
+    problems.push(
+      `${file}: pull_request workflow needs concurrency with cancel-in-progress: true`,
     );
   }
   // Owner rule (30 Nov 2026): E2E runs only by hand, during testing cycles and for E2E tickets. A schedule needs an
@@ -112,18 +130,38 @@ export function findCostProblems(file, text) {
       `${file}: an E2E workflow must not run on push or pull_request (E2E runs only by hand, during testing cycles and for E2E tickets)`,
     );
   }
+  const prTypes = Array.isArray(on.pull_request?.types)
+    ? on.pull_request.types
+    : null;
   for (const [name, job] of Object.entries(wf.jobs ?? {})) {
-    if (!job || typeof job !== "object" || job.uses) continue;
+    if (!job || typeof job !== "object") continue;
+    if (
+      typeof job.uses === "string" &&
+      job.uses.startsWith("pamirascent/code-governance/") &&
+      job.secrets === "inherit"
+    ) {
+      problems.push(
+        `${file}: job ${name} passes secrets: inherit to a cross-org workflow; pass declared secrets by name`,
+      );
+    }
+    if (job.uses) continue;
     const runsOn = labels(job["runs-on"]);
     const selfHosted =
       runsOn.includes("self-hosted") || runsOn.includes("rr-local");
-    if (
-      events.includes("pull_request") &&
-      !selfHosted &&
-      !/\bdraft\b/.test(String(job.if ?? ""))
-    ) {
+    const skipsDrafts = /\bdraft\b/.test(String(job.if ?? ""));
+    if (events.includes("pull_request") && !selfHosted && !skipsDrafts) {
       problems.push(
         `${file}: job ${name} runs hosted on pull_request but does not skip drafts`,
+      );
+    }
+    if (
+      events.includes("pull_request") &&
+      skipsDrafts &&
+      prTypes &&
+      !prTypes.includes("ready_for_review")
+    ) {
+      problems.push(
+        `${file}: pull_request types omits ready_for_review while job ${name} skips drafts`,
       );
     }
     if (
@@ -144,6 +182,45 @@ export function findCostProblems(file, text) {
       typeof timeoutInput?.default === "number";
     if (typeof job["timeout-minutes"] !== "number" && !fromInput) {
       problems.push(`${file}: job ${name} needs timeout-minutes`);
+    }
+    const steps = Array.isArray(job.steps) ? job.steps : [];
+    let hasStoreCache = false;
+    let runsInstall = false;
+    for (const step of steps) {
+      if (!step || typeof step !== "object") continue;
+      const uses = String(step.uses ?? "");
+      const withCfg =
+        step.with && typeof step.with === "object" ? step.with : {};
+      if (uses.startsWith("actions/cache@")) {
+        const cachePath = String(withCfg.path ?? "");
+        const cacheKey = String(withCfg.key ?? "");
+        if (PACKAGE_STORE_PATH.test(cachePath)) {
+          hasStoreCache = true;
+          if (VOLATILE_CACHE_KEY.test(cacheKey)) {
+            problems.push(
+              `${file}: job ${name} caches a package store with a per-commit/per-run key (${cacheKey}); key it on the lockfile only`,
+            );
+          }
+        }
+      }
+      if (
+        uses.startsWith("actions/setup-node@") &&
+        typeof withCfg.cache === "string" &&
+        withCfg.cache.length > 0
+      ) {
+        hasStoreCache = true;
+      }
+      if (
+        typeof step.run === "string" &&
+        /\b(?:pnpm\s+install|npm\s+ci)\b/.test(step.run)
+      ) {
+        runsInstall = true;
+      }
+    }
+    if (!selfHosted && runsInstall && !hasStoreCache) {
+      problems.push(
+        `${file}: job ${name} runs pnpm install or npm ci without package-manager caching`,
+      );
     }
   }
   return problems;

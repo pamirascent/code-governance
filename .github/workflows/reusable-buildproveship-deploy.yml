@@ -85,12 +85,50 @@ jobs:
           status="$(gh api "repos/buildproveship/buildproveship/compare/main...$sha" --jq .status)"
           [[ "$status" == "behind" || "$status" == "identical" ]] || { echo "::error::$VERSION ($sha) is not on main ($status)"; exit 1; }
           echo "Deploying $VERSION at $sha" >>"$GITHUB_STEP_SUMMARY"
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - name: Sign in to AWS (OIDC)
+        env:
+          ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
+        run: bash "$GITHUB_WORKSPACE/cd/scripts/aws-oidc-login.sh" "$ROLE_ARN" "build-${{ github.run_id }}" ap-south-1
+      - id: ecr
+        name: Check if images already exist in ECR
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+          REF: ${{ inputs.version }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          if aws ecr describe-images --repository-name "buildproveship-$ENVIRONMENT-central" --image-ids imageTag="$REF-$ARCH" >/dev/null 2>&1 \
+            && aws ecr describe-images --repository-name "buildproveship-$ENVIRONMENT-tdm" --image-ids imageTag="$REF-$ARCH" >/dev/null 2>&1; then
+            echo "exists=true" >>"$GITHUB_OUTPUT"
+            echo "Both central and tdm images for $REF-$ARCH already exist in ECR; skipping build."
+          else
+            echo "exists=false" >>"$GITHUB_OUTPUT"
+          fi
+      - if: steps.ecr.outputs.exists != 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
+          package-manager-cache: false
           registry-url: https://npm.pkg.github.com
           scope: "@buildproveship"
+      - name: Cache pnpm store
+        if: steps.ecr.outputs.exists != 'true' && hashFiles('app/pnpm-lock.yaml') != ''
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.local/share/pnpm/store
+          key: pnpm-store-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('app/pnpm-lock.yaml') }}
+          restore-keys: |
+            pnpm-store-${{ runner.os }}-${{ runner.arch }}-
+      - name: Cache npm packages
+        if: steps.ecr.outputs.exists != 'true' && hashFiles('app/pnpm-lock.yaml') == '' && hashFiles('app/package-lock.json') != ''
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.npm
+          key: npm-cache-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('app/package-lock.json') }}
+          restore-keys: |
+            npm-cache-${{ runner.os }}-${{ runner.arch }}-
       - name: Install and build
+        if: steps.ecr.outputs.exists != 'true'
         working-directory: app
         env:
           NODE_AUTH_TOKEN: ${{ github.token }}
@@ -118,11 +156,8 @@ jobs:
             echo "::endgroup::"
             exit 1
           }
-      - name: Sign in to AWS (OIDC)
-        env:
-          ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
-        run: bash "$GITHUB_WORKSPACE/cd/scripts/aws-oidc-login.sh" "$ROLE_ARN" "build-${{ github.run_id }}" ap-south-1
       - name: Build and push the ${{ matrix.arch }} images
+        if: steps.ecr.outputs.exists != 'true'
         working-directory: app
         env:
           REGISTRY: ${{ vars.ECR_REGISTRY }}
@@ -132,6 +167,7 @@ jobs:
         run: |
           set -euo pipefail
           aws ecr get-login-password | docker login --username AWS --password-stdin "$REGISTRY"
+          docker buildx create --name bps-builder --driver docker-container --use
           for part in central tdm; do
             file=ops/local-stack/Dockerfile; [[ "$part" == tdm ]] && file=ops/local-stack/Dockerfile.tdm
             repo="$REGISTRY/buildproveship-$ENVIRONMENT-$part"
@@ -140,50 +176,20 @@ jobs:
               echo "$part $ARCH: $REF-$ARCH already pushed"
               continue
             fi
-            docker build --platform "linux/$ARCH" -f "$file" -t "$repo:$REF-$ARCH" .
-            docker push --quiet "$repo:$REF-$ARCH"
-          done
-  images:
-    needs: build
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 10
-    environment: ${{ inputs.environment }}
-    outputs:
-      central: ${{ steps.push.outputs.central }}
-      tdm: ${{ steps.push.outputs.tdm }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          path: cd
-          persist-credentials: false
-      - name: Sign in to AWS (OIDC)
-        env:
-          ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
-        run: bash "$GITHUB_WORKSPACE/cd/scripts/aws-oidc-login.sh" "$ROLE_ARN" "images-${{ github.run_id }}" ap-south-1
-      # One tag, both architectures: the server pulls whichever matches its CPU.
-      - id: push
-        name: Join the ARM and x86 images
-        env:
-          REGISTRY: ${{ vars.ECR_REGISTRY }}
-          ENVIRONMENT: ${{ inputs.environment }}
-          REF: ${{ inputs.version }}
-        run: |
-          set -euo pipefail
-          aws ecr get-login-password | docker login --username AWS --password-stdin "$REGISTRY"
-          for part in central tdm; do
-            repo="$REGISTRY/buildproveship-$ENVIRONMENT-$part"
-            if ! aws ecr describe-images --repository-name "buildproveship-$ENVIRONMENT-$part" --image-ids imageTag="$REF" >/dev/null 2>&1; then
-              docker buildx imagetools create -t "$repo:$REF" "$repo:$REF-arm64" "$repo:$REF-amd64"
-            fi
-            platforms="$(docker buildx imagetools inspect --raw "$repo:$REF" | jq -r '[.manifests[]?.platform.architecture] | sort | join(",")')"
-            [[ "$platforms" == *amd64* && "$platforms" == *arm64* ]] || { echo "::error::$repo:$REF is not built for both arm64 and amd64 ($platforms); release a new version"; exit 1; }
-            digest="$repo@$(docker buildx imagetools inspect "$repo:$REF" --format '{{json .Manifest.Digest}}' | tr -d '"')"
-            [[ "$digest" =~ @sha256:[0-9a-f]{64}$ ]] || { echo "::error::no digest for $repo:$REF"; exit 1; }
-            echo "$part=$digest" >>"$GITHUB_OUTPUT"
-            echo "- $part: \`$digest\`" >>"$GITHUB_STEP_SUMMARY"
+            prev_tag="$(aws ecr describe-images \
+              --repository-name "buildproveship-$ENVIRONMENT-$part" \
+              --query "reverse(sort_by(imageDetails[?imageTags != null], &imagePushedAt))[].imageTags[]" \
+              --output text 2>/dev/null | tr '\t' '\n' | grep -E "^v[0-9]+\.[0-9]+\.[0-9]+-$ARCH$" | head -n 1 || true)"
+            cache_args=()
+            [[ -n "$prev_tag" ]] && cache_args=(--cache-from "type=registry,ref=$repo:$prev_tag")
+            docker buildx build --platform "linux/$ARCH" \
+              --provenance=false --sbom=false \
+              "${cache_args[@]}" \
+              --cache-to type=inline \
+              --push -f "$file" -t "$repo:$REF-$ARCH" .
           done
   deploy:
-    needs: images
+    needs: build
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
     environment: ${{ inputs.environment }}
@@ -210,6 +216,28 @@ jobs:
         env:
           ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
         run: scripts/aws-oidc-login.sh "$ROLE_ARN" "deploy-${{ github.run_id }}" ap-south-1
+      # One tag, both architectures: the server pulls whichever matches its CPU.
+      - id: push
+        name: Join the ARM and x86 images
+        env:
+          REGISTRY: ${{ vars.ECR_REGISTRY }}
+          ENVIRONMENT: ${{ inputs.environment }}
+          REF: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          aws ecr get-login-password | docker login --username AWS --password-stdin "$REGISTRY"
+          for part in central tdm; do
+            repo="$REGISTRY/buildproveship-$ENVIRONMENT-$part"
+            if ! aws ecr describe-images --repository-name "buildproveship-$ENVIRONMENT-$part" --image-ids imageTag="$REF" >/dev/null 2>&1; then
+              docker buildx imagetools create -t "$repo:$REF" "$repo:$REF-arm64" "$repo:$REF-amd64"
+            fi
+            platforms="$(docker buildx imagetools inspect --raw "$repo:$REF" | jq -r '[.manifests[]?.platform.architecture] | sort | join(",")')"
+            [[ "$platforms" == *amd64* && "$platforms" == *arm64* ]] || { echo "::error::$repo:$REF is not built for both arm64 and amd64 ($platforms); release a new version"; exit 1; }
+            digest="$repo@$(docker buildx imagetools inspect "$repo:$REF" --format '{{json .Manifest.Digest}}' | tr -d '"')"
+            [[ "$digest" =~ @sha256:[0-9a-f]{64}$ ]] || { echo "::error::no digest for $repo:$REF"; exit 1; }
+            echo "$part=$digest" >>"$GITHUB_OUTPUT"
+            echo "- $part: \`$digest\`" >>"$GITHUB_STEP_SUMMARY"
+          done
       # Stops the deploy before it changes anything when sign-in cannot work: the pool's token trigger must add the
       # app's scopes for the app's own client (RRDPLAT-197: UAT's trigger had no client, and every sign-in failed).
       # Read only; the caller's scripts/check-sign-in-setup.sh decides.
@@ -227,8 +255,8 @@ jobs:
         env:
           ENVIRONMENT: ${{ inputs.environment }}
           STACK_ENV: ${{ vars.STACK_ENV }}
-          CENTRAL: ${{ needs.images.outputs.central }}
-          TDM: ${{ needs.images.outputs.tdm }}
+          CENTRAL: ${{ steps.push.outputs.central }}
+          TDM: ${{ steps.push.outputs.tdm }}
         run: |
           set -euo pipefail
           # One Compose stack for UAT and Production (RRDPLAT-11); only STACK_ENV and the profiles differ.
@@ -313,14 +341,38 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
+          package-manager-cache: false
           registry-url: https://npm.pkg.github.com
           scope: "@buildproveship"
+      - name: Cache pnpm store
+        if: hashFiles('app/pnpm-lock.yaml') != ''
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.local/share/pnpm/store
+          key: pnpm-store-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('app/pnpm-lock.yaml') }}
+          restore-keys: |
+            pnpm-store-${{ runner.os }}-${{ runner.arch }}-
+      - name: Cache npm packages
+        if: hashFiles('app/pnpm-lock.yaml') == '' && hashFiles('app/package-lock.json') != ''
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.npm
+          key: npm-cache-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('app/package-lock.json') }}
+          restore-keys: |
+            npm-cache-${{ runner.os }}-${{ runner.arch }}-
+      - id: playwright-cache
+        name: Cache Playwright browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('app/pnpm-lock.yaml', 'app/package-lock.json') }}
       - name: Check the public pages
         working-directory: app
         env:
           NODE_AUTH_TOKEN: ${{ github.token }}
           STACK_ENV: ${{ vars.STACK_ENV }}
           VERSION: ${{ inputs.version }}
+          PLAYWRIGHT_CACHE_HIT: ${{ steps.playwright-cache.outputs.cache-hit }}
         run: |
           set -euo pipefail
           if ! jq -e '.scripts["smoke:website"]' package.json >/dev/null; then
@@ -337,10 +389,18 @@ jobs:
           if [[ -f pnpm-lock.yaml ]]; then
             corepack enable
             pnpm install --frozen-lockfile --ignore-scripts
-            pnpm exec playwright install --with-deps chromium
+            if [[ "$PLAYWRIGHT_CACHE_HIT" == 'true' ]]; then
+              pnpm exec playwright install-deps chromium
+            else
+              pnpm exec playwright install --with-deps chromium
+            fi
             pnpm run smoke:website -- "$origin"
           else
             npm ci --ignore-scripts --no-audit --no-fund
-            npx playwright install --with-deps chromium
+            if [[ "$PLAYWRIGHT_CACHE_HIT" == 'true' ]]; then
+              npx playwright install-deps chromium
+            else
+              npx playwright install --with-deps chromium
+            fi
             npm run smoke:website -- "$origin"
           fi
