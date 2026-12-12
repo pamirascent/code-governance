@@ -1,0 +1,2 @@
+# Synthetic non-functional AWS-style test fixture in tests/adapter-envelope.test.ts (also in quality-exceptions.json).
+tests/adapter-envelope.test.ts:aws-access-token:176

@@ -14,7 +14,15 @@
     "guardrails/*.js",
     "hooks/*.js",
     "scripts/*.js",
-    "test/**/*.js"
+    "test/**/*.js",
+    "src/**/*.ts",
+    "tests/**/*.ts"
   ],
-  "exclude": ["test/fixtures/**"]
+  "exclude": [
+    "test/fixtures/**",
+    "tests/fixtures/**",
+    "tests/kotlinsamples/**",
+    "tests/swiftsamples/**",
+    "tests/python-samples/**"
+  ]
 }

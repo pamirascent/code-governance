@@ -1,5 +1,7 @@
 node_modules/
 types/
+dist/
+.fixtures/
 *.tgz
 .DS_Store
 infra/**/.terraform/

@@ -1,7 +1,7 @@
 {
   "name": "@pamirascent/code-governance",
-  "version": "14.26.0",
-  "description": "Shared ESLint flat config, Prettier config, strict tsconfig base, Renovate preset, the buildproveship-guardrails checker and the buildproveship-code-quality skill for BuildProveShip repos.",
+  "version": "14.27.0",
+  "description": "Shared ESLint flat config, Prettier config, strict tsconfig base, Renovate preset, buildproveship-guardrails, buildproveship-hooks, reusable quality-scan workflow, Semgrep rules, scanner pins, and TypeScript quality scanner engine/CLI for BuildProveShip repos.",
   "license": "Apache-2.0",
   "type": "module",
   "repository": {
@@ -28,7 +28,14 @@
     "hooks/*.js",
     "dotenv.js",
     "allure.js",
-    "templates"
+    "templates",
+    "dist/src",
+    "src/osv-schema-LICENSE.txt",
+    "src/osv-schema-NOTICE.txt",
+    "rules/semgrep",
+    "gates",
+    "scanners",
+    "quality.ignore"
   ],
   "exports": {
     "./eslint": {
@@ -73,17 +80,101 @@
     "./check-lock": {
       "types": "./types/hooks/check-lock.d.ts",
       "default": "./hooks/check-lock.js"
+    },
+    "./ignore": "./quality.ignore",
+    "./check-paths": {
+      "types": "./dist/src/check-paths.d.ts",
+      "default": "./dist/src/check-paths.js"
+    },
+    "./scan-report": {
+      "types": "./dist/src/scan-report.d.ts",
+      "default": "./dist/src/scan-report.js"
+    },
+    "./eslint-import": {
+      "types": "./dist/src/eslint-import.d.ts",
+      "default": "./dist/src/eslint-import.js"
+    },
+    "./coverage-import": {
+      "types": "./dist/src/coverage-import.d.ts",
+      "default": "./dist/src/coverage-import.js"
+    },
+    "./customer-scan": {
+      "types": "./dist/src/customer-scan.d.ts",
+      "default": "./dist/src/customer-scan.js"
+    },
+    "./adapter-envelope": {
+      "types": "./dist/src/adapter-envelope.d.ts",
+      "default": "./dist/src/adapter-envelope.js"
+    },
+    "./scanner-adapter": {
+      "types": "./dist/src/scanner-adapter.d.ts",
+      "default": "./dist/src/scanner-adapter.js"
+    },
+    "./gitleaks-adapter": {
+      "types": "./dist/src/gitleaks-adapter.d.ts",
+      "default": "./dist/src/gitleaks-adapter.js"
+    },
+    "./osv-adapter": {
+      "types": "./dist/src/osv-adapter.d.ts",
+      "default": "./dist/src/osv-adapter.js"
+    },
+    "./trivy-adapter": {
+      "types": "./dist/src/trivy-adapter.d.ts",
+      "default": "./dist/src/trivy-adapter.js"
+    },
+    "./dependency-correlation": {
+      "types": "./dist/src/dependency-correlation.d.ts",
+      "default": "./dist/src/dependency-correlation.js"
+    },
+    "./semgrep-adapter": {
+      "types": "./dist/src/semgrep-adapter.d.ts",
+      "default": "./dist/src/semgrep-adapter.js"
+    },
+    "./quality-measures": {
+      "types": "./dist/src/quality-measures.d.ts",
+      "default": "./dist/src/quality-measures.js"
+    },
+    "./coverage-detail": {
+      "types": "./dist/src/coverage-detail.d.ts",
+      "default": "./dist/src/coverage-detail.js"
+    },
+    "./duplication": {
+      "types": "./dist/src/duplication.d.ts",
+      "default": "./dist/src/duplication.js"
+    },
+    "./eslint-adapter": {
+      "types": "./dist/src/eslint-adapter.d.ts",
+      "default": "./dist/src/eslint-adapter.js"
+    },
+    "./prettier-adapter": {
+      "types": "./dist/src/prettier-adapter.d.ts",
+      "default": "./dist/src/prettier-adapter.js"
+    },
+    "./finding-compare": {
+      "types": "./dist/src/finding-compare.d.ts",
+      "default": "./dist/src/finding-compare.js"
+    },
+    "./quality-gate": {
+      "types": "./dist/src/quality-gate.d.ts",
+      "default": "./dist/src/quality-gate.js"
+    },
+    "./language-detection": {
+      "types": "./dist/src/language-detection.d.ts",
+      "default": "./dist/src/language-detection.js"
     }
   },
   "prettier": "./prettier.js",
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && tsc -p tsconfig.scanner.json && node dist/src/build-assets.js",
     "prepack": "pnpm run build",
+    "scan:committed": "node dist/src/scan-cli.js",
+    "import:report": "node dist/src/import-cli.js",
+    "quality:scan": "node dist/src/quality-scan-cli.js",
     "lint": "eslint . --max-warnings 0",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "typecheck": "tsc -p tsconfig.check.json",
-    "test": "pnpm run build && node --test --test-concurrency=4 test/*.test.js",
+    "typecheck": "pnpm run build && tsc -p tsconfig.check.json",
+    "test": "pnpm run build && node --test --test-concurrency=4 test/*.test.js dist/tests/*.test.js",
     "renovate:check": "pnpm --package=renovate@44.251.0 dlx sh -c 'renovate-config-validator --strict default.json renovate.json && pnpm run --silent renovate:policy -- --renovate-bin \"$(command -v renovate)\"'",
     "renovate:policy": "node scripts/check-renovate-policy.js",
     "check": "pnpm run format:check && pnpm run typecheck && pnpm run lint && pnpm test && pnpm run check:guardrails && pnpm run check:workflow-cost",
@@ -108,26 +199,35 @@
     "@eslint-community/eslint-plugin-eslint-comments": "4.8.1",
     "@eslint-react/eslint-plugin": "5.30.4",
     "@eslint/js": "10.0.1",
+    "@typescript-eslint/eslint-plugin": "8.73.0",
+    "@typescript-eslint/parser": "8.73.0",
     "ajv": "8.20.0",
+    "ajv-formats": "3.0.1",
     "dotenv": "18.0.10",
     "eslint-config-prettier": "10.1.8",
     "eslint-plugin-jsx-a11y-x": "0.2.0",
     "eslint-plugin-no-only-tests": "3.4.0",
     "eslint-plugin-react-hooks": "7.1.1",
+    "espree": "11.2.0",
     "globals": "17.14.0",
     "husky": "9.1.7",
+    "ignore": "7.0.14",
+    "jiti": "2.7.0",
     "jscpd": "5.4.3",
     "jsonc-parser": "3.3.1",
     "knip": "6.46.1",
     "lint-staged": "17.6.1",
+    "markdownlint-cli2": "0.24.1",
     "minimatch": "11.0.9",
     "ts-api-utils": "2.5.0",
     "typescript-eslint": "8.73.0",
-    "yaml": "2.9.1"
+    "yaml": "2.9.1",
+    "yauzl": "3.4.0"
   },
   "devDependencies": {
     "@types/node": "24.19.2",
     "@types/semver": "7.8.0",
+    "@types/yauzl": "3.4.0",
     "eslint": "10.15.0",
     "prettier": "3.10.1",
     "semver": "7.8.6",

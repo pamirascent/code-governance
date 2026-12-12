@@ -3,8 +3,35 @@
   // Fixtures hold deliberate violations that only the tests read, by path. .claude/hooks holds the synced copy of
   // hooks/no-bypass.js, which Claude Code runs from .claude/settings.json.
   "ignore": ["test/fixtures/**", ".claude/hooks/**"],
+  "entry": [
+    "src/build-assets.ts",
+    "src/check-paths.ts",
+    "src/scan-cli.ts",
+    "src/quality-scan-cli.ts",
+    "src/eslint-scan-config-typed.ts",
+    "src/scan-report.ts",
+    "src/eslint-import.ts",
+    "src/coverage-import.ts",
+    "src/customer-scan.ts",
+    "src/adapter-envelope.ts",
+    "src/scanner-adapter.ts",
+    "src/gitleaks-adapter.ts",
+    "src/osv-adapter.ts",
+    "src/trivy-adapter.ts",
+    "src/dependency-correlation.ts",
+    "src/semgrep-adapter.ts",
+    "src/quality-measures.ts",
+    "src/coverage-detail.ts",
+    "src/duplication.ts",
+    "src/eslint-adapter.ts",
+    "src/prettier-adapter.ts",
+    "src/finding-compare.ts",
+    "src/quality-gate.ts",
+    "src/language-detection.ts",
+  ],
   // jscpd is started by path from guardrails/index.js (binPath), which knip cannot see.
-  "ignoreDependencies": ["jscpd"],
+  // markdownlint-cli2 is executed by path from quality-scan.yml and scanner-adapter.
+  "ignoreDependencies": ["jscpd", "markdownlint-cli2"],
   // gitleaks is a system binary: the pre-commit hook runs it and test/hooks.test.js needs it installed (brew, or the
   // pinned download in the security-scan action). playwright is invoked by reusable-buildproveship-deploy.yml inside the
   // checked-out consumer repository, not from code-governance's own dependencies.
