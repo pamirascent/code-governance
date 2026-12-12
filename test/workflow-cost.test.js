@@ -11,6 +11,9 @@ import {
 
 const ok = `on:
   pull_request:
+concurrency:
+  group: pr-\${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 jobs:
   a:
     if: \${{ !github.event.pull_request.draft }}
@@ -60,6 +63,32 @@ test("each costly pattern is reported", () => {
       ok.replace("    if: ${{ !github.event.pull_request.draft }}\n", ""),
       /does not skip drafts/,
     ],
+    [
+      ok.replace(
+        "concurrency:\n  group: pr-${{ github.event.pull_request.number }}\n  cancel-in-progress: true\n",
+        "",
+      ),
+      /needs concurrency with cancel-in-progress/,
+    ],
+    [
+      ok.replace(
+        "  pull_request:\n",
+        "  pull_request:\n    types: [opened, synchronize]\n",
+      ),
+      /omits ready_for_review/,
+    ],
+    [
+      `${ok}    steps:\n      - uses: actions/cache@v4\n        with:\n          path: ~/.local/share/pnpm/store\n          key: store-\${{ github.sha }}\n      - run: pnpm install --frozen-lockfile\n`,
+      /per-commit\/per-run key/,
+    ],
+    [
+      `${ok}    steps:\n      - uses: actions/setup-node@v4\n        with:\n          package-manager-cache: false\n      - run: npm ci\n`,
+      /without package-manager caching/,
+    ],
+    [
+      "on:\n  workflow_dispatch:\njobs:\n  deploy:\n    uses: pamirascent/code-governance/.github/workflows/reusable-deploy-pages.yml@abc\n    secrets: inherit\n",
+      /cross-org workflow/,
+    ],
   ];
   for (const [text, message] of cases) {
     assert.match(findCostProblems("bad.yml", text).join("\n"), message);
@@ -73,7 +102,7 @@ test("self-hosted macOS and reusable-workflow calls are not flagged", () => {
   );
   assert.deepEqual(findCostProblems("s.yml", selfHosted), []);
   const call =
-    "on: pull_request\njobs:\n  ci:\n    uses: o/r/.github/workflows/x.yml@abc\n";
+    "on: pull_request\nconcurrency:\n  group: pr-1\n  cancel-in-progress: true\njobs:\n  ci:\n    uses: o/r/.github/workflows/x.yml@abc\n";
   assert.deepEqual(findCostProblems("c.yml", call), []);
 });
 

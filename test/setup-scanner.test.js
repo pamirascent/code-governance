@@ -21,12 +21,26 @@ const template = readFileSync(
   "utf8",
 );
 const sha = "a".repeat(40);
-const installer = parse(
-  readFileSync(
-    new URL("../.github/actions/install-gitleaks/action.yml", import.meta.url),
-    "utf8",
-  ),
-).runs.steps[0];
+const installer =
+  /** @type {{ run: string; env: Record<string, string> } | undefined} */ (
+    parse(
+      readFileSync(
+        new URL(
+          "../.github/actions/install-gitleaks/action.yml",
+          import.meta.url,
+        ),
+        "utf8",
+      ),
+    ).runs.steps.find(
+      /** @param {{ run?: unknown }} step */ (step) =>
+        typeof step.run === "string",
+    )
+  );
+if (!installer) {
+  throw new Error("install-gitleaks composite action has no shell step");
+}
+const installerScript = installer.run;
+const installerEnv = installer.env;
 
 test("documented copy and renderer install the same governed scanner exactly once", () => {
   const copied = parse(template);
@@ -81,15 +95,16 @@ test("selected installer verifies before extraction and exposes scanner to the n
     const pathFile = join(temp, "path");
     writeFileSync(pathFile, "");
     // Only transport and archive digest are synthetic. Execute the unchanged governed shell.
-    const result = spawnSync("bash", ["-e", "-c", installer.run], {
+    const result = spawnSync("bash", ["-e", "-c", installerScript], {
       encoding: "utf8",
       env: {
+        HOME: temp,
         PATH: `${bin}:${process.env.PATH}`,
         RUNNER_OS: "Linux",
         RUNNER_ARCH: "X64",
         RUNNER_TEMP: temp,
         GITHUB_PATH: pathFile,
-        ...installer.env,
+        ...installerEnv,
         GITLEAKS_SHA256_LINUX_X64: valid ? digest : "0".repeat(64),
         FIXTURE_ARCHIVE: archive,
       },

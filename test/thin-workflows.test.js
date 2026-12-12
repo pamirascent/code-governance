@@ -207,7 +207,7 @@ describe("shared callers and reusable workflows", () => {
     assert.ok(steps.some((step) => step.name === "The release tag is on main"));
   });
 
-  test("the BuildProveShip images are built for ARM and x86 and joined under one tag (RRDPLAT-118, owner, 4 Dec 2026)", () => {
+  test("the BuildProveShip images are built for ARM and x86 and joined in deploy under one tag (RRDPLAT-118, owner, 4 Dec 2026)", () => {
     const wf = workflow("reusable-buildproveship-deploy");
     const legs = /** @type {{ arch: string; runner: string }[]} */ (
       wf.jobs.build.strategy.matrix.include
@@ -216,15 +216,49 @@ describe("shared callers and reusable workflows", () => {
       "amd64 ubuntu-24.04",
       "arm64 ubuntu-24.04-arm",
     ]);
+    assert.equal(wf.jobs.images, undefined);
+    assert.deepEqual(wf.jobs.deploy.needs, "build");
+    const buildSteps =
+      /** @type {{ id?: string; name?: string; run?: string; if?: string }[]} */ (
+        wf.jobs.build.steps
+      );
+    const ecrCheckIndex = buildSteps.findIndex((step) => step.id === "ecr");
+    const installIndex = buildSteps.findIndex(
+      (step) => step.name === "Install and build",
+    );
+    assert.ok(ecrCheckIndex >= 0 && ecrCheckIndex < installIndex);
+    assert.match(
+      buildSteps[installIndex]?.if ?? "",
+      /steps\.ecr\.outputs\.exists != 'true'/,
+    );
+    const buildImagesRun =
+      buildSteps.find((step) => step.name?.startsWith("Build and push"))?.run ??
+      "";
+    assert.match(buildImagesRun, /type=inline/);
+    assert.match(buildImagesRun, /type=registry,ref=\$repo:\$prev_tag/);
+    assert.match(buildImagesRun, /--provenance=false --sbom=false/);
     const join = /** @type {{ id?: string; run?: string }[]} */ (
-      wf.jobs.images.steps
+      wf.jobs.deploy.steps
     ).find((step) => step.id === "push");
     assert.match(
       join?.run ?? "",
       /imagetools create -t "\$repo:\$REF" "\$repo:\$REF-arm64" "\$repo:\$REF-amd64"/,
     );
     assert.match(join?.run ?? "", /\*amd64\* && "\$platforms" == \*arm64\*/);
-    assert.deepEqual(wf.jobs.deploy.needs, "images");
+    const websiteSteps =
+      /** @type {{ uses?: string; with?: { path?: string } }[]} */ (
+        wf.jobs.website.steps
+      );
+    assert.ok(
+      websiteSteps.some((s) =>
+        String(s.with?.path ?? "").includes("pnpm/store"),
+      ),
+    );
+    assert.ok(
+      websiteSteps.some((s) =>
+        String(s.with?.path ?? "").includes("ms-playwright"),
+      ),
+    );
   });
 
   test("the deploy runs the app's provenance script where the app builds it (RRDPLAT-118, v0.1.0 UAT deploy)", () => {

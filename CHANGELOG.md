@@ -1,5 +1,12 @@
 # Changelog
 
+## 14.25.0 (2026-12-12)
+
+- RRDPLAT-531 optimizes reusable workflows and composite actions to reduce billed GitHub Actions minutes and adds permanent CI cost guardrails:
+  - Updates `reusable-buildproveship-deploy.yml` (early AWS OIDC + ECR tag existence check before install/build, lockfile-keyed `pnpm`/`npm` + Playwright caches, immutable-ECR-compatible `docker buildx` inline registry caching, and merged `images` -> `deploy` job), switches `reusable-buildproveship-release.yml` to `ubuntu-24.04-arm`, and adds package/tool caches to `reusable-release-npm.yml`, `reusable-deploy-pages.yml`, `reusable-terraform.yml`, `release.yml`, `copilot-setup-steps.yml`, `templates/copilot-setup-steps.yml`, `.github/actions/install-gitleaks`, and `.github/actions/security-scan`, plus `concurrency` groups on `infra-drift.yml` and `secret-expiry.yml`.
+  - Expands `scripts/check-workflow-cost.js` to enforce `pull_request` `concurrency` (`cancel-in-progress: true`), `ready_for_review` when draft-skipping, lockfile-only package-store cache keys (no `github.sha`/`github.run_id`), cached hosted `pnpm install`/`npm ci`, and no cross-org `secrets: inherit`.
+  - Adds four warn-only `guardrails/ci-rules.js` rules (`workflow-missing-concurrency`, `workflow-cross-org-secrets-inherit`, `workflow-cache-key-sha`, `workflow-uncached-install`), updates `skill/buildproveship-rules/references/owner-rules.md` and `skill/buildproveship-code-quality/references/checks.md`, and guards everything via `test/thin-workflows.test.js`, `test/workflow-cost.test.js`, `test/ci-rules.test.js`, and `test/setup-scanner.test.js`.
+
 ## 14.24.0 (2026-12-12)
 
 - RRDPLAT-509 updates shared agent templates, rules, skills (`buildproveship-code-quality`, `buildproveship-rules`), rollout check commands (`scripts/rollout-repos.json`), `docs/working-without-claude.md`, and `README.md` to reflect completed `pnpm` (`pnpm@12.28.0`) migration, shared `/Volumes/A010/caches/pnpm-store` usage, APFS CoW warm worktrees, and explicit `pnpm run prepare` (`ignore-scripts=true`).

@@ -92,6 +92,22 @@ jobs:
       - name: Enable pnpm
         if: ${{ inputs.package-manager == 'pnpm' }}
         run: corepack enable
+      - name: Cache pnpm store
+        if: ${{ inputs.package-manager == 'pnpm' && hashFiles('pnpm-lock.yaml') != '' }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.local/share/pnpm/store
+          key: pnpm-store-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            pnpm-store-${{ runner.os }}-${{ runner.arch }}-
+      - name: Cache npm packages
+        if: ${{ inputs.package-manager == 'npm' && hashFiles('package-lock.json') != '' }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.npm
+          key: npm-cache-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            npm-cache-${{ runner.os }}-${{ runner.arch }}-
       - name: Install dependencies
         env:
           NODE_AUTH_TOKEN: ${{ github.token }}
@@ -105,8 +121,19 @@ jobs:
         if: ${{ inputs.noindex }}
         run: |
           printf '  X-Robots-Tag: noindex, nofollow\n' >> "$SITE/_headers"
+      - id: wrangler-cache
+        name: Cache wrangler CLI
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/wrangler-cli
+          key: wrangler-4-${{ runner.os }}-${{ runner.arch }}
+      - name: Install wrangler CLI
+        if: steps.wrangler-cache.outputs.cache-hit != 'true'
+        run: npm install --prefix "$HOME/.cache/wrangler-cli" --no-save --no-audit --no-fund wrangler@4
       - name: Create the Pages project if it does not exist
         if: ${{ inputs.create-project }}
-        run: npx --yes wrangler@4 pages project create "$PROJECT" --production-branch="$PAGES_BRANCH" || npx --yes wrangler@4 pages project list | grep -q "$PROJECT"
+        run: |
+          "$HOME/.cache/wrangler-cli/node_modules/.bin/wrangler" pages project create "$PROJECT" --production-branch="$PAGES_BRANCH" || "$HOME/.cache/wrangler-cli/node_modules/.bin/wrangler" pages project list | grep -q "$PROJECT"
       - name: Deploy to the Pages project
-        run: npx --yes wrangler@4 pages deploy "$SITE" --project-name="$PROJECT" --branch="$PAGES_BRANCH" --commit-dirty=true
+        run: |
+          "$HOME/.cache/wrangler-cli/node_modules/.bin/wrangler" pages deploy "$SITE" --project-name="$PROJECT" --branch="$PAGES_BRANCH" --commit-dirty=true

@@ -6,6 +6,10 @@ description: Install gitleaks on Linux x64 or macOS arm64.
 runs:
   using: composite
   steps:
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/gitleaks
+        key: gitleaks-8.30.1-${{ runner.os }}-${{ runner.arch }}
     - shell: bash
       env:
         GITLEAKS_VERSION: 8.30.1
@@ -16,8 +20,12 @@ runs:
         if [ "$RUNNER_OS-$RUNNER_ARCH" = "macOS-ARM64" ]; then asset=darwin_arm64; sha="$GITLEAKS_SHA256_DARWIN_ARM64"
         elif [ "$RUNNER_OS-$RUNNER_ARCH" = "Linux-X64" ]; then asset=linux_x64; sha="$GITLEAKS_SHA256_LINUX_X64"
         else echo "unsupported runner $RUNNER_OS-$RUNNER_ARCH" >&2; exit 1; fi
-        curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 -o "$RUNNER_TEMP/gitleaks.tgz" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_${asset}.tar.gz"
-        echo "${sha}  $RUNNER_TEMP/gitleaks.tgz" | shasum -a 256 -c -
+        cache_tgz="$HOME/.cache/gitleaks/gitleaks-${GITLEAKS_VERSION}-${asset}.tgz"
+        mkdir -p "$HOME/.cache/gitleaks"
+        if [ ! -f "$cache_tgz" ]; then
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 -o "$cache_tgz" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_${asset}.tar.gz"
+        fi
+        echo "${sha}  $cache_tgz" | shasum -a 256 -c -
         rm -rf "$RUNNER_TEMP/gitleaks-bin"
-        mkdir "$RUNNER_TEMP/gitleaks-bin" && tar -xzf "$RUNNER_TEMP/gitleaks.tgz" -C "$RUNNER_TEMP/gitleaks-bin" gitleaks
+        mkdir "$RUNNER_TEMP/gitleaks-bin" && tar -xzf "$cache_tgz" -C "$RUNNER_TEMP/gitleaks-bin" gitleaks
         echo "$RUNNER_TEMP/gitleaks-bin" >> "$GITHUB_PATH"

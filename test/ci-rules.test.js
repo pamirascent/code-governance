@@ -16,6 +16,10 @@ const rules = new Set([
   "bare-get-by-label",
   "diff-without-merge-base",
   "thin-workflows",
+  "workflow-missing-concurrency",
+  "workflow-cross-org-secrets-inherit",
+  "workflow-cache-key-sha",
+  "workflow-uncached-install",
 ]);
 
 /** @param {Record<string, string>} files */
@@ -206,6 +210,49 @@ describe("30 Nov 2026 slow-CI and locator guards", () => {
         }),
       }),
       ["test-concurrency package.json:0"],
+    );
+  });
+});
+
+describe("CI cost guardrails", () => {
+  test("workflow-missing-concurrency catches pull_request workflows without cancel-in-progress", async () => {
+    assert.deepEqual(
+      await hits({
+        ".github/workflows/pr.yml":
+          "on:\n  pull_request:\n    branches: [main]\njobs:\n  ci:\n    runs-on: ubuntu-24.04\n    steps:\n      - run: echo ok\n",
+      }),
+      ["workflow-missing-concurrency .github/workflows/pr.yml:1"],
+    );
+  });
+
+  test("workflow-cross-org-secrets-inherit catches secrets: inherit on code-governance callers", async () => {
+    assert.deepEqual(
+      await hits({
+        "package.json": JSON.stringify({ name: "@buildproveship/ui" }),
+        ".github/workflows/deploy.yml":
+          "on: workflow_dispatch\njobs:\n  deploy:\n    uses: pamirascent/code-governance/.github/workflows/reusable-deploy-pages.yml@abc\n    secrets: inherit\n",
+      }),
+      ["workflow-cross-org-secrets-inherit .github/workflows/deploy.yml:5"],
+    );
+  });
+
+  test("workflow-cache-key-sha catches pnpm store keyed on github.sha", async () => {
+    assert.deepEqual(
+      await hits({
+        ".github/workflows/pr.yml":
+          "on:\n  workflow_dispatch:\njobs:\n  ci:\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9\n        with:\n          path: ~/.local/share/pnpm/store\n          key: store-${{ github.sha }}\n      - run: pnpm install --frozen-lockfile\n",
+      }),
+      ["workflow-cache-key-sha .github/workflows/pr.yml:10"],
+    );
+  });
+
+  test("workflow-uncached-install catches uncached pnpm install / npm ci", async () => {
+    assert.deepEqual(
+      await hits({
+        ".github/workflows/setup.yml":
+          "on:\n  workflow_dispatch:\njobs:\n  setup:\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1\n        with:\n          package-manager-cache: false\n      - run: pnpm install --frozen-lockfile\n",
+      }),
+      ["workflow-uncached-install .github/workflows/setup.yml:10"],
     );
   });
 });

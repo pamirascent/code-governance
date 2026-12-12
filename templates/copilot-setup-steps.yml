@@ -23,6 +23,13 @@ jobs:
           registry-url: https://npm.pkg.github.com
           scope: "@buildproveship"
       - run: corepack enable
+      - name: Cache pnpm store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.local/share/pnpm/store
+          key: pnpm-store-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            pnpm-store-${{ runner.os }}-${{ runner.arch }}-
       - uses: pamirascent/code-governance/.github/actions/install-gitleaks@8c60fd8e1bedfa53f8f5e6ffd3edbab546514d17
       - run: pnpm install --frozen-lockfile --ignore-scripts
         env:
