@@ -113,7 +113,7 @@ Extend `pre-commit` without a custom `.husky/pre-commit` file: list shell comman
 wrapper makes `install` refuse (so a fresh worktree never gets `.husky/_`); one that still calls the shared hook is
 accepted and left alone.
 
-No agent may bypass a hook. `@pamirascent/code-governance` also exports the `bps-no-bypass-hook` CLI binary (`./hooks/no-bypass.js`) so sibling repositories can invoke it directly in `.claude/settings.json` with a one-line command (`"command": "pnpm exec bps-no-bypass-hook"`, or `npx bps-no-bypass-hook`; rolled out across sibling repos in `ARCH-31` / `RRDPLAT-565`). Until then, `buildproveship-guardrails sync` writes `.claude/hooks/no-bypass.js` and the hook entry in
+No agent may bypass a hook. `@pamirascent/code-governance` also exports the `bps-no-bypass-hook` CLI binary (`./hooks/no-bypass.js`) so sibling repositories that depend on `@pamirascent/code-governance` can invoke it directly in `.claude/settings.json` with a one-line command (`"command": "pnpm exec bps-no-bypass-hook"`, or `"npx --no-install bps-no-bypass-hook"` so a missing dependency fails closed; rolled out across sibling repos in `ARCH-31` / `RRDPLAT-565`). Until then, `buildproveship-guardrails sync` writes `.claude/hooks/no-bypass.js` and the hook entry in
 `.claude/settings.json` (from [`templates/claude-settings.json`](templates/claude-settings.json)): a Claude Code
 `PreToolUse` hook that refuses Bash commands using the hook-skip flags, `git commit -n`, the Husky off switch or a hooks-path
 override. It also adds the "Git hooks are the gate" section to `AGENTS.md` and `CLAUDE.md`, which Codex and Copilot read.
