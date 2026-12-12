@@ -3,6 +3,7 @@
 // .claude/skills loader stub, and names the two core skills in AGENTS.md and CLAUDE.md. `buildproveship-guardrails
 // sync` writes the copies; the `skill-drift` rule fails when one differs.
 import {
+  lstat,
   mkdir,
   readdir,
   readFile,
@@ -317,6 +318,62 @@ export async function skillDrift(repo, config = {}) {
   return findings;
 }
 
+/** @param {string} target */
+async function lstatOrNull(target) {
+  try {
+    return await lstat(target);
+  } catch (error) {
+    if (
+      error &&
+      typeof error === "object" &&
+      "code" in error &&
+      error.code === "ENOENT"
+    ) {
+      return null;
+    }
+    throw error;
+  }
+}
+
+/**
+ * Refuse to delete or write through symlinked sync directories (including dangling symlinks),
+ * unless `relativePath` is `skills` resolving directly to this package's canonical `skills/` directory.
+ *
+ * @param {string} canonicalRoot
+ * @param {string} root
+ * @param {string} relativePath
+ * @param {string} [allowedExternalRealpath]
+ */
+async function assertSafeSyncTarget(
+  canonicalRoot,
+  root,
+  relativePath,
+  allowedExternalRealpath,
+) {
+  const candidate = join(root, relativePath);
+  const stats = await lstatOrNull(candidate);
+  if (!stats) return;
+  /** @type {string} */
+  let resolved;
+  try {
+    resolved = await realpath(candidate);
+  } catch {
+    throw new Error(
+      `refusing to sync across unresolved symlink "${relativePath}" in ${root}`,
+    );
+  }
+  if (allowedExternalRealpath && resolved === allowedExternalRealpath) return;
+  if (
+    stats.isSymbolicLink() ||
+    (resolved !== canonicalRoot &&
+      !resolved.startsWith(`${canonicalRoot}${sep}`))
+  ) {
+    throw new Error(
+      `refusing to sync across symlinked directory "${relativePath}" in ${root} (resolves to ${resolved})`,
+    );
+  }
+}
+
 /**
  * Write the published skills and their loader stubs into `root`, replacing any older copy.
  *
@@ -351,6 +408,14 @@ export async function syncSkill(root, options = {}) {
     ? await realpath(rootSkills)
     : "";
   const canonicalPackageSkills = await realpath(join(packageRoot, "skills"));
+  for (const dir of ["skills", ".claude", ".claude/skills", ".claude/hooks"]) {
+    await assertSafeSyncTarget(
+      canonicalRoot,
+      root,
+      dir,
+      dir === "skills" ? canonicalPackageSkills : undefined,
+    );
+  }
   const isSelf =
     canonicalRoot === packageRoot ||
     canonicalRootSkills === canonicalPackageSkills;

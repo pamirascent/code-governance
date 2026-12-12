@@ -211,7 +211,7 @@ pnpm exec buildproveship-guardrails baseline   # allow entries for today's findi
 The rules, the allowlist format (`buildproveship-guardrails.json`, validated by
 [`guardrails/config.schema.json`](guardrails/config.schema.json)) and the AGENTS.md block are in
 [the checks reference](skills/buildproveship-code-quality/references/checks.md). The skill's repo copy must equal the
-published one (`skill-drift`), so it changes only here.
+published one (`skill-drift`), so it changes only here. Inside this repo, [`.agents/skills.json`](.agents/skills.json) registers `skills/` for Antigravity workspace discovery without duplicating skill files.
 
 ## Design and product rules
 

@@ -323,3 +323,90 @@ test("resolveSkillNames and syncSkill support opt-in packs, clean retired design
   );
   assert.equal(existsSync(join(skillsRoot, "catalog.json")), true);
 });
+
+test("Antigravity .agents/skills.json discovers all catalog skills under skills/", () => {
+  const manifestPath = join(rootDir, ".agents/skills.json");
+  assert.equal(existsSync(manifestPath), true);
+  const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+  assert.ok(Array.isArray(manifest.entries) && manifest.entries.length > 0);
+  const discovered = new Set();
+  for (const entry of manifest.entries) {
+    assert.equal(typeof entry.path, "string");
+    const entryDir = join(rootDir, entry.path);
+    assert.equal(
+      existsSync(entryDir),
+      true,
+      `missing entry path: ${entry.path}`,
+    );
+    for (const child of readdirSync(entryDir, { withFileTypes: true })) {
+      if (
+        child.isDirectory() &&
+        existsSync(join(entryDir, child.name, "SKILL.md"))
+      ) {
+        discovered.add(child.name);
+      }
+    }
+  }
+  const catalog = JSON.parse(
+    readFileSync(join(skillsRoot, "catalog.json"), "utf8"),
+  );
+  for (const entry of catalog.skills) {
+    assert.equal(
+      discovered.has(entry.name),
+      true,
+      `.agents/skills.json must discover catalog skill "${entry.name}"`,
+    );
+  }
+});
+
+test("syncSkill refuses symlinked skills/ or .claude/skills/ roots without deleting external targets", async (t) => {
+  const externalDir = mkdtempSync(join(tmpdir(), "skills-external-target-"));
+  t.after(() => rmSync(externalDir, { recursive: true, force: true }));
+  const sentinelDir = join(externalDir, "buildproveship-code-quality");
+  mkdirSync(sentinelDir, { recursive: true });
+  const sentinelFile = join(sentinelDir, "SENTINEL.md");
+  writeFileSync(sentinelFile, "do not delete\n");
+
+  const repoWithLinkedSkills = mkdtempSync(
+    join(tmpdir(), "skills-linked-repo-"),
+  );
+  t.after(() => rmSync(repoWithLinkedSkills, { recursive: true, force: true }));
+  symlinkSync(externalDir, join(repoWithLinkedSkills, "skills"));
+
+  await assert.rejects(
+    () => syncSkill(repoWithLinkedSkills),
+    /refusing to sync across symlinked directory "skills"/,
+  );
+  assert.equal(
+    existsSync(sentinelFile),
+    true,
+    "external target inside symlinked skills/ must remain untouched",
+  );
+
+  const repoWithDanglingSkills = mkdtempSync(
+    join(tmpdir(), "skills-dangling-repo-"),
+  );
+  t.after(() =>
+    rmSync(repoWithDanglingSkills, { recursive: true, force: true }),
+  );
+  symlinkSync(
+    join(externalDir, "does-not-exist"),
+    join(repoWithDanglingSkills, "skills"),
+  );
+  await assert.rejects(
+    () => syncSkill(repoWithDanglingSkills),
+    /refusing to sync across unresolved symlink "skills"/,
+  );
+
+  const repoWithLinkedClaude = mkdtempSync(
+    join(tmpdir(), "skills-linked-claude-"),
+  );
+  t.after(() => rmSync(repoWithLinkedClaude, { recursive: true, force: true }));
+  mkdirSync(join(repoWithLinkedClaude, ".claude"), { recursive: true });
+  symlinkSync(externalDir, join(repoWithLinkedClaude, ".claude/skills"));
+  await assert.rejects(
+    () => syncSkill(repoWithLinkedClaude),
+    /refusing to sync across symlinked directory "\.claude\/skills"/,
+  );
+  assert.equal(existsSync(sentinelFile), true);
+});
