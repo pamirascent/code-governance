@@ -1,4 +1,7 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { isReleaseTag, newerReleaseTag, tagNameError } from "./branch-name.js";
+import { extensionCommands } from "./extend.js";
 import { capture, reportTime, run } from "./run.js";
 
 const BUDGET_SECONDS = 2;
@@ -26,6 +29,16 @@ export function prePush(root, refs) {
   if (pushes.some((push) => push.remoteRef === "refs/heads/main")) {
     console.error(
       "pre-push: direct pushes to main are blocked. Push a branch and open a pull request.",
+    );
+    return 1;
+  }
+
+  if (
+    existsSync(join(root, "package.json")) &&
+    extensionCommands(root, "pre-push").length > 0
+  ) {
+    console.error(
+      'pre-push: package.json configures "buildproveship-hooks"."pre-push" commands, which thin pre-push hooks no longer run. Move those checks into GitHub Actions Cloud CI (.github/workflows/pr.yml) or npm scripts and remove "buildproveship-hooks"."pre-push".',
     );
     return 1;
   }

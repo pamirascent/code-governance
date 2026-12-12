@@ -255,6 +255,20 @@ test("pre-push lets feature branches push freely without running check, fetching
   }
   assert.equal(existsSync(lockDir), false);
   assert.equal(existsSync(recordFile), false);
+
+  // Configured package.json pre-push extensions fail loudly with an actionable migration message.
+  const extRepo = makeRepo({
+    "package.json": JSON.stringify({
+      name: "ext-fixture",
+      "buildproveship-hooks": { "pre-push": ["npm run check:push"] },
+    }),
+  });
+  git(extRepo.work, "checkout", "--quiet", "-b", "feature/RRDPLAT-533-ext");
+  const extPush = runHook(extRepo.work, "pre-push", {
+    input: pushLine(extRepo.work, "feature/RRDPLAT-533-ext"),
+  });
+  assert.notEqual(extPush.status, 0);
+  assert.match(extPush.output, /"buildproveship-hooks"\."pre-push"/);
 });
 
 test("pre-push protects release tag format, ordering, and immutability without moving or deleting tags", () => {

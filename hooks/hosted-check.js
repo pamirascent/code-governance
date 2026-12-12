@@ -177,12 +177,46 @@ export function hasPassedHostedCheck(root, repository, sha, context) {
 }
 
 /**
- * Read the trusted `package.json` from `origin/main` when that ref exists (so a PR branch cannot grant itself
- * `hosted-merge-gate`), falling back to the local working tree only when `origin/main` does not exist.
- * @param {string} root
- * @returns {unknown}
+ * @param {string} path
+ * @returns {Record<string, unknown> | undefined}
  */
-function readMergePolicyManifest(root) {
+function readJsonObject(path) {
+  if (!existsSync(path)) return undefined;
+  try {
+    const parsed = JSON.parse(readFileSync(path, "utf8"));
+    return isRecord(parsed) ? parsed : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * @param {Record<string, unknown> | undefined} pkg
+ * @returns {{ explicitNonHosted: boolean; context?: string }}
+ */
+function readHostedPolicyFromManifest(pkg) {
+  const hooks = isRecord(pkg) ? pkg["buildproveship-hooks"] : undefined;
+  if (!isRecord(hooks)) return { explicitNonHosted: false };
+  const pushPolicy = hooks["push-policy"];
+  if (pushPolicy !== undefined && pushPolicy !== "hosted-merge-gate") {
+    return { explicitNonHosted: true };
+  }
+  const rawContext = hooks["hosted-status-check"];
+  if (typeof rawContext === "string" && rawContext.trim()) {
+    return { explicitNonHosted: false, context: rawContext.trim() };
+  }
+  return { explicitNonHosted: false };
+}
+
+/**
+ * Read the trusted `package.json` from `origin/main` when that ref exists (so a PR branch cannot override an
+ * existing base policy). When `origin/main` defines no hosted policy yet, a PR branch opting into
+ * `hosted-merge-gate` is still safe to inspect because `verifyMergeProof()` separately requires GitHub's live
+ * branch protection / ruleset API on `main` to enforce that exact GitHub Actions check.
+ * @param {string} root
+ * @returns {string | undefined}
+ */
+function resolveHostedContext(root) {
   const hasOriginMain =
     capture("git", ["rev-parse", "--verify", "--quiet", "origin/main"], {
       cwd: root,
@@ -191,20 +225,23 @@ function readMergePolicyManifest(root) {
     const trusted = capture("git", ["show", "origin/main:package.json"], {
       cwd: root,
     });
-    if (trusted.status !== 0) return undefined;
-    try {
-      return JSON.parse(trusted.stdout);
-    } catch {
-      return undefined;
+    if (trusted.status === 0) {
+      try {
+        const parsed = JSON.parse(trusted.stdout);
+        const basePolicy = readHostedPolicyFromManifest(
+          isRecord(parsed) ? parsed : undefined,
+        );
+        if (basePolicy.explicitNonHosted) return undefined;
+        if (basePolicy.context) return basePolicy.context;
+      } catch {
+        // Fall through to local manifest check below.
+      }
     }
   }
-  const localPath = join(root, "package.json");
-  if (!existsSync(localPath)) return undefined;
-  try {
-    return JSON.parse(readFileSync(localPath, "utf8"));
-  } catch {
-    return undefined;
-  }
+  const localPolicy = readHostedPolicyFromManifest(
+    readJsonObject(join(root, "package.json")),
+  );
+  return localPolicy.explicitNonHosted ? undefined : localPolicy.context;
 }
 
 /**
@@ -218,17 +255,8 @@ function readMergePolicyManifest(root) {
  * @returns {{ ok: true; mode: "hosted"; context: string; sha: string } | { ok: true; mode: "local"; sha: string } | { ok: false; mode: "hosted" | "local"; context?: string; sha: string; reason: string }}
  */
 export function verifyMergeProof(root, sha, options = {}) {
-  const pkg = readMergePolicyManifest(root);
-  const hooks = isRecord(pkg) ? pkg["buildproveship-hooks"] : undefined;
-  const pushPolicy = isRecord(hooks) ? hooks["push-policy"] : undefined;
-  const rawContext = isRecord(hooks) ? hooks["hosted-status-check"] : undefined;
-
-  if (
-    (pushPolicy === undefined || pushPolicy === "hosted-merge-gate") &&
-    typeof rawContext === "string" &&
-    rawContext.trim()
-  ) {
-    const context = rawContext.trim();
+  const context = resolveHostedContext(root);
+  if (context) {
     const url =
       options.url ??
       capture("git", ["remote", "get-url", "origin"], {

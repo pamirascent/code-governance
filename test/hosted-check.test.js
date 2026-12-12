@@ -272,6 +272,71 @@ test("verifyMergeProof accepts green Cloud CI (ci / ci) on hosted-merge-gate rep
       mode: "local",
       sha: localSha,
     });
+
+    // Bootstrapping hosted-merge-gate on a PR branch works when main branch protection enforces ci / ci,
+    // and fails closed when main does not enforce it.
+    checkoutBranch(localOnly, "feature/RRDPLAT-533-bootstrap-hosted", {
+      "package.json": JSON.stringify({
+        name: "local-only",
+        scripts: { check: "exit 0" },
+        "buildproveship-hooks": {
+          "hosted-status-check": "ci / ci",
+          "push-policy": "hosted-merge-gate",
+        },
+      }),
+    });
+    const bootstrapSha = runGit(localOnly, "rev-parse", "HEAD");
+    process.env["FAKE_GH_EXTRA_SUFFIXES"] =
+      `commits/${bootstrapSha}/check-runs`;
+    withFakeGh(
+      localOnly,
+      () => ({ status: 1 }),
+      () => {
+        const res = verifyMergeProof(localOnly, bootstrapSha, {
+          url: "https://github.com/example/consumer.git",
+        });
+        assert.equal(res.ok, false);
+        assert.match(res.reason, /not enforced/);
+      },
+    );
+    withFakeGh(
+      localOnly,
+      (apiPath) => {
+        if (apiPath === "repos/example/consumer/rules/branches/main")
+          return { status: 0, body: ruleset("Repository", "example/consumer") };
+        if (
+          apiPath ===
+          `repos/example/consumer/commits/${bootstrapSha}/check-runs`
+        )
+          return {
+            status: 0,
+            body: {
+              check_runs: [
+                {
+                  name: "ci / ci",
+                  status: "completed",
+                  conclusion: "success",
+                  app: { id: 15368 },
+                },
+              ],
+            },
+          };
+        return { status: 1 };
+      },
+      () => {
+        assert.deepEqual(
+          verifyMergeProof(localOnly, bootstrapSha, {
+            url: "https://github.com/example/consumer.git",
+          }),
+          {
+            ok: true,
+            mode: "hosted",
+            context: "ci / ci",
+            sha: bootstrapSha,
+          },
+        );
+      },
+    );
   } finally {
     if (prevRecord === undefined) delete process.env["BPS_PREPUSH_PASSED_FILE"];
     else process.env["BPS_PREPUSH_PASSED_FILE"] = prevRecord;
