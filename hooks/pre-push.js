@@ -2,17 +2,23 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { isReleaseTag, newerReleaseTag, tagNameError } from "./branch-name.js";
 import { extensionCommands } from "./extend.js";
+import { isHostedMergeGate, recordPassed } from "./hosted-check.js";
+import { runScriptCommand } from "./package-manager.js";
 import { capture, reportTime, run } from "./run.js";
 
-const BUDGET_SECONDS = 2;
+const HOSTED_BUDGET_SECONDS = 2;
+const LOCAL_CHECK_BUDGET_SECONDS = 600;
 const ZERO_SHA = /^0+$/;
 
 /**
- * Thin industry-standard pre-push hook (< 2 s): blocks direct pushes to `main` and protects immutable release tags
- * (cannot delete, move, push non-semver or out-of-order tags, or tag commits not on `origin/main`). Ordinary branch
- * pushes never fetch or run local checks; full lint, typecheck, guardrails, and tests run in GitHub Actions Cloud CI
- * and are enforced by GitHub Branch Protection (RRDPLAT-533). `refs` is what git writes to the hook's stdin:
- * "<local ref> <local sha> <remote ref> <remote sha>" per line.
+ * Pre-push hook:
+ * - On `hosted-merge-gate` repos (thin industry-standard < 2 s gate): blocks direct pushes to `main`, rejects
+ *   configured `buildproveship-hooks.pre-push` extension arrays, and protects immutable/ordered semver release tags on
+ *   `origin/main`. Full lint, typecheck, guardrails, and tests run in GitHub Actions Cloud CI and are enforced by
+ *   GitHub Branch Protection (RRDPLAT-533).
+ * - On repos without `hosted-merge-gate`, still runs the lock-free local `check` script on non-deletion branch pushes
+ *   until Cloud PR CI and required status checks are enabled.
+ * `refs` is what git writes to the hook's stdin: "<local ref> <local sha> <remote ref> <remote sha>" per line.
  * @param {string} root the repo root
  * @param {string} refs
  */
@@ -115,6 +121,35 @@ export function prePush(root, refs) {
     }
   }
 
-  reportTime("pre-push", startedAt, BUDGET_SECONDS);
+  const branchPushes = pushes.filter(
+    ({ localSha, remoteRef }) =>
+      remoteRef.startsWith("refs/heads/") && !ZERO_SHA.test(localSha),
+  );
+  let ranLocalCheck = false;
+  if (branchPushes.length > 0 && !isHostedMergeGate(root)) {
+    ranLocalCheck = true;
+    const check = runScriptCommand(root, "check");
+    const status = run(check.command, check.args, { cwd: root });
+    if (status !== 0) return status;
+    const dirty = capture("git", ["status", "--porcelain"], { cwd: root });
+    const head = capture("git", ["rev-parse", "--verify", "HEAD^{commit}"], {
+      cwd: root,
+    });
+    const headSha = head.stdout.trim();
+    if (
+      dirty.status === 0 &&
+      !dirty.stdout.trim() &&
+      head.status === 0 &&
+      branchPushes.every(({ localSha }) => localSha === headSha)
+    ) {
+      recordPassed(headSha);
+    }
+  }
+
+  reportTime(
+    "pre-push",
+    startedAt,
+    ranLocalCheck ? LOCAL_CHECK_BUDGET_SECONDS : HOSTED_BUDGET_SECONDS,
+  );
   return 0;
 }

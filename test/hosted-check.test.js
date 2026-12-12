@@ -257,6 +257,51 @@ test("verifyMergeProof accepts green Cloud CI (ci / ci) on hosted-merge-gate rep
       );
     }
 
+    // Configuring hosted-status-check without explicit push-policy: "hosted-merge-gate"
+    // must NOT activate hosted merge proof.
+    const statusWithoutPolicy = initHostedRepo({
+      "package.json": JSON.stringify({
+        name: "status-only",
+        scripts: { check: "exit 0" },
+        "buildproveship-hooks": { "hosted-status-check": "ci / ci" },
+      }),
+    });
+    const statusOnlySha = runGit(statusWithoutPolicy, "rev-parse", "HEAD");
+    process.env["FAKE_GH_EXTRA_SUFFIXES"] =
+      `commits/${statusOnlySha}/check-runs`;
+    withFakeGh(
+      statusWithoutPolicy,
+      (apiPath) => {
+        if (apiPath === "repos/example/consumer/rules/branches/main")
+          return { status: 0, body: ruleset("Repository", "example/consumer") };
+        if (
+          apiPath ===
+          `repos/example/consumer/commits/${statusOnlySha}/check-runs`
+        )
+          return {
+            status: 0,
+            body: {
+              check_runs: [
+                {
+                  name: "ci / ci",
+                  status: "completed",
+                  conclusion: "success",
+                  app: { id: 15368 },
+                },
+              ],
+            },
+          };
+        return { status: 1 };
+      },
+      () => {
+        const res = verifyMergeProof(statusWithoutPolicy, statusOnlySha, {
+          url: "https://github.com/example/consumer.git",
+        });
+        assert.equal(res.ok, false);
+        assert.equal(res.mode, "local");
+      },
+    );
+
     // Local-only repos still require BPS_PREPUSH_PASSED_FILE to list the SHA.
     const localOnly = initHostedRepo({
       "package.json": JSON.stringify({

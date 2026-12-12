@@ -217,8 +217,18 @@ test("pre-push blocks direct pushes to main", () => {
   assert.match(result.output, /direct pushes to main are blocked/);
 });
 
-test("pre-push lets feature branches push freely without running check, fetching, or acquiring locks", () => {
-  const { work, clone } = makeRepo();
+test("pre-push lets feature branches push freely on hosted-merge-gate repos without running check, fetching, or acquiring locks", () => {
+  const { work, clone } = makeRepo({
+    "package.json": JSON.stringify({
+      name: "hosted-fixture",
+      type: "module",
+      scripts: { check: "node check.js" },
+      "buildproveship-hooks": {
+        "hosted-status-check": "ci / ci",
+        "push-policy": "hosted-merge-gate",
+      },
+    }),
+  });
   const lockDir = join(fixtureRoot, "never-created.lock");
   const recordFile = join(fixtureRoot, "never-written-passed");
 
@@ -269,6 +279,51 @@ test("pre-push lets feature branches push freely without running check, fetching
   });
   assert.notEqual(extPush.status, 0);
   assert.match(extPush.output, /"buildproveship-hooks"\."pre-push"/);
+});
+
+test("pre-push runs lock-free local check for consumers without hosted-merge-gate and skips it on branch deletion", () => {
+  const { work } = makeRepo({
+    ".gitignore": "node_modules\n",
+  });
+  const lockDir = join(fixtureRoot, "non-hosted-never-created.lock");
+  const recordFile = join(fixtureRoot, "non-hosted-passed");
+  const env = {
+    ...cleanEnv(),
+    BPS_CHECK_LOCK_DIR: lockDir,
+    BPS_PREPUSH_PASSED_FILE: recordFile,
+  };
+
+  git(work, "checkout", "--quiet", "-b", "feature/RRDPLAT-533-local-check");
+  const failed = runHook(work, "pre-push", {
+    input: pushLine(work, "feature/RRDPLAT-533-local-check"),
+    env,
+  });
+  assert.notEqual(failed.status, 0);
+  assert.equal(existsSync(lockDir), false);
+  assert.equal(existsSync(recordFile), false);
+
+  // Branch deletion never runs local check.
+  const head = git(work, "rev-parse", "HEAD");
+  assert.equal(
+    runHook(work, "pre-push", {
+      input: `(delete) ${ZERO} refs/heads/feature/RRDPLAT-533-local-check ${head}\n`,
+      env,
+    }).status,
+    0,
+  );
+
+  // Clean passing push records HEAD without creating any cross-repo lock.
+  write(work, "check.js", "process.exit(0);\n");
+  git(work, "add", "check.js");
+  git(work, "commit", "--quiet", "-m", "RRDPLAT-533: pass check");
+  const passSha = git(work, "rev-parse", "HEAD");
+  const passed = runHook(work, "pre-push", {
+    input: pushLine(work, "feature/RRDPLAT-533-local-check"),
+    env,
+  });
+  assert.equal(passed.status, 0, passed.output);
+  assert.equal(existsSync(lockDir), false);
+  assert.match(readFileSync(recordFile, "utf8"), new RegExp(passSha));
 });
 
 test("pre-push protects release tag format, ordering, and immutability without moving or deleting tags", () => {

@@ -198,8 +198,8 @@ function readHostedPolicyFromManifest(pkg) {
   const hooks = isRecord(pkg) ? pkg["buildproveship-hooks"] : undefined;
   if (!isRecord(hooks)) return { explicitNonHosted: false };
   const pushPolicy = hooks["push-policy"];
-  if (pushPolicy !== undefined && pushPolicy !== "hosted-merge-gate") {
-    return { explicitNonHosted: true };
+  if (pushPolicy !== "hosted-merge-gate") {
+    return { explicitNonHosted: pushPolicy !== undefined };
   }
   const rawContext = hooks["hosted-status-check"];
   if (typeof rawContext === "string" && rawContext.trim()) {
@@ -211,12 +211,12 @@ function readHostedPolicyFromManifest(pkg) {
 /**
  * Read the trusted `package.json` from `origin/main` when that ref exists (so a PR branch cannot override an
  * existing base policy). When `origin/main` defines no hosted policy yet, a PR branch opting into
- * `hosted-merge-gate` is still safe to inspect because `verifyMergeProof()` separately requires GitHub's live
- * branch protection / ruleset API on `main` to enforce that exact GitHub Actions check.
+ * `hosted-merge-gate` is still safe to inspect because `verifyMergeProof()` and `isHostedMergeGate()` separately
+ * require GitHub's live branch protection / ruleset API on `main` to enforce that exact GitHub Actions check.
  * @param {string} root
- * @returns {string | undefined}
+ * @returns {{ context: string; trustedFromBase: boolean } | undefined}
  */
-function resolveHostedContext(root) {
+function resolveHostedContextWithTrust(root) {
   const hasOriginMain =
     capture("git", ["rev-parse", "--verify", "--quiet", "origin/main"], {
       cwd: root,
@@ -232,7 +232,9 @@ function resolveHostedContext(root) {
           isRecord(parsed) ? parsed : undefined,
         );
         if (basePolicy.explicitNonHosted) return undefined;
-        if (basePolicy.context) return basePolicy.context;
+        if (basePolicy.context) {
+          return { context: basePolicy.context, trustedFromBase: true };
+        }
       } catch {
         // Fall through to local manifest check below.
       }
@@ -241,7 +243,28 @@ function resolveHostedContext(root) {
   const localPolicy = readHostedPolicyFromManifest(
     readJsonObject(join(root, "package.json")),
   );
-  return localPolicy.explicitNonHosted ? undefined : localPolicy.context;
+  if (localPolicy.explicitNonHosted || !localPolicy.context) return undefined;
+  return { context: localPolicy.context, trustedFromBase: false };
+}
+
+/**
+ * True when this repo uses the hosted merge gate (`ci / ci` + GitHub branch protection) and does not need to run
+ * local `check` on branch pushes. Fast local-only lookup once `origin/main` configures `hosted-merge-gate`; during
+ * bootstrap before `origin/main` opts in, verifies GitHub already enforces the configured check on `main`.
+ * @param {string} root
+ * @returns {boolean}
+ */
+export function isHostedMergeGate(root) {
+  const resolved = resolveHostedContextWithTrust(root);
+  if (!resolved) return false;
+  if (resolved.trustedFromBase) return true;
+  const url = capture("git", ["remote", "get-url", "origin"], {
+    cwd: root,
+  }).stdout.trim();
+  const repository = githubRepository(url);
+  return repository
+    ? hasEnforcedHostedCheck(root, repository, resolved.context)
+    : false;
 }
 
 /**
@@ -255,7 +278,7 @@ function resolveHostedContext(root) {
  * @returns {{ ok: true; mode: "hosted"; context: string; sha: string } | { ok: true; mode: "local"; sha: string } | { ok: false; mode: "hosted" | "local"; context?: string; sha: string; reason: string }}
  */
 export function verifyMergeProof(root, sha, options = {}) {
-  const context = resolveHostedContext(root);
+  const context = resolveHostedContextWithTrust(root)?.context;
   if (context) {
     const url =
       options.url ??
