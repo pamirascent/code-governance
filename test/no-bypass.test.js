@@ -7,6 +7,7 @@ import { spawnSync } from "node:child_process";
 import {
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   statSync,
@@ -206,7 +207,7 @@ test("sync writes the hook, merges settings.json and adds the rule text; skill-d
   }
 });
 
-test("package.json exposes bps-no-bypass-hook in bin and files, and symlinked bin execution preserves hook behavior", () => {
+test("package.json exposes bps-no-bypass-hook in bin and files, and packed-package bin execution preserves hook behavior", () => {
   const root = join(import.meta.dirname, "..");
   const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
   assert.equal(pkg.bin?.["bps-no-bypass-hook"], "./hooks/no-bypass.js");
@@ -215,16 +216,49 @@ test("package.json exposes bps-no-bypass-hook in bin and files, and symlinked bi
     "package.json files must include hooks/*.js",
   );
 
-  const tempBinDir = mkdtempSync(join(tmpdir(), "bps-no-bypass-bin-"));
+  const base = mkdtempSync(join(tmpdir(), "bps-no-bypass-pack-"));
   try {
-    assert.ok(
-      (statSync(HOOK).mode & 0o111) !== 0,
-      "hooks/no-bypass.js must be executable for package.json bin",
+    const pack = spawnSync(
+      "npm",
+      ["pack", "--ignore-scripts", "--pack-destination", base],
+      { cwd: root, encoding: "utf8" },
     );
-    const binLink = join(tempBinDir, "bps-no-bypass-hook");
-    symlinkSync(HOOK, binLink);
+    assert.equal(pack.status, 0, pack.stdout + pack.stderr);
+    const archive = readdirSync(base).find((name) => name.endsWith(".tgz"));
+    assert.ok(archive, "expected packed tarball");
+
+    const consumerRoot = join(base, "consumer");
+    const packedDir = join(
+      consumerRoot,
+      "node_modules/@pamirascent/code-governance",
+    );
+    const binDir = join(consumerRoot, "node_modules/.bin");
+    mkdirSync(packedDir, { recursive: true });
+    mkdirSync(binDir, { recursive: true });
+
+    const unpack = spawnSync(
+      "tar",
+      ["-xzf", join(base, archive), "-C", packedDir, "--strip-components=1"],
+      { encoding: "utf8" },
+    );
+    assert.equal(unpack.status, 0, unpack.stderr);
+
+    const packedPkg = JSON.parse(
+      readFileSync(join(packedDir, "package.json"), "utf8"),
+    );
+    const binRel = packedPkg.bin?.["bps-no-bypass-hook"];
+    assert.equal(binRel, "./hooks/no-bypass.js");
+    const packedHook = join(packedDir, binRel);
+    assert.ok(
+      (statSync(packedHook).mode & 0o111) !== 0,
+      "packed hooks/no-bypass.js must preserve executable mode",
+    );
+
+    const binLink = join(binDir, "bps-no-bypass-hook");
+    symlinkSync(join("..", "@pamirascent", "code-governance", binRel), binLink);
 
     const blocked = spawnSync(binLink, [], {
+      cwd: consumerRoot,
       input: JSON.stringify({
         tool_name: "Bash",
         tool_input: { command: "git commit --no-verify -m x" },
@@ -235,6 +269,7 @@ test("package.json exposes bps-no-bypass-hook in bin and files, and symlinked bi
     assert.match(blocked.stderr, /bypasses the git hooks/);
 
     const allowed = spawnSync(binLink, [], {
+      cwd: consumerRoot,
       input: JSON.stringify({
         tool_name: "Bash",
         tool_input: { command: "npm run check" },
@@ -243,6 +278,6 @@ test("package.json exposes bps-no-bypass-hook in bin and files, and symlinked bi
     });
     assert.equal(allowed.status, 0);
   } finally {
-    rmSync(tempBinDir, { recursive: true, force: true });
+    rmSync(base, { recursive: true, force: true });
   }
 });
