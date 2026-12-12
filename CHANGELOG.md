@@ -1,5 +1,11 @@
 # Changelog
 
+## 14.31.0 (2026-12-12)
+
+- RRDPLAT-567 standardizes cloud-native, zero-Mac-dependency developer and cloud-agent environments:
+  - Updates `package.json` (`publishConfig.access: "public"`, removing the hardcoded GitHub Packages `registry` override) and `.github/workflows/release.yml` to dual-publish to GitHub Packages and—once `vars.ENABLE_NPMJS_PUBLISH == 'true'` is set after one-time `npmjs.org` Trusted Publisher linking—public `registry.npmjs.org` via npm OIDC (`id-token: write`, `--provenance`) with zero long-lived `NPM_TOKEN`.
+  - Adds `templates/devcontainer-node.json`, `templates/devcontainer-terraform.json` (exported via `package.json`), `.devcontainer/devcontainer.json`, and `docs/cloud-agent-environments.md`, and removes hardcoded `/Volumes/A010` paths from `CLAUDE.md`, `AGENTS.md`, `templates/AGENTS.md`, `docs/working-without-claude.md`, and `skills/buildproveship-rules/references/owner-rules.md`. Guards: `test/release-npmjs-oidc.test.js`, `test/devcontainer-templates.test.js`.
+
 ## 14.30.0 (2026-12-12)
 
 - RRDPLAT-538 exports `bps-no-bypass-hook` (`./hooks/no-bypass.js`) in `package.json` `bin` (covered by `files: ["hooks/*.js"]`), marks `hooks/no-bypass.js` executable (`100755`), documents the one-line invocation for sibling repositories (`ARCH-31` / `RRDPLAT-565`) in `README.md`, and adds unit tests in `test/no-bypass.test.js` (including symlinked bin execution).

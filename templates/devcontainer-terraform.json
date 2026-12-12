@@ -1,0 +1,19 @@
+{
+  "name": "BuildProveShip Terraform",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
+  "features": {
+    "ghcr.io/devcontainers/features/terraform:1": {
+      "version": "1.13.5",
+      "tflint": "0.65.0",
+      "terragrunt": "none"
+    },
+    "ghcr.io/devcontainers/features/python:1": {
+      "version": "3.12"
+    },
+    "ghcr.io/devcontainers/features/github-cli:1": {}
+  },
+  "remoteEnv": {
+    "TMPDIR": "/tmp"
+  },
+  "postCreateCommand": "bash -lc 'set -euo pipefail; if [ -f tools/install_platform_checks.py ]; then make platform-tools; else python3 -m venv .platform-tools/venv && .platform-tools/venv/bin/python -m pip install --disable-pip-version-check checkov==3.4.3; fi'"
+}

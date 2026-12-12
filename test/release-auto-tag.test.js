@@ -26,7 +26,10 @@ test("a merge to main that touches package.json starts the release; tags never d
   });
   assert.ok("workflow_dispatch" in workflow.on, "manual retry");
   assert.equal(workflow.permissions.contents, "read");
-  assert.equal(workflow.jobs.version?.if, "github.ref == 'refs/heads/main'");
+  assert.equal(
+    workflow.jobs.version?.if,
+    "github.ref == 'refs/heads/main' && (github.event_name != 'workflow_dispatch' || inputs.backfill_npmjs_tag == '')",
+  );
 });
 
 test("publish runs only for an untagged version, and tags only after the checks pass", () => {
