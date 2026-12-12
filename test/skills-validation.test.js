@@ -375,7 +375,7 @@ test("syncSkill refuses symlinked skills/ or .claude/skills/ roots without delet
 
   await assert.rejects(
     () => syncSkill(repoWithLinkedSkills),
-    /refusing to sync across symlinked directory "skills"/,
+    /refusing to sync across symlinked path "skills"/,
   );
   assert.equal(
     existsSync(sentinelFile),
@@ -406,7 +406,79 @@ test("syncSkill refuses symlinked skills/ or .claude/skills/ roots without delet
   symlinkSync(externalDir, join(repoWithLinkedClaude, ".claude/skills"));
   await assert.rejects(
     () => syncSkill(repoWithLinkedClaude),
-    /refusing to sync across symlinked directory "\.claude\/skills"/,
+    /refusing to sync across symlinked path "\.claude\/skills"/,
   );
   assert.equal(existsSync(sentinelFile), true);
+
+  // Nested symlinks below top-level directories must also be rejected untouched.
+  const externalFile = join(externalDir, "external-target.txt");
+  writeFileSync(externalFile, "untouched external content\n");
+
+  const repoNestedClaudeDir = mkdtempSync(
+    join(tmpdir(), "skills-nested-claude-dir-"),
+  );
+  t.after(() => rmSync(repoNestedClaudeDir, { recursive: true, force: true }));
+  mkdirSync(join(repoNestedClaudeDir, ".claude/skills"), { recursive: true });
+  symlinkSync(
+    sentinelDir,
+    join(repoNestedClaudeDir, ".claude/skills/buildproveship-code-quality"),
+  );
+  await assert.rejects(
+    () => syncSkill(repoNestedClaudeDir),
+    /refusing to sync across symlinked path "\.claude\/skills\/buildproveship-code-quality"/,
+  );
+  assert.equal(readFileSync(sentinelFile, "utf8"), "do not delete\n");
+
+  const repoNestedClaudeLeaf = mkdtempSync(
+    join(tmpdir(), "skills-nested-claude-leaf-"),
+  );
+  t.after(() => rmSync(repoNestedClaudeLeaf, { recursive: true, force: true }));
+  mkdirSync(
+    join(repoNestedClaudeLeaf, ".claude/skills/buildproveship-code-quality"),
+    { recursive: true },
+  );
+  symlinkSync(
+    externalFile,
+    join(
+      repoNestedClaudeLeaf,
+      ".claude/skills/buildproveship-code-quality/SKILL.md",
+    ),
+  );
+  await assert.rejects(
+    () => syncSkill(repoNestedClaudeLeaf),
+    /refusing to sync across symlinked path "\.claude\/skills\/buildproveship-code-quality\/SKILL\.md"/,
+  );
+  assert.equal(
+    readFileSync(externalFile, "utf8"),
+    "untouched external content\n",
+  );
+
+  const repoLinkedSettings = mkdtempSync(
+    join(tmpdir(), "skills-linked-settings-"),
+  );
+  t.after(() => rmSync(repoLinkedSettings, { recursive: true, force: true }));
+  mkdirSync(join(repoLinkedSettings, ".claude"), { recursive: true });
+  symlinkSync(externalFile, join(repoLinkedSettings, ".claude/settings.json"));
+  await assert.rejects(
+    () => syncSkill(repoLinkedSettings),
+    /refusing to sync across symlinked path "\.claude\/settings\.json"/,
+  );
+  assert.equal(
+    readFileSync(externalFile, "utf8"),
+    "untouched external content\n",
+  );
+
+  const repoLinkedAgentsMd = mkdtempSync(
+    join(tmpdir(), "skills-linked-agentsmd-"),
+  );
+  t.after(() => rmSync(repoLinkedAgentsMd, { recursive: true, force: true }));
+  symlinkSync(externalFile, join(repoLinkedAgentsMd, "AGENTS.md"));
+  await assert.rejects(
+    () => syncSkill(repoLinkedAgentsMd),
+    /refusing to sync across symlinked path "AGENTS\.md"/,
+  );
+  assert.equal(
+    readFileSync(externalFile, "utf8"),
+    "untouched external content\n",
+  );
 });

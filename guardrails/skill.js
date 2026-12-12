@@ -5,13 +5,13 @@
 import {
   lstat,
   mkdir,
+  open,
   readdir,
   readFile,
   realpath,
   rm,
-  writeFile,
 } from "node:fs/promises";
-import { existsSync, realpathSync } from "node:fs";
+import { constants as fsConstants, existsSync, realpathSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse as parseYaml } from "yaml";
@@ -369,8 +369,69 @@ async function assertSafeSyncTarget(
       !resolved.startsWith(`${canonicalRoot}${sep}`))
   ) {
     throw new Error(
-      `refusing to sync across symlinked directory "${relativePath}" in ${root} (resolves to ${resolved})`,
+      `refusing to sync across symlinked path "${relativePath}" in ${root} (resolves to ${resolved})`,
     );
+  }
+}
+
+/**
+ * Walk every path segment of `relativePath` to ensure neither intermediate directories
+ * nor the leaf destination is a symlink or escapes `canonicalRoot`.
+ *
+ * @param {string} canonicalRoot
+ * @param {string} root
+ * @param {string} relativePath
+ * @param {string} [allowedExternalRealpath]
+ */
+async function assertSafeSyncPath(
+  canonicalRoot,
+  root,
+  relativePath,
+  allowedExternalRealpath,
+) {
+  if (relativePath.startsWith("/")) {
+    throw new Error(`refusing absolute sync path "${relativePath}"`);
+  }
+  const parts = relativePath.split("/").filter(Boolean);
+  if (parts.includes("..")) {
+    throw new Error(`refusing parent-traversal sync path "${relativePath}"`);
+  }
+  for (let i = 0; i < parts.length; i += 1) {
+    const prefix = parts.slice(0, i + 1).join("/");
+    await assertSafeSyncTarget(
+      canonicalRoot,
+      root,
+      prefix,
+      prefix === "skills" ? allowedExternalRealpath : undefined,
+    );
+  }
+}
+
+/**
+ * Create parent directories safely and write `content` without following symlinks (`O_NOFOLLOW`).
+ *
+ * @param {string} canonicalRoot
+ * @param {string} root
+ * @param {string} relativePath
+ * @param {string} content
+ */
+async function writeSafeSyncFile(canonicalRoot, root, relativePath, content) {
+  await assertSafeSyncPath(canonicalRoot, root, relativePath);
+  const fullPath = join(root, relativePath);
+  await mkdir(dirname(fullPath), { recursive: true });
+  await assertSafeSyncPath(canonicalRoot, root, relativePath);
+  const handle = await open(
+    fullPath,
+    fsConstants.O_WRONLY |
+      fsConstants.O_CREAT |
+      fsConstants.O_TRUNC |
+      (fsConstants.O_NOFOLLOW ?? 0),
+    0o644,
+  );
+  try {
+    await handle.writeFile(content, "utf8");
+  } finally {
+    await handle.close();
   }
 }
 
@@ -408,8 +469,8 @@ export async function syncSkill(root, options = {}) {
     ? await realpath(rootSkills)
     : "";
   const canonicalPackageSkills = await realpath(join(packageRoot, "skills"));
-  for (const dir of ["skills", ".claude", ".claude/skills", ".claude/hooks"]) {
-    await assertSafeSyncTarget(
+  for (const dir of ["skills", ".claude/skills", ".claude/hooks"]) {
+    await assertSafeSyncPath(
       canonicalRoot,
       root,
       dir,
@@ -420,24 +481,38 @@ export async function syncSkill(root, options = {}) {
     canonicalRoot === packageRoot ||
     canonicalRootSkills === canonicalPackageSkills;
   if (!isSelf) {
-    for (const name of selectedSkills)
+    for (const name of selectedSkills) {
+      await assertSafeSyncPath(
+        canonicalRoot,
+        root,
+        `skills/${name}`,
+        canonicalPackageSkills,
+      );
       await rm(join(root, `skills/${name}`), { recursive: true, force: true });
+    }
     for (const dir of [
       `skills/${oldSkillName}`,
       `.claude/skills/${oldSkillName}`,
       `skills/${oldDesignSkillName}`,
       `.claude/skills/${oldDesignSkillName}`,
-    ])
+    ]) {
+      await assertSafeSyncPath(
+        canonicalRoot,
+        root,
+        dir,
+        canonicalPackageSkills,
+      );
       await rm(join(root, dir), { recursive: true, force: true });
+    }
   }
   /** @type {string[]} */
   const written = [];
   for (const [path, content] of expected) {
     if (isSelf && path.startsWith("skills/")) continue;
-    await mkdir(dirname(join(root, path)), { recursive: true });
-    await writeFile(join(root, path), content);
+    await writeSafeSyncFile(canonicalRoot, root, path, content);
     written.push(path);
   }
+  await assertSafeSyncPath(canonicalRoot, root, settingsPath);
   const settings = existsSync(join(root, settingsPath))
     ? parseSettings(await readFile(join(root, settingsPath), "utf8"))
     : {};
@@ -445,13 +520,16 @@ export async function syncSkill(root, options = {}) {
   settings.hooks.PreToolUse ??= [];
   for (const entry of await settingsEntries())
     if (!hasHookEntry(settings, entry)) settings.hooks.PreToolUse.push(entry);
-  await writeFile(
-    join(root, settingsPath),
+  await writeSafeSyncFile(
+    canonicalRoot,
+    root,
+    settingsPath,
     `${JSON.stringify(settings, null, 2)}\n`,
   );
   written.push(settingsPath);
   const block = await rulesBlock();
   for (const doc of ["AGENTS.md", "CLAUDE.md"]) {
+    await assertSafeSyncPath(canonicalRoot, root, doc);
     const path = join(root, doc);
     if (!existsSync(path)) continue;
     const text = await readFile(path, "utf8");
@@ -463,7 +541,7 @@ export async function syncSkill(root, options = {}) {
       start === -1
         ? `${text.trimEnd()}\n\n${block}`
         : `${text.slice(0, start)}${block}${next === -1 ? "" : text.slice(next)}`;
-    await writeFile(path, updated);
+    await writeSafeSyncFile(canonicalRoot, root, doc, updated);
     written.push(doc);
   }
   return written;
