@@ -2,7 +2,7 @@
 
 Draft for the owner's review (RRDPLAT-210). Nothing here is built yet. Each row is one root cause from the official-SDK
 audit of 6 Dec 2026 (Jira label `official-sdk-audit`), the rule it adds to
-`skill/buildproveship-rules/references/owner-rules.md` ("Official SDKs and libraries"), the automated guard proposed
+`skills/buildproveship-rules/references/owner-rules.md` ("Official SDKs and libraries"), the automated guard proposed
 for the shared config so every repo runs it, and whether the same rule should go into the rules the product gives
 customers' coding agents (the Design Studio build agent and any Bedrock coding agent).
 

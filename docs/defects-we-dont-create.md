@@ -1,6 +1,6 @@
 # Defects we don't create
 
-The classes of defect the Nov 2026 cross-repo review found. Every agent and vendor reads this before writing code, and every repo's `AGENTS.md` links it. The rules behind each point are in the `buildproveship-code-quality` skill and the guardrails (`skill/buildproveship-code-quality/references/checks.md`); the programme decisions are in `_review/PROGRAM.md`.
+The classes of defect the Nov 2026 cross-repo review found. Every agent and vendor reads this before writing code, and every repo's `AGENTS.md` links it. The rules behind each point are in the `buildproveship-code-quality` skill and the guardrails (`skills/buildproveship-code-quality/references/checks.md`); the programme decisions are in `_review/PROGRAM.md`.
 
 - Don't hand-write what a maintained library already does (ZIP or XML parsing, JWT verification, canonical JSON, WCAG contrast). Search npm, the SDK, the framework or the CLI first.
 - Don't redeclare contract types or schema primitives. Import them from `@buildproveship/test-management`, TDM `dev-fixtures`, `@buildproveship/ui-web` or `@buildproveship/tokens`.

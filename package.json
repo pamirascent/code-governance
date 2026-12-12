@@ -1,6 +1,6 @@
 {
   "name": "@pamirascent/code-governance",
-  "version": "14.27.0",
+  "version": "14.28.0",
   "description": "Shared ESLint flat config, Prettier config, strict tsconfig base, Renovate preset, buildproveship-guardrails, buildproveship-hooks, reusable quality-scan workflow, Semgrep rules, scanner pins, and TypeScript quality scanner engine/CLI for BuildProveShip repos.",
   "license": "Apache-2.0",
   "type": "module",
@@ -24,7 +24,7 @@
     "default.json",
     "guardrails/*.js",
     "guardrails/config.schema.json",
-    "skill",
+    "skills",
     "hooks/*.js",
     "dotenv.js",
     "allure.js",
@@ -59,6 +59,7 @@
     "./templates/AGENTS.md": "./templates/AGENTS.md",
     "./templates/CLAUDE.md": "./templates/CLAUDE.md",
     "./templates/copilot-instructions.md": "./templates/copilot-instructions.md",
+    "./skills/catalog.json": "./skills/catalog.json",
     "./package.json": "./package.json",
     "./guardrails": {
       "types": "./types/guardrails/index.d.ts",

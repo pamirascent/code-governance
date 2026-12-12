@@ -58,7 +58,7 @@ test("a valid Rules: line, or a change to the rules skill itself, satisfies it",
   assert.equal(
     checkCommitMessage("RRDSCRUM-1: x", [
       ...records,
-      "skill/buildproveship-rules/references/design.md",
+      "skills/buildproveship-rules/references/design.md",
     ]),
     undefined,
   );

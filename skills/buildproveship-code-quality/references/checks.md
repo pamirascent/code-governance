@@ -9,7 +9,8 @@ GitHub still blocks pushes to `main` and force pushes.
 ```sh
 pnpm exec buildproveship-guardrails            # every check (what `pnpm run check` runs): static rules, knip, jscpd
 pnpm exec buildproveship-guardrails --static   # the fast file rules only
-pnpm exec buildproveship-guardrails sync       # write this skill, buildproveship-rules and their .claude stubs into the repo
+pnpm exec buildproveship-guardrails sync       # sync core skills + configured skills.include + .claude stubs into the repo
+pnpm exec buildproveship-guardrails sync --pack agents --skills buildproveship-design-guardrails  # opt-in skill packs/skills
 pnpm exec buildproveship-guardrails baseline   # print allow entries for today's findings (reasons left empty)
 ```
 

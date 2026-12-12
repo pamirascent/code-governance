@@ -26,9 +26,9 @@ The check command is `pnpm run check`; it runs `pnpm run check:guardrails`, whic
 
 - Branches are named after their Jira ticket (`feature/RRDPLAT-181-protect-main`); pre-push checks it (`hooks/branch-name.js`).
 - Git hooks (`.husky/`, from `hooks/`) run on every commit and push. Never use `--no-verify`, never edit a hook to get past it, never push to `main`.
-- The skill's source is `skill/buildproveship-code-quality/`. Edit it there, then run `node guardrails/cli.js sync` so
-  this repo's own copy under `skills/` matches; consumers get it with `pnpm exec buildproveship-guardrails sync` after
-  upgrading.
+- The canonical skill library lives in `skills/`. Edit it there, then run `node guardrails/cli.js sync` so
+  this repo's `.claude/skills/` loader stubs match; consumers get it with `pnpm exec buildproveship-guardrails sync`
+  (add `--pack <core|design|lessons|agents|all>` or `--skills <csv>` for opt-in packs) after upgrading.
 - A new error-level rule (ESLint or guardrails) is a major release; a fix or a narrower rule is a minor or patch.
   Measure a new rule against every consumer repo before releasing it, and list the counts in the PR.
 - Release: bump `version` and add a `CHANGELOG.md` entry in the PR; merging it tags `vX.Y.Z` and publishes (`release.yml`, RRDPLAT-40). Nobody pushes a release tag by hand.

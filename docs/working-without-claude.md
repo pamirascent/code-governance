@@ -5,7 +5,7 @@ session, a Claude "thread", a decision "card" or a Claude Remote Control session
 
 - **Rules:** read `AGENTS.md` in the repo. The design, product and code-quality rules are plain Markdown in
   `skills/buildproveship-rules/SKILL.md` and `skills/buildproveship-code-quality/SKILL.md` (source:
-  pamirascent/code-governance `skill/`). `.claude/` only holds Claude Code wiring (a hook that blocks hook bypasses);
+  pamirascent/code-governance `skills/`). `.claude/` only holds Claude Code wiring (a hook that blocks hook bypasses);
   every other agent follows the same rule by hand: no `--no-verify`, `-n`, `HUSKY=0` or `core.hooksPath` override.
 - **What to work on:** Jira filter 10094 "Start here"
   (https://noisegatemusicstudios.atlassian.net/issues/?filter=10094), in rank order; read each ticket's Agent brief
@@ -43,4 +43,4 @@ session, a Claude "thread", a decision "card" or a Claude Remote Control session
   question at a time with your recommended option, on the Jira ticket (and in your own chat with him). Give him exact
   copy-paste commands for anything he must run (`bash <script>` / `zsh <script>` as its shebang says).
 - **Record decisions** the same day: a Jira comment plus the matching file in pamirascent/code-governance
-  `skill/buildproveship-rules/`, with a `Rules:` line in the commit.
+  `skills/buildproveship-rules/`, with a `Rules:` line in the commit.

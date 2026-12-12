@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const dir = fileURLToPath(
-  new URL("../skill/buildproveship-rules/", import.meta.url),
+  new URL("../skills/buildproveship-rules/", import.meta.url),
 );
 const skill = readFileSync(`${dir}SKILL.md`, "utf8");
 const productFiles = readdirSync(`${dir}references/products`).sort();

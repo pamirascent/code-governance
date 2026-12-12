@@ -1,0 +1,151 @@
+{
+  "version": 1,
+  "canonicalPackage": "@pamirascent/code-governance",
+  "skills": [
+    {
+      "name": "buildproveship-code-quality",
+      "pack": "core",
+      "path": "skills/buildproveship-code-quality/SKILL.md",
+      "targetRepos": ["all"],
+      "defaultModelTier": "gemini-4-hydrogen",
+      "thinkingLevel": "medium",
+      "approvalBoundary": "merge-proof + recursive Copilot PR review",
+      "summary": "Core code-quality, reuse, testing, CI-cost, and guardrail standards across every BuildProveShip repository."
+    },
+    {
+      "name": "buildproveship-rules",
+      "pack": "core",
+      "path": "skills/buildproveship-rules/SKILL.md",
+      "targetRepos": ["all"],
+      "defaultModelTier": "gemini-4-hydrogen",
+      "thinkingLevel": "low",
+      "approvalBoundary": "owner-only decision updates",
+      "summary": "Shared owner decisions, design rules, and per-product/domain rules (including cloud-platform and continuous-deployment)."
+    },
+    {
+      "name": "buildproveship-design-guardrails",
+      "pack": "design",
+      "path": "skills/buildproveship-design-guardrails/SKILL.md",
+      "targetRepos": ["frontend-ui", "buildproveship"],
+      "defaultModelTier": "gemini-4-hydrogen",
+      "thinkingLevel": "medium",
+      "approvalBoundary": "owner-only Design Studio approval",
+      "summary": "Design Studio, `--bps-v8-*` tokens, `@buildproveship/ui-web/v8` reuse, accessibility, and render verification guardrails."
+    },
+    {
+      "name": "curate-agent-lessons",
+      "pack": "lessons",
+      "path": "skills/curate-agent-lessons/SKILL.md",
+      "targetRepos": ["buildproveship", "code-governance"],
+      "defaultModelTier": "gemini-4-hydrogen",
+      "thinkingLevel": "low",
+      "approvalBoundary": "independent reviewer + founder approval before adoption",
+      "summary": "Turn verified engineering mistakes into small, sanitized, source-backed skill or test changes (`BPS-LESSON-*`)."
+    },
+    {
+      "name": "buildproveship-agent-standards",
+      "pack": "agents",
+      "path": "skills/buildproveship-agent-standards/SKILL.md",
+      "targetRepos": ["ai-orchestrator", "buildproveship", "code-governance"],
+      "defaultModelTier": "gemini-4-hydrogen",
+      "thinkingLevel": "low",
+      "approvalBoundary": "policy + human gates enforced across all specialists",
+      "summary": "Shared Gemini Interactions API routing, implicit caching, BudgetConfig, recursive Copilot PR review, security, and eval standards."
+    },
+    {
+      "name": "agent-orchestrator-router",
+      "pack": "agents",
+      "path": "skills/agent-orchestrator-router/SKILL.md",
+      "targetRepos": ["ai-orchestrator", "buildproveship"],
+      "defaultModelTier": "gemini-3.1-flash-lite",
+      "thinkingLevel": "minimal",
+      "approvalBoundary": "escalates scope conflicts and policy gaps to human owner",
+      "summary": "Triage router enforcing single-writer file exclusivity, warm worktrees, and token budgets across specialist subagents."
+    },
+    {
+      "name": "agent-design-studio",
+      "pack": "agents",
+      "path": "skills/agent-design-studio/SKILL.md",
+      "targetRepos": ["buildproveship", "frontend-ui"],
+      "defaultModelTier": "gemini-4-hydrogen",
+      "thinkingLevel": "medium",
+      "approvalBoundary": "owner-only Design Studio approval; zero self-approval",
+      "summary": "Visual reference translation to `@buildproveship/ui-web/v8` and `--bps-v8-*` with automated render and axe gates."
+    },
+    {
+      "name": "agent-exploratory-bug-hunter",
+      "pack": "agents",
+      "path": "skills/agent-exploratory-bug-hunter/SKILL.md",
+      "targetRepos": [
+        "buildproveship",
+        "ai-orchestrator",
+        "universal-playwright-framework"
+      ],
+      "defaultModelTier": "gemini-4-hydrogen",
+      "thinkingLevel": "medium",
+      "approvalBoundary": "human triages defects and approves production fixes",
+      "summary": "Mode 1 sandboxed Playwright exploratory agent with prompt-injection detection and mandatory deterministic replay verifier."
+    },
+    {
+      "name": "agent-test-architect",
+      "pack": "agents",
+      "path": "skills/agent-test-architect/SKILL.md",
+      "targetRepos": [
+        "test-management",
+        "buildproveship",
+        "releaseready-product-tests",
+        "universal-playwright-framework",
+        "universal-api-framework",
+        "universal-appium-framework"
+      ],
+      "defaultModelTier": "gemini-4-hydrogen",
+      "thinkingLevel": "medium",
+      "approvalBoundary": "owner scenario approval required before step implementation",
+      "summary": "Mode 2 Gherkin authoring, Jira/design traceability, approval-gated promotion, and zero-LLM compiled regression runner."
+    },
+    {
+      "name": "agent-tdm-steward",
+      "pack": "agents",
+      "path": "skills/agent-tdm-steward/SKILL.md",
+      "targetRepos": ["test-data-management", "buildproveship"],
+      "defaultModelTier": "gemini-3.5-flash-lite",
+      "thinkingLevel": "minimal",
+      "approvalBoundary": "owner approves residency or retention policy changes",
+      "summary": "Scoped TDM leases, RFC 8785 canonical HMAC digests, JWE/KMS custody, and quarantine recovery with zero raw PII leakage."
+    },
+    {
+      "name": "agent-code-quality-reviewer",
+      "pack": "agents",
+      "path": "skills/agent-code-quality-reviewer/SKILL.md",
+      "targetRepos": ["all"],
+      "defaultModelTier": "gemini-4-hydrogen",
+      "thinkingLevel": "medium",
+      "approvalBoundary": "merge-proof + recursive Copilot PR review; zero unverified autofixes",
+      "summary": "Canonical code-governance scanners, clean-as-you-code gates, verified autofixes, and recursive Copilot PR review loop."
+    },
+    {
+      "name": "agent-release-proof-explainer",
+      "pack": "agents",
+      "path": "skills/agent-release-proof-explainer/SKILL.md",
+      "targetRepos": ["buildproveship", "test-management", "observability"],
+      "defaultModelTier": "gemini-3.5-flash-lite",
+      "thinkingLevel": "minimal",
+      "approvalBoundary": "human-only release sign-off; read-only agent",
+      "summary": "Read-only evidence-backed release readiness and defect explainer enforcing immutable provenance."
+    },
+    {
+      "name": "agent-cloud-uat-watchdog",
+      "pack": "agents",
+      "path": "skills/agent-cloud-uat-watchdog/SKILL.md",
+      "targetRepos": [
+        "cloud-platform",
+        "continuous-deployment",
+        "observability"
+      ],
+      "defaultModelTier": "gemini-3.1-flash-lite",
+      "thinkingLevel": "minimal",
+      "approvalBoundary": "owner-only approval issue for Terraform apply, Prod deploy, and Stripe/AWS limits",
+      "summary": "UAT 45-min idle auto-stop, 80h/mo ceiling, offline Terraform gates, CI cost checks, and AWS/Stripe anomaly alerts."
+    }
+  ]
+}

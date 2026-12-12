@@ -1,21 +1,29 @@
-// The buildproveship-code-quality and buildproveship-rules skills ship in this package; every repo keeps a
-// byte-identical copy of each under skills/ plus a .claude/skills loader stub, and names both in AGENTS.md and
-// CLAUDE.md. `buildproveship-guardrails sync` writes the copies; the `skill-drift` rule fails when one differs.
+// The buildproveship-code-quality, buildproveship-rules, and optional specialized skills ship in this package under
+// skills/; every consumer repo keeps a byte-identical copy of its configured skills under skills/ plus a
+// .claude/skills loader stub, and names the two core skills in AGENTS.md and CLAUDE.md. `buildproveship-guardrails
+// sync` writes the copies; the `skill-drift` rule fails when one differs.
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
-import { dirname, join, relative, sep } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parse as parseYaml } from "yaml";
 
+const packageRoot = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const skillName = "buildproveship-code-quality";
 // The owner's design and product rules, the shared memory every agent loads (owner request, 29 Nov 2026).
 const rulesSkillName = "buildproveship-rules";
-const skillNames = [skillName, rulesSkillName];
+const coreSkillNames = [skillName, rulesSkillName];
 // The skill was named releaseready-code-quality until the 23 Nov 2026 rename to BuildProveShip. Nothing loads the old
 // name any more (RRDSCRUM-944): sync removes its copy and its alias stub, and skill-drift reports either one.
 const oldSkillName = "releaseready-code-quality";
+const oldDesignSkillName = "releaseready-design-guardrails";
 const oldPaths = [
   `skills/${oldSkillName}/SKILL.md`,
   `.claude/skills/${oldSkillName}/SKILL.md`,
+];
+const oldDesignPaths = [
+  `skills/${oldDesignSkillName}/SKILL.md`,
+  `.claude/skills/${oldDesignSkillName}/SKILL.md`,
 ];
 const skillDir = `skills/${skillName}`;
 // The no-bypass block (owner CI decision, 1 Dec 2026, RRDPLAT-187): a Claude Code PreToolUse hook that refuses commands
@@ -31,6 +39,47 @@ function packageFile(relativePath) {
     fileURLToPath(new URL(`../${relativePath}`, import.meta.url)),
     "utf8",
   );
+}
+
+/**
+ * @returns {Promise<{ skills: { name: string; pack: string }[] }>}
+ */
+async function loadCatalog() {
+  return JSON.parse(await packageFile("skills/catalog.json"));
+}
+
+/**
+ * Resolve the ordered list of canonical skills to sync/check.
+ *
+ * @param {{ include?: readonly string[]; pack?: string }} [options]
+ * @returns {Promise<string[]>}
+ */
+export async function resolveSkillNames(options = {}) {
+  const catalog = await loadCatalog();
+  const known = new Map(catalog.skills.map((entry) => [entry.name, entry]));
+  const selected = new Set(coreSkillNames);
+  if (options.pack) {
+    const validPacks = new Set(["core", "design", "lessons", "agents", "all"]);
+    if (!validPacks.has(options.pack)) {
+      throw new Error(
+        `unknown skill pack "${options.pack}" (use core, design, lessons, agents, or all)`,
+      );
+    }
+    for (const entry of catalog.skills) {
+      if (options.pack === "all" || entry.pack === options.pack) {
+        selected.add(entry.name);
+      }
+    }
+  }
+  for (const name of options.include ?? []) {
+    if (!known.has(name)) {
+      throw new Error(
+        `unknown skill "${name}" in @pamirascent/code-governance`,
+      );
+    }
+    selected.add(name);
+  }
+  return [...selected];
 }
 
 /** The shared rule section, from templates/AGENTS.md: its heading up to the next `## ` heading. */
@@ -78,7 +127,7 @@ async function settingsEntries() {
  */
 async function publishedSkill(name) {
   const packageSkillDir = fileURLToPath(
-    new URL(`../skill/${name}/`, import.meta.url),
+    new URL(`../skills/${name}/`, import.meta.url),
   );
   /** @type {Map<string, string>} */
   const files = new Map();
@@ -101,7 +150,7 @@ async function publishedSkill(name) {
 function stub(name, description) {
   return `---
 name: ${name}
-description: ${description}
+description: ${JSON.stringify(description)}
 ---
 
 This is a loader stub. The skill lives at \`skills/${name}/SKILL.md\` (from the repo root), copied from
@@ -116,18 +165,34 @@ change it in the config repo and run \`npx buildproveship-guardrails sync\`.
  */
 function descriptionOf(skill, name) {
   const text = skill.get(`skills/${name}/SKILL.md`) ?? "";
-  return /^description: (.*)$/m.exec(text)?.[1] ?? "";
+  const match = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text);
+  if (!match?.[1]) return "";
+  try {
+    const parsed = parseYaml(match[1]);
+    if (
+      typeof parsed === "object" &&
+      parsed !== null &&
+      "description" in parsed &&
+      typeof parsed.description === "string"
+    ) {
+      return parsed.description.replace(/\s+/g, " ").trim();
+    }
+  } catch {
+    // Fall back to line scan if frontmatter is malformed.
+  }
+  return /^description: (.*)$/m.exec(text)?.[1]?.trim() ?? "";
 }
 
 /**
  * The files every repo must hold, with their exact content.
  *
+ * @param {readonly string[]} selectedSkills
  * @returns {Promise<Map<string, string>>}
  */
-async function expectedFiles() {
+async function expectedFiles(selectedSkills) {
   /** @type {Map<string, string>} */
   const files = new Map();
-  for (const name of skillNames) {
+  for (const name of selectedSkills) {
     const skill = await publishedSkill(name);
     for (const [path, content] of skill) files.set(path, content);
     files.set(
@@ -143,12 +208,16 @@ async function expectedFiles() {
  * skill-drift: the repo's copies equal the published skills; AGENTS.md and CLAUDE.md point to both.
  *
  * @param {import("./rules.js").RepoFiles} repo
+ * @param {{ skills?: { include?: string[] } }} [config]
  * @returns {Promise<import("./rules.js").Finding[]>}
  */
-export async function skillDrift(repo) {
+export async function skillDrift(repo, config = {}) {
   /** @type {import("./rules.js").Finding[]} */
   const findings = [];
-  const expected = await expectedFiles();
+  const selectedSkills = await resolveSkillNames({
+    ...(config.skills?.include ? { include: config.skills.include } : {}),
+  });
+  const expected = await expectedFiles(selectedSkills);
   const present = new Set(repo.paths);
   for (const [path, content] of expected) {
     if (!present.has(path) || repo.read(path) !== content) {
@@ -166,7 +235,7 @@ export async function skillDrift(repo) {
       });
     }
   }
-  const skillDirs = skillNames.map((name) => `skills/${name}/`);
+  const skillDirs = selectedSkills.map((name) => `skills/${name}/`);
   for (const path of repo.paths.filter((p) =>
     skillDirs.some((dir) => p.startsWith(dir)),
   )) {
@@ -186,6 +255,16 @@ export async function skillDrift(repo) {
       path,
       line: 0,
       message: `renamed to ${skillDir}: run \`npx buildproveship-guardrails sync\` to remove the old copy`,
+    });
+  }
+  for (const path of oldDesignPaths.filter((p) => present.has(p))) {
+    findings.push({
+      rule: "skill-drift",
+      path,
+      line: 0,
+      severity: /** @type {const} */ ("warning"),
+      message:
+        "retired design alias: run `npx buildproveship-guardrails sync` to remove it and use skills/buildproveship-design-guardrails",
     });
   }
   const settings = present.has(settingsPath)
@@ -216,7 +295,7 @@ export async function skillDrift(repo) {
     }
   }
   for (const doc of ["AGENTS.md", "CLAUDE.md"]) {
-    const missing = skillNames
+    const missing = coreSkillNames
       .map((name) => `skills/${name}/SKILL.md`)
       .filter((path) => !present.has(doc) || !repo.read(doc).includes(path));
     if (missing.length > 0) {
@@ -235,22 +314,50 @@ export async function skillDrift(repo) {
  * Write the published skills and their loader stubs into `root`, replacing any older copy.
  *
  * @param {string} root
+ * @param {{ include?: readonly string[]; pack?: string }} [options]
  * @returns {Promise<string[]>} the paths written
  */
-export async function syncSkill(root) {
-  const expected = await expectedFiles();
-  for (const name of skillNames)
-    await rm(join(root, `skills/${name}`), { recursive: true, force: true });
-  for (const dir of [
-    `skills/${oldSkillName}`,
-    `.claude/skills/${oldSkillName}`,
-  ])
-    await rm(join(root, dir), { recursive: true, force: true });
+export async function syncSkill(root, options = {}) {
+  /** @type {string[]} */
+  let configuredInclude = [];
+  const configPath = join(root, "buildproveship-guardrails.json");
+  if (existsSync(configPath)) {
+    try {
+      const parsed = JSON.parse(await readFile(configPath, "utf8"));
+      if (Array.isArray(parsed?.skills?.include)) {
+        configuredInclude = parsed.skills.include.filter(
+          (/** @type {unknown} */ item) => typeof item === "string",
+        );
+      }
+    } catch {
+      // Malformed config will be reported by loadConfig during check.
+    }
+  }
+  const selectedSkills = await resolveSkillNames({
+    include: [...configuredInclude, ...(options.include ?? [])],
+    ...(options.pack ? { pack: options.pack } : {}),
+  });
+  const expected = await expectedFiles(selectedSkills);
+  const isSelf = resolve(root) === packageRoot;
+  if (!isSelf) {
+    for (const name of selectedSkills)
+      await rm(join(root, `skills/${name}`), { recursive: true, force: true });
+    for (const dir of [
+      `skills/${oldSkillName}`,
+      `.claude/skills/${oldSkillName}`,
+      `skills/${oldDesignSkillName}`,
+      `.claude/skills/${oldDesignSkillName}`,
+    ])
+      await rm(join(root, dir), { recursive: true, force: true });
+  }
+  /** @type {string[]} */
+  const written = [];
   for (const [path, content] of expected) {
+    if (isSelf && path.startsWith("skills/")) continue;
     await mkdir(dirname(join(root, path)), { recursive: true });
     await writeFile(join(root, path), content);
+    written.push(path);
   }
-  const written = [...expected.keys()];
   const settings = existsSync(join(root, settingsPath))
     ? parseSettings(await readFile(join(root, settingsPath), "utf8"))
     : {};

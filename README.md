@@ -198,7 +198,7 @@ Owner ruling (1 Dec 2026): every repo keeps only thin callers (`uses: pamirascen
 Agents and vendors also read [docs/defects-we-dont-create.md](docs/defects-we-dont-create.md) (the defect classes to avoid) and write tickets with [docs/ticket-template.md](docs/ticket-template.md). Past defects and the guards that stop them are in [docs/findings/](docs/findings/README.md).
 
 `buildproveship-guardrails` is the mechanical half of the
-[`buildproveship-code-quality` skill](skill/buildproveship-code-quality/SKILL.md), which encodes the 191 findings of the
+[`buildproveship-code-quality` skill](skills/buildproveship-code-quality/SKILL.md), which encodes the 191 findings of the
 18 Nov 2026 cross-repo review. Run it from the repo root:
 
 ```sh
@@ -210,12 +210,12 @@ pnpm exec buildproveship-guardrails baseline   # allow entries for today's findi
 
 The rules, the allowlist format (`buildproveship-guardrails.json`, validated by
 [`guardrails/config.schema.json`](guardrails/config.schema.json)) and the AGENTS.md block are in
-[the checks reference](skill/buildproveship-code-quality/references/checks.md). The skill's repo copy must equal the
+[the checks reference](skills/buildproveship-code-quality/references/checks.md). The skill's repo copy must equal the
 published one (`skill-drift`), so it changes only here.
 
 ## Design and product rules
 
-The [`buildproveship-rules` skill](skill/buildproveship-rules/SKILL.md) is the shared memory of the owner's decisions:
+The [`buildproveship-rules` skill](skills/buildproveship-rules/SKILL.md) is the shared memory of the owner's decisions:
 rules for all work, the design rules and one file per product. Every agent loads it (Claude, Codex and ChatGPT,
 Copilot, local models, the product's Bedrock agents), `sync` copies it into each repo, and `skill-drift` checks the copy
 and the AGENTS.md and CLAUDE.md pointers. The shared `commit-msg` hook fails a commit that changes a decision record
