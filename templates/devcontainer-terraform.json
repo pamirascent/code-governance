@@ -15,5 +15,5 @@
   "remoteEnv": {
     "TMPDIR": "/tmp"
   },
-  "postCreateCommand": "bash -lc 'set -euo pipefail; if [ -f tools/install_platform_checks.py ]; then make platform-tools; else python3 -m venv .platform-tools/venv && .platform-tools/venv/bin/python -m pip install --disable-pip-version-check checkov; fi'"
+  "postCreateCommand": "bash -lc 'set -euo pipefail; if [ -f tools/install_platform_checks.py ]; then make platform-tools; else python3 -m venv .platform-tools/venv && .platform-tools/venv/bin/python -m pip install --disable-pip-version-check checkov==3.4.3; fi'"
 }

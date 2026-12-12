@@ -39,4 +39,7 @@ Every BuildProveShip repository targets a 100% cloud-native, zero-Mac-dependency
 
 1. **Create/open the `@pamirascent` scope on npmjs.org:** Sign in to <https://www.npmjs.com>, create or open the `@pamirascent` organization, and open **Package Settings -> Trusted Publisher** for `@pamirascent/code-governance` (or add the organization Trusted Publisher before first publish).
 2. **Link the GitHub Actions workflow:** Select **GitHub Actions**, set Organization/Owner to `pamirascent`, Repository to `code-governance`, and Workflow filename to `release.yml` (leave Environment blank).
-3. **Enable the dual-publish gate:** In GitHub (`pamirascent/code-governance` -> **Settings -> Secrets and variables -> Actions -> Variables**), create repository variable `ENABLE_NPMJS_PUBLISH` with value `true`, then run or re-run the `Release` workflow on `main`.
+3. **Enable the dual-publish gate:** In GitHub (`pamirascent/code-governance` -> **Settings -> Secrets and variables -> Actions -> Variables**), create repository variable `ENABLE_NPMJS_PUBLISH` with value `true`. New `package.json` version bumps on `main` will dual-publish automatically; to backfill an already-tagged release (such as `v14.31.0`), trigger the `Release` workflow with `backfill_npmjs_tag`:
+   ```bash
+   gh workflow run release.yml --repo pamirascent/code-governance --ref main -f backfill_npmjs_tag=v14.31.0
+   ```

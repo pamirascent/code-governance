@@ -35,6 +35,11 @@ test("Dev Container templates and repo devcontainer.json are valid and portable"
   assert.match(nodeTpl.postCreateCommand ?? "", /gitleaks/);
   assert.match(nodeTpl.postCreateCommand ?? "", /sha256sum -c/);
   assert.match(nodeTpl.postCreateCommand ?? "", /corepack enable/);
+  assert.match(nodeTpl.postCreateCommand ?? "", /NODE_AUTH_TOKEN/);
+  assert.equal(
+    nodeTpl.containerEnv?.NODE_AUTH_TOKEN,
+    "${localEnv:NODE_AUTH_TOKEN}",
+  );
   assert.equal(nodeTpl.remoteEnv?.TMPDIR, "/tmp");
 
   const tfTpl = readJson("templates/devcontainer-terraform.json");
@@ -55,7 +60,7 @@ test("Dev Container templates and repo devcontainer.json are valid and portable"
     "3.12",
   );
   assert.match(tfTpl.postCreateCommand ?? "", /make platform-tools/);
-  assert.match(tfTpl.postCreateCommand ?? "", /checkov/);
+  assert.match(tfTpl.postCreateCommand ?? "", /checkov==3\.4\.3/);
   assert.equal(tfTpl.remoteEnv?.TMPDIR, "/tmp");
 
   const repoDc = readJson(".devcontainer/devcontainer.json");
@@ -92,6 +97,7 @@ test("cloud-agent docs, templates, and active guides have zero hardcoded Mac pat
   );
   assert.match(cloudDoc, /copilot-setup-steps\.yml/);
   assert.match(cloudDoc, /ENABLE_NPMJS_PUBLISH/);
+  assert.match(cloudDoc, /backfill_npmjs_tag/);
   assert.match(cloudDoc, /devcontainer-node\.json/);
   assert.match(cloudDoc, /devcontainer-terraform\.json/);
 

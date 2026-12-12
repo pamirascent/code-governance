@@ -65,4 +65,9 @@ test("release.yml dual-publishes to GitHub Packages and OIDC-gated public npmjs.
   );
   assert.ok(noteStep, "Note npmjs.org Trusted Publishing status must exist");
   assert.match(noteStep.if ?? "", /vars\.ENABLE_NPMJS_PUBLISH\s*!=\s*'true'/);
+
+  const backfill = workflow.jobs?.backfill_npmjs;
+  assert.ok(backfill, "backfill_npmjs job must exist");
+  assert.equal(backfill.permissions?.["id-token"], "write");
+  assert.match(backfill.if ?? "", /inputs\.backfill_npmjs_tag/);
 });

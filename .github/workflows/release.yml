@@ -9,6 +9,11 @@ on:
     branches: [main]
     paths: [package.json]
   workflow_dispatch:
+    inputs:
+      backfill_npmjs_tag:
+        description: "Optional existing release tag (e.g. v14.31.0) to backfill to npmjs.org via OIDC"
+        required: false
+        type: string
 permissions:
   contents: read
 concurrency:
@@ -16,7 +21,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   version:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_dispatch' || inputs.backfill_npmjs_tag == '')
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     outputs:
@@ -147,3 +152,59 @@ jobs:
         run: |
           echo "npmjs.org OIDC publish skipped because vars.ENABLE_NPMJS_PUBLISH != 'true'."
           echo "Complete the 3-step npmjs.org Trusted Publisher setup (@pamirascent -> pamirascent/code-governance -> release.yml) and set repository variable ENABLE_NPMJS_PUBLISH=true." >> "$GITHUB_STEP_SUMMARY"
+  backfill_npmjs:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.backfill_npmjs_tag != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      TAG: ${{ inputs.backfill_npmjs_tag }}
+    steps:
+      - name: Require ENABLE_NPMJS_PUBLISH
+        if: ${{ vars.ENABLE_NPMJS_PUBLISH != 'true' }}
+        run: |
+          echo "::error::Set repository variable ENABLE_NPMJS_PUBLISH=true before backfilling $TAG to npmjs.org."
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          fetch-tags: true
+      - name: Verify existing tag belongs to main
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Invalid tag format: $TAG"; exit 1; }
+          git rev-parse -q --verify "refs/tags/$TAG" > /dev/null || { echo "::error::Tag $TAG does not exist"; exit 1; }
+          tag_commit=$(git rev-parse --verify "refs/tags/$TAG^{commit}")
+          main_commit=$(git rev-parse --verify "refs/remotes/origin/main^{commit}")
+          git merge-base --is-ancestor "$tag_commit" "$main_commit"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Download release tarball
+        run: mkdir -p "$RUNNER_TEMP/package" && gh release download "$TAG" --pattern '*.tgz' --dir "$RUNNER_TEMP/package"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Publish backfilled tarball to npmjs.org (OIDC Trusted Publishing)
+        env:
+          NPM_CONFIG_USERCONFIG: /dev/null
+          NODE_AUTH_TOKEN: ""
+        run: |
+          set -euo pipefail
+          npm --version
+          npm publish "$RUNNER_TEMP"/package/*.tgz --registry https://registry.npmjs.org --access public --provenance
+          code="000"
+          for attempt in 1 2 3 4 5; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "https://registry.npmjs.org/@pamirascent%2Fcode-governance")
+            if [ "$code" = "200" ]; then
+              echo "Verified @pamirascent/code-governance is publicly reachable on registry.npmjs.org"
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "::error::@pamirascent/code-governance did not return 200 on registry.npmjs.org (last HTTP $code)"
+          exit 1
