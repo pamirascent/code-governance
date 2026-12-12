@@ -185,6 +185,7 @@ jobs:
           tag_commit=$(git rev-parse --verify "refs/tags/$TAG^{commit}")
           main_commit=$(git rev-parse --verify "refs/remotes/origin/main^{commit}")
           git merge-base --is-ancestor "$tag_commit" "$main_commit"
+          echo "TAG_COMMIT=$tag_commit" >> "$GITHUB_ENV"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
@@ -201,7 +202,8 @@ jobs:
         run: |
           gh attestation verify "$RUNNER_TEMP"/package/*.tgz --repo "$GITHUB_REPOSITORY" \
             --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" \
-            --source-ref "refs/tags/$TAG"
+            --source-ref "refs/heads/main" \
+            --source-digest "$TAG_COMMIT"
         env:
           GH_TOKEN: ${{ github.token }}
       - name: Verify tarball package name and version
@@ -219,7 +221,8 @@ jobs:
           npm --version
           (
             cd "$RUNNER_TEMP/package"
-            npm publish ./*.tgz --registry https://registry.npmjs.org --access public --provenance
+            # npm reads GITHUB_SHA for the source digest of the verified historical artifact.
+            GITHUB_SHA="$TAG_COMMIT" npm publish ./*.tgz --registry https://registry.npmjs.org --access public --provenance --tag backfill
           )
           code="000"
           for attempt in 1 2 3 4 5; do

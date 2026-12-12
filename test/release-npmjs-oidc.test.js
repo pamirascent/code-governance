@@ -73,6 +73,32 @@ test("release.yml dual-publishes to GitHub Packages and OIDC-gated public npmjs.
   assert.equal(backfill.permissions?.attestations, "read");
   assert.match(backfill.if ?? "", /inputs\.backfill_npmjs_tag/);
   const backfillText = JSON.stringify(backfill);
-  assert.match(backfillText, /gh attestation verify/);
+  const stepRun = (/** @type {string} */ name) =>
+    backfill.steps.find(
+      (/** @type {{ name?: string }} */ step) => step.name === name,
+    )?.run ?? "";
+  const ancestry = stepRun("Verify existing tag belongs to main");
+  assert.ok(
+    ancestry.includes(
+      'tag_commit=$(git rev-parse --verify "refs/tags/$TAG^{commit}")',
+    ),
+  );
+  assert.match(
+    ancestry,
+    /git merge-base --is-ancestor "\$tag_commit" "\$main_commit"\s+echo "TAG_COMMIT=\$tag_commit" >> "\$GITHUB_ENV"/,
+  );
+  const verify = stepRun("Verify tarball build attestation")
+    .replace(/\s*\\\n\s*/g, " ")
+    .trim();
+  assert.equal(
+    verify,
+    'gh attestation verify "$RUNNER_TEMP"/package/*.tgz --repo "$GITHUB_REPOSITORY" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" --source-ref "refs/heads/main" --source-digest "$TAG_COMMIT"',
+  );
+  assert.match(
+    stepRun(
+      "Publish backfilled tarball to npmjs.org (OIDC Trusted Publishing)",
+    ),
+    /^\s*GITHUB_SHA="\$TAG_COMMIT" npm publish .* --provenance --tag backfill\s/m,
+  );
   assert.match(backfillText, /@pamirascent\/code-governance/);
 });
