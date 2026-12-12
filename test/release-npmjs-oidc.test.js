@@ -48,16 +48,12 @@ test("release.yml dual-publishes to GitHub Packages and OIDC-gated public npmjs.
     "Publish to npmjs.org (OIDC Trusted Publishing) must exist",
   );
   assert.match(npmStep.if ?? "", /vars\.ENABLE_NPMJS_PUBLISH\s*==\s*'true'/);
-  assert.equal(npmStep.env?.NPM_CONFIG_USERCONFIG, "/dev/null");
-  assert.equal(npmStep.env?.NODE_AUTH_TOKEN, "");
-  assert.match(npmStep.run ?? "", /cd "\$RUNNER_TEMP\/package"/);
-  assert.match(npmStep.run ?? "", /--registry https:\/\/registry\.npmjs\.org/);
-  assert.match(npmStep.run ?? "", /--access public/);
-  assert.match(npmStep.run ?? "", /--provenance/);
   assert.equal(
-    JSON.stringify(workflow).includes("NPM_TOKEN"),
+    JSON.stringify(workflow)
+      .replaceAll("unset NODE_AUTH_TOKEN NPM_TOKEN", "")
+      .includes("NPM_TOKEN"),
     false,
-    "OIDC Trusted Publishing must not use a stored NPM_TOKEN",
+    "Only the explicit token cleanup may reference NPM_TOKEN",
   );
 
   const noteStep = steps.find(
@@ -72,6 +68,30 @@ test("release.yml dual-publishes to GitHub Packages and OIDC-gated public npmjs.
   assert.equal(backfill.permissions?.["id-token"], "write");
   assert.equal(backfill.permissions?.attestations, "read");
   assert.match(backfill.if ?? "", /inputs\.backfill_npmjs_tag/);
+  const backfillStep = backfill.steps.find(
+    (/** @type {{ name?: string }} */ step) =>
+      step.name ===
+      "Publish backfilled tarball to npmjs.org (OIDC Trusted Publishing)",
+  );
+  assert.ok(backfillStep);
+  for (const step of [npmStep, backfillStep]) {
+    assert.equal(step.env?.NPM_CONFIG_USERCONFIG, "/dev/null");
+    assert.equal(step.env?.NODE_AUTH_TOKEN, undefined);
+    const run = step.run ?? "";
+    assert.match(
+      run,
+      /cd "\$RUNNER_TEMP\/package"\s+unset NODE_AUTH_TOKEN NPM_TOKEN\s/,
+    );
+    assert.match(run, /ACTIONS_ID_TOKEN_REQUEST_URL:\?/);
+    assert.match(run, /ACTIONS_ID_TOKEN_REQUEST_TOKEN:\?/);
+    assert.match(
+      run,
+      /npm publish \.\/\*\.tgz --registry https:\/\/registry\.npmjs\.org --access public --provenance --loglevel=verbose/,
+    );
+    assert.ok(
+      run.indexOf("unset NODE_AUTH_TOKEN") < run.indexOf("npm publish"),
+    );
+  }
   const backfillText = JSON.stringify(backfill);
   const stepRun = (/** @type {string} */ name) =>
     backfill.steps.find(
@@ -98,7 +118,7 @@ test("release.yml dual-publishes to GitHub Packages and OIDC-gated public npmjs.
     stepRun(
       "Publish backfilled tarball to npmjs.org (OIDC Trusted Publishing)",
     ),
-    /^\s*GITHUB_SHA="\$TAG_COMMIT" npm publish .* --provenance --tag backfill\s/m,
+    /^\s*GITHUB_SHA="\$TAG_COMMIT" npm publish .* --provenance --loglevel=verbose --tag backfill\s/m,
   );
   assert.match(backfillText, /@pamirascent\/code-governance/);
 });
