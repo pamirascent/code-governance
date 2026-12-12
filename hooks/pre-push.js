@@ -1,18 +1,19 @@
 import { isReleaseTag, tagNameError } from "./branch-name.js";
-import { reportTime } from "./run.js";
+import { capture, reportTime, run } from "./run.js";
 
 const BUDGET_SECONDS = 2;
 const ZERO_SHA = /^0+$/;
 
 /**
  * Thin industry-standard pre-push hook (< 2 s): blocks direct pushes to `main` and protects immutable release tags
- * (cannot delete, move, or push non-semver tags). Full lint, typecheck, guardrails, and tests run in GitHub Actions
- * Cloud CI and are enforced by GitHub Branch Protection (RRDPLAT-533). `refs` is what git writes to the hook's stdin:
+ * (cannot delete, move, push non-semver tags, or tag commits not on `origin/main`). Ordinary branch pushes never fetch
+ * or run local checks; full lint, typecheck, guardrails, and tests run in GitHub Actions Cloud CI and are enforced by
+ * GitHub Branch Protection (RRDPLAT-533). `refs` is what git writes to the hook's stdin:
  * "<local ref> <local sha> <remote ref> <remote sha>" per line.
- * @param {string} _root the repo root
+ * @param {string} root the repo root
  * @param {string} refs
  */
-export function prePush(_root, refs) {
+export function prePush(root, refs) {
   const startedAt = Date.now();
   const pushes = refs
     .split("\n")
@@ -29,9 +30,11 @@ export function prePush(_root, refs) {
     return 1;
   }
 
-  // Release tags never move and are never deleted: an environment runs exactly the commit its tag named (RRDPLAT-190).
-  for (const { localSha, remoteRef, remoteSha } of pushes) {
-    if (!remoteRef.startsWith("refs/tags/")) continue;
+  const tagPushes = pushes.filter(({ remoteRef }) =>
+    remoteRef.startsWith("refs/tags/"),
+  );
+  // Release tags never move, are never deleted, and must point at a commit on origin/main (RRDPLAT-190).
+  for (const { localSha, remoteRef, remoteSha } of tagPushes) {
     const tag = remoteRef.replace(/^refs\/tags\//, "");
     if (ZERO_SHA.test(localSha)) {
       console.error(
@@ -48,6 +51,31 @@ export function prePush(_root, refs) {
     if (!isReleaseTag(tag)) {
       console.error(`pre-push: ${tagNameError(tag)}`);
       return 1;
+    }
+  }
+
+  if (tagPushes.length > 0) {
+    const fetched = run("git", ["fetch", "--quiet", "origin", "main"], {
+      cwd: root,
+    });
+    if (fetched !== 0) {
+      console.error(
+        "pre-push: could not fetch origin/main, so release-tag ancestry cannot be verified.",
+      );
+      return 1;
+    }
+    for (const { localSha } of tagPushes) {
+      const onMain = capture(
+        "git",
+        ["merge-base", "--is-ancestor", `${localSha}^{commit}`, "origin/main"],
+        { cwd: root },
+      );
+      if (onMain.status !== 0) {
+        console.error(
+          "pre-push: a release tag must point at a commit on origin/main. Merge first, then tag main.",
+        );
+        return 1;
+      }
     }
   }
 

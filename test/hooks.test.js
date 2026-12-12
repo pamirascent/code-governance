@@ -282,6 +282,22 @@ test("pre-push protects release tag format and immutability without moving or de
   assert.notEqual(deleted.status, 0);
   assert.match(deleted.output, /cannot be deleted/);
 
+  // A commit that is not on origin/main cannot be tagged as a release.
+  git(
+    work,
+    "checkout",
+    "--quiet",
+    "-b",
+    "feature/RRDPLAT-533-unmerged",
+    "main",
+  );
+  write(work, "src/ok.js", "export const a = 1;\n");
+  git(work, "add", ".");
+  git(work, "commit", "--quiet", "-m", "RRDPLAT-533: unmerged");
+  const offMain = pushTag("v1.6.0", git(work, "rev-parse", "HEAD"));
+  assert.notEqual(offMain.status, 0);
+  assert.match(offMain.output, /must point at a commit on origin\/main/);
+
   // Deleting a branch is always allowed.
   assert.equal(
     runHook(work, "pre-push", {
@@ -405,4 +421,25 @@ test("merge-proof CLI verifies local pre-push records and fails closed when abse
   const present = runHook(work, "merge-proof", { args: ["HEAD"], env });
   assert.equal(present.status, 0, present.output);
   assert.match(present.output, /merge-proof: ok/);
+
+  // `buildproveship-hooks verify` records HEAD when clean and check passes, enabling merge-proof for local-only repos.
+  const verifyRepo = makeRepo({
+    "package.json": JSON.stringify({
+      name: "verify-fixture",
+      type: "module",
+      scripts: { check: "node -e 'process.exit(0)'" },
+    }),
+  });
+  const verifyRecord = join(fixtureRoot, "verify-merge-proof-passed");
+  const verifyEnv = { ...cleanEnv(), BPS_PREPUSH_PASSED_FILE: verifyRecord };
+  assert.equal(
+    runHook(verifyRepo.work, "verify", { env: verifyEnv }).status,
+    0,
+  );
+  const verified = runHook(verifyRepo.work, "merge-proof", {
+    args: ["HEAD"],
+    env: verifyEnv,
+  });
+  assert.equal(verified.status, 0, verified.output);
+  assert.match(verified.output, /merge-proof: ok/);
 });

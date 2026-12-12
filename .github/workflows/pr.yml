@@ -33,30 +33,33 @@ jobs:
           changed=$(git diff --name-only "origin/${BASE_REF}...HEAD")
           if [[ -n "$changed" ]] && ! grep -qvE '(^|/)(README|CHANGELOG|LICENSE)(\.md)?$|\.md$|^docs/' <<<"$changed"; then
             echo "docs_only=true" >> "$GITHUB_OUTPUT"
-            echo "Docs-only PR: skipping build and test suite."
+            echo "Docs-only PR: running secret scan, format check, and static guardrails only."
           else
             echo "docs_only=false" >> "$GITHUB_OUTPUT"
           fi
-      - if: steps.scope.outputs.docs_only != 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: ./.github/actions/install-gitleaks
+      - name: Scan PR commits for secrets
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: gitleaks git --log-opts="origin/${BASE_REF}..HEAD" --redact --no-banner --exit-code 1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
-      - if: steps.scope.outputs.docs_only != 'true'
-        run: corepack enable
+      - run: corepack enable
       - name: Cache pnpm store
-        if: steps.scope.outputs.docs_only != 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.local/share/pnpm/store
           key: pnpm-store-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: |
             pnpm-store-${{ runner.os }}-${{ runner.arch }}-
-      - if: steps.scope.outputs.docs_only != 'true'
-        run: pnpm install --frozen-lockfile --ignore-scripts
-      - if: steps.scope.outputs.docs_only != 'true'
-        uses: ./.github/actions/install-gitleaks
-      - if: steps.scope.outputs.docs_only != 'true'
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Docs-only lightweight validation
+        if: steps.scope.outputs.docs_only == 'true'
+        run: pnpm run format:check && node guardrails/cli.js --static
+      - name: Full repository checks
+        if: steps.scope.outputs.docs_only != 'true'
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |

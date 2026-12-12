@@ -5,7 +5,7 @@ import { affectedProjects, affectedTests } from "./affected.js";
 import { changedFiles } from "./changed-files.js";
 import { runLocked } from "./check-lock.js";
 import { commitMsg } from "./commit-msg.js";
-import { verifyMergeProof } from "./hosted-check.js";
+import { recordPassed, verifyMergeProof } from "./hosted-check.js";
 import { install } from "./install.js";
 import { lint } from "./lint.js";
 import { runScriptCommand } from "./package-manager.js";
@@ -143,7 +143,21 @@ switch (command) {
       // Missing or invalid package.json is handled by runScriptCommand below.
     }
     const check = runScriptCommand(root, "check");
-    process.exitCode = run(check.command, check.args, { cwd: root });
+    const status = run(check.command, check.args, { cwd: root });
+    if (status === 0) {
+      const dirty = capture(
+        "git",
+        ["status", "--porcelain", "--untracked-files=no"],
+        { cwd: root },
+      );
+      const head = capture("git", ["rev-parse", "--verify", "HEAD^{commit}"], {
+        cwd: root,
+      });
+      if (dirty.status === 0 && !dirty.stdout.trim() && head.status === 0) {
+        recordPassed(head.stdout.trim());
+      }
+    }
+    process.exitCode = status;
     break;
   }
   case "run": {

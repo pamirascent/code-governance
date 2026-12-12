@@ -237,5 +237,9 @@
   "bin": {
     "buildproveship-guardrails": "./guardrails/cli.js",
     "buildproveship-hooks": "./hooks/cli.js"
+  },
+  "buildproveship-hooks": {
+    "hosted-status-check": "ci / ci",
+    "push-policy": "hosted-merge-gate"
   }
 }

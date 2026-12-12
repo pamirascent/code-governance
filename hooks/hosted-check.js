@@ -1,6 +1,6 @@
-import { existsSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { capture } from "./run.js";
 
 const GITHUB_ACTIONS_APP = 15368;
@@ -130,6 +130,16 @@ function passedRecordPath() {
 }
 
 /**
+ * Record a commit SHA that passed full local verification (`buildproveship-hooks verify`).
+ * @param {string} sha
+ */
+export function recordPassed(sha) {
+  const file = passedRecordPath();
+  mkdirSync(dirname(file), { recursive: true });
+  appendFileSync(file, `${sha}\n`);
+}
+
+/**
  * True when GitHub Actions (`app.id === 15368`) has a completed `success` check run named `context` on `sha`.
  * @param {string} root
  * @param {string} repository
@@ -214,7 +224,7 @@ export function verifyMergeProof(root, sha, options = {}) {
   const rawContext = isRecord(hooks) ? hooks["hosted-status-check"] : undefined;
 
   if (
-    pushPolicy === "hosted-merge-gate" &&
+    (pushPolicy === undefined || pushPolicy === "hosted-merge-gate") &&
     typeof rawContext === "string" &&
     rawContext.trim()
   ) {
