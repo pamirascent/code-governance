@@ -54,14 +54,14 @@ These apply to every product and every agent. Product files add to them.
   included credits used, actual charges, and rework when evidence exists; mark unverified costs unknown rather than
   zero. See [AI and cost](#ai-and-cost) (RRDPLAT-504).
 - 2026-12-10: Fresh Jira chats enter through the Orchestrator launcher (`control/orchestrate.py workspace prepare`)
-  to receive an exclusive A010 worktree on a ticket branch from `main`. Clean warm slots reuse dependencies when the
-  lockfile fingerprint matches; cold or changed installs use the shared A010 store (`/Volumes/A010/caches/pnpm-store`)
-  and APFS copy-on-write snapshots after package preflight (reporting any failing host and stopping before edits), then
+  to receive an exclusive worktree on a ticket branch from `main`. Clean warm slots reuse dependencies when the
+  lockfile fingerprint matches; cold or changed installs use the shared store when configured (`$PNPM_STORE_DIR`)
+  and copy-on-write snapshots after package preflight (reporting any failing host and stopping before edits), then
   run `pnpm run prepare` and verify `pnpm run check:hooks` strictly (`RRDPLAT-485`, `RRDPLAT-509`). Dirty or
-  unreconciled worktrees are never reset, reused, or removed. Enforced today for supervised Antigravity on the Mac
-  (BuildProveShip pilot); other clients are not claimed enforced until wired (RRDPLAT-499).
+  unreconciled worktrees are never reset, reused, or removed. Enforced today for supervised Antigravity on the owner
+  host (BuildProveShip pilot); other clients are not claimed enforced until wired (RRDPLAT-499).
 - 2026-12-11: Completed migration of all 9 JS/TS repositories and `ai-orchestrator` from `npm` to `pnpm` (`pnpm@12.28.0`)
-  with warm worktrees (`control/worktrees.py`), shared store `/Volumes/A010/caches/pnpm-store`, APFS copy-on-write
+  with warm worktrees (`control/worktrees.py`), optional shared store (`$PNPM_STORE_DIR`), copy-on-write
   `node_modules` snapshots, `.npmrc` `ignore-scripts=true` (requiring explicit `pnpm run prepare` in fresh worktrees),
   strict isolation without `shamefully-hoist`, and `pnpm run check` (owner, RRDPLAT-509).
 - 2026-12-12: **Thin local git hooks + Cloud CI single source of truth (`RRDPLAT-533`):** Local `pre-commit` (< 3 s)
@@ -78,6 +78,13 @@ These apply to every product and every agent. Product files add to them.
   checks, request `copilot-pull-request-reviewer[bot]`, fix every valid finding, reply with the fix commit SHA and
   resolve every thread, re-request Copilot review on the new head SHA, and repeat until a fresh Copilot review
   returns **0 new findings**, **0 unresolved threads**, and green `merge-proof` before merging.
+- 2026-12-12: **Cloud-native, zero-Mac-dependency dev environments (`RRDPLAT-567`):** Every repository standardizes on
+  `.devcontainer/devcontainer.json` (from `templates/devcontainer-node.json` or `templates/devcontainer-terraform.json`),
+  `.github/workflows/copilot-setup-steps.yml`, and portable environment variables (`TMPDIR`, `PNPM_STORE_DIR`,
+  `BPS_SEALED_STORAGE_ROOT`, `BPS_OWNED_BUILD_TOOLCHAIN_PREFIXES`) with zero hardcoded Mac/Homebrew/volume paths.
+  `@pamirascent/code-governance` dual-publishes to GitHub Packages and public `registry.npmjs.org` via OIDC Trusted
+  Publishing once `vars.ENABLE_NPMJS_PUBLISH == 'true'` (`docs/cloud-agent-environments.md` in
+  `@pamirascent/code-governance`).
 
 ## Branching and releases (trunk-based)
 

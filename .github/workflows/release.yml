@@ -112,7 +112,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
       - name: Publish to GitHub Packages
-        run: npm publish "$RUNNER_TEMP"/package/*.tgz
+        run: npm publish "$RUNNER_TEMP"/package/*.tgz --registry https://npm.pkg.github.com
         env:
           NODE_AUTH_TOKEN: ${{ github.token }}
       # A private package cannot be installed by other organisations' CI (the 30 Nov 2026 release came out private
@@ -122,3 +122,28 @@ jobs:
           name=$(node -p 'require("./package.json").name.split("/")[1]')
           code=$(curl -s -o /dev/null -w '%{http_code}' "https://github.com/$GITHUB_REPOSITORY_OWNER/${GITHUB_REPOSITORY#*/}/pkgs/npm/$name")
           test "$code" = 200 || { echo "::error::$name is not public (page returned $code): set its visibility to Public in the package settings"; exit 1; }
+      - name: Publish to npmjs.org (OIDC Trusted Publishing)
+        if: ${{ vars.ENABLE_NPMJS_PUBLISH == 'true' }}
+        env:
+          NPM_CONFIG_USERCONFIG: /dev/null
+          NODE_AUTH_TOKEN: ""
+        run: |
+          set -euo pipefail
+          npm --version
+          npm publish "$RUNNER_TEMP"/package/*.tgz --registry https://registry.npmjs.org --access public --provenance
+          code="000"
+          for attempt in 1 2 3 4 5; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "https://registry.npmjs.org/@pamirascent%2Fcode-governance")
+            if [ "$code" = "200" ]; then
+              echo "Verified @pamirascent/code-governance is publicly reachable on registry.npmjs.org"
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "::error::@pamirascent/code-governance did not return 200 on registry.npmjs.org (last HTTP $code)"
+          exit 1
+      - name: Note npmjs.org Trusted Publishing status
+        if: ${{ vars.ENABLE_NPMJS_PUBLISH != 'true' }}
+        run: |
+          echo "npmjs.org OIDC publish skipped because vars.ENABLE_NPMJS_PUBLISH != 'true'."
+          echo "Complete the 3-step npmjs.org Trusted Publisher setup (@pamirascent -> pamirascent/code-governance -> release.yml) and set repository variable ENABLE_NPMJS_PUBLISH=true." >> "$GITHUB_STEP_SUMMARY"

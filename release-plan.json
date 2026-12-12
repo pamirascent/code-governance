@@ -1,6 +1,6 @@
 {
-  "version": "14.30.0",
-  "baseCommit": "130b56c97c8cf66fcb92a206fa7491c6d967e2e9",
+  "version": "14.31.0",
+  "baseCommit": "22f59ba03147ad4ffd48eed3eb2f8fcee84429b1",
   "classification": "routine",
-  "rationale": "RRDPLAT-538: export bps-no-bypass-hook CLI bin in package.json and document one-line invocation for sibling repos."
+  "rationale": "RRDPLAT-567 adds gated public npmjs.org OIDC Trusted Publishing to release.yml, adds Node and Terraform Dev Container templates, .devcontainer/devcontainer.json, and docs/cloud-agent-environments.md, updates buildproveship-rules owner rules, and removes hardcoded Mac-only paths from docs and templates."
 }
