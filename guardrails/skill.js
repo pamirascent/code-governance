@@ -2,13 +2,20 @@
 // skills/; every consumer repo keeps a byte-identical copy of its configured skills under skills/ plus a
 // .claude/skills loader stub, and names the two core skills in AGENTS.md and CLAUDE.md. `buildproveship-guardrails
 // sync` writes the copies; the `skill-drift` rule fails when one differs.
-import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
-import { existsSync } from "node:fs";
+import {
+  mkdir,
+  readdir,
+  readFile,
+  realpath,
+  rm,
+  writeFile,
+} from "node:fs/promises";
+import { existsSync, realpathSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse as parseYaml } from "yaml";
 
-const packageRoot = resolve(fileURLToPath(new URL("..", import.meta.url)));
+const packageRoot = realpathSync(fileURLToPath(new URL("..", import.meta.url)));
 const skillName = "buildproveship-code-quality";
 // The owner's design and product rules, the shared memory every agent loads (owner request, 29 Nov 2026).
 const rulesSkillName = "buildproveship-rules";
@@ -338,7 +345,15 @@ export async function syncSkill(root, options = {}) {
     ...(options.pack ? { pack: options.pack } : {}),
   });
   const expected = await expectedFiles(selectedSkills);
-  const isSelf = resolve(root) === packageRoot;
+  const canonicalRoot = existsSync(root) ? await realpath(root) : resolve(root);
+  const rootSkills = join(root, "skills");
+  const canonicalRootSkills = existsSync(rootSkills)
+    ? await realpath(rootSkills)
+    : "";
+  const canonicalPackageSkills = await realpath(join(packageRoot, "skills"));
+  const isSelf =
+    canonicalRoot === packageRoot ||
+    canonicalRootSkills === canonicalPackageSkills;
   if (!isSelf) {
     for (const name of selectedSkills)
       await rm(join(root, `skills/${name}`), { recursive: true, force: true });

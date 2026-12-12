@@ -6,11 +6,15 @@ import assert from "node:assert/strict";
 import {
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readdirSync,
   readFileSync,
+  rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -246,7 +250,7 @@ test("all 8 specialized agent skills enforce the 7 contract sections and shared 
   }
 });
 
-test("resolveSkillNames and syncSkill support opt-in packs, clean retired design aliases, and preserve self skills/", async () => {
+test("resolveSkillNames and syncSkill support opt-in packs, clean retired design aliases, and preserve self skills/", async (t) => {
   const agentNames = await resolveSkillNames({ pack: "agents" });
   assert.ok(agentNames.includes("buildproveship-code-quality"));
   assert.ok(agentNames.includes("buildproveship-rules"));
@@ -302,10 +306,19 @@ test("resolveSkillNames and syncSkill support opt-in packs, clean retired design
   );
   assert.equal(warnings.length, 1);
 
-  // Self-sync on code-governance must never delete canonical skills/.
+  // Self-sync on code-governance (directly or via symlink) must never delete canonical skills/.
   const selfWritten = await syncSkill(rootDir);
   assert.equal(
     selfWritten.some((p) => p.startsWith("skills/")),
+    false,
+  );
+  const linkBase = mkdtempSync(join(tmpdir(), "skills-self-link-"));
+  t.after(() => rmSync(linkBase, { recursive: true, force: true }));
+  const linkRoot = join(linkBase, "code-governance-link");
+  symlinkSync(rootDir, linkRoot);
+  const linkWritten = await syncSkill(linkRoot);
+  assert.equal(
+    linkWritten.some((p) => p.startsWith("skills/")),
     false,
   );
   assert.equal(existsSync(join(skillsRoot, "catalog.json")), true);
