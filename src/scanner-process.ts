@@ -1,12 +1,17 @@
 import { spawn } from "node:child_process";
 import { isAbsolute } from "node:path";
 
+export const maxStreamPages = 32;
+
 export interface ProcessRequest {
   executable: string;
   args: readonly string[];
   cwd: string;
   timeoutMs: number;
   outputLimit: number;
+  /** Explicit opt-in for paged parsers. Buffered scans always get one page. */
+  streamPages?: number;
+  consume?: (chunk: Buffer) => void;
   /** Optional caller cancellation: stops the whole supervised group. */
   signal?: AbortSignal;
   /** Opt in to a fixed system PATH (`/usr/bin:/bin`) for engines that spawn base tools. */
@@ -61,6 +66,14 @@ tool.on('exit', (code) => finish(code === null ? {state:'failed'} : {state:'exit
 export async function runScannerProcess(
   request: ProcessRequest,
 ): Promise<ProcessOutcome> {
+  const pages = request.streamPages ?? 1;
+  if (
+    !Number.isSafeInteger(pages) ||
+    pages < 1 ||
+    pages > maxStreamPages ||
+    (pages > 1 && !request.consume)
+  )
+    return { state: "failed" };
   if (process.platform !== "linux") return { state: "unsupported" };
   if (
     !isAbsolute(request.executable) ||
@@ -115,6 +128,7 @@ export async function runScannerProcess(
     );
     let result: ProcessOutcome | undefined;
     let size = 0;
+    let stderrBytes = 0;
     let oversized = false;
     let cancelled = false;
     let settled = false;
@@ -166,11 +180,26 @@ export async function runScannerProcess(
         result = { state: message.state };
     });
     const receive = (chunk: Buffer, stdout: boolean) => {
+      if (oversized) return;
       size += chunk.length;
-      if (size > request.outputLimit) {
-        if (!oversized && child.connected) child.send("stop", () => undefined);
-        oversized = true;
-      } else if (stdout && !oversized) chunks.push(chunk);
+      if (!stdout) stderrBytes += chunk.length;
+      // Count every byte before parsing it, including blank records and discarded stderr.
+      if (
+        size <= request.outputLimit * pages &&
+        stderrBytes <= request.outputLimit
+      ) {
+        try {
+          if (stdout) {
+            if (request.consume) request.consume(chunk);
+            else chunks.push(chunk);
+          }
+          return;
+        } catch {
+          // A rejected chunk terminates the same process group as an over-budget scan.
+        }
+      }
+      oversized = true;
+      if (child.connected) child.send("stop", () => undefined);
     };
     child.stdout?.on("data", (chunk: Buffer) => {
       receive(chunk, true);

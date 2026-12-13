@@ -303,6 +303,18 @@ await test("base selection: pushes need a base ref; pull requests use their even
   assert.equal(pr.baseSource, "pull-request-base");
   assert.equal(pr.baseSha, base);
   assert.equal(measure(pr, "duplication.lines").state, "known");
+  const explicit = await computeNewCode({
+    ...base0,
+    mergeBase: true,
+    env: { GITHUB_EVENT_NAME: "pull_request", GITHUB_EVENT_PATH: "event.json" },
+    readEvent: () =>
+      Promise.resolve(
+        JSON.stringify({ pull_request: { base: { sha: head } } }),
+      ),
+  });
+  assert.equal(explicit.baseSource, "base-ref");
+  assert.equal(explicit.baseSha, base);
+  assert.ok(explicit.changedFiles?.length);
   const noEventBase = await computeNewCode({
     ...base0,
     env: { GITHUB_EVENT_NAME: "pull_request" },

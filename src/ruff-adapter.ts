@@ -1,5 +1,6 @@
+import type { StreamResult } from "./scanner-pages.js";
+import { ruffStream } from "./ruff-stream.js";
 import {
-  type AdapterEnvelope,
   type AdapterFinding,
   type EnvelopeReason,
   type EnvelopeScope,
@@ -154,11 +155,22 @@ export function runRuffScan(request: {
   files: Readonly<Record<string, string>>;
   timeoutMs?: number;
   signal?: AbortSignal;
-}): Promise<AdapterEnvelope> {
-  return runAdapter(createRuffAdapter(request.executable), {
-    scope: request.scope,
-    files: request.files,
-    timeoutMs: request.timeoutMs,
-    signal: request.signal,
-  });
+}): Promise<StreamResult> {
+  const adapter = createRuffAdapter(request.executable);
+  return runAdapter(
+    {
+      ...adapter,
+      fixedArgs: adapter.fixedArgs.map((arg) =>
+        arg === "json" ? "json-lines" : arg,
+      ),
+      stream: (root) =>
+        ruffStream((line) => parseRuffReport("[" + line + "]", root)),
+    },
+    {
+      scope: request.scope,
+      files: request.files,
+      timeoutMs: request.timeoutMs,
+      signal: request.signal,
+    },
+  );
 }

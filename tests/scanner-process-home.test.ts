@@ -57,3 +57,31 @@ await test("the tflint adapter opts in to a private HOME", () => {
   } as unknown as Parameters<typeof tflintAdapter>[0]);
   assert.equal(adapter.privateHome, true);
 });
+
+await test(
+  "streamed stdout is bounded before delivery, even for discarded bytes",
+  { skip: !linux },
+  async () => {
+    for (const [streamPages, bytes, expected] of [
+      [1, 1025, "output-limit"],
+      [2, 2048, "exited"],
+      [2, 2049, "output-limit"],
+    ] as const) {
+      let received = 0;
+      const outcome = await runScannerProcess({
+        ...base,
+        streamPages,
+        args: [
+          "-e",
+          "process.stdout.write(Buffer.alloc(" + String(bytes) + ",32))",
+        ],
+        consume: (chunk) => {
+          received += chunk.length;
+        },
+      });
+      assert.equal(outcome.state, expected);
+      assert.ok(received <= base.outputLimit * streamPages);
+      if (expected === "exited") assert.equal(received, bytes);
+    }
+  },
+);

@@ -12,6 +12,7 @@ interface ManifestEngine {
   exceptedCount: number;
   /** Artifact-relative path of the engine envelope, or null if none was written. */
   envelope: string | null;
+  pageIndex?: string;
 }
 
 /** `manifest.json` at the root of the `code-quality-results` artifact. */
@@ -266,7 +267,9 @@ function assemble(identity: Identity, input: ManifestInput): QualityManifest {
       reason: r.reason ? stripControl(r.reason).slice(0, reasonLimit) : null,
       findingCount: r.findings.length,
       exceptedCount: r.excepted ?? 0,
-      envelope: input.envelopeFiles.get(r.engine) ?? null,
+      ...(input.envelopeFiles.get(r.engine)?.endsWith(".pages.json")
+        ? { envelope: null, pageIndex: input.envelopeFiles.get(r.engine) }
+        : { envelope: input.envelopeFiles.get(r.engine) ?? null }),
     })),
     measures: input.measures
       ? input.measures.map((m) => ({

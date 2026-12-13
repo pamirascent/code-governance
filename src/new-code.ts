@@ -33,6 +33,7 @@ export interface NewCodeOutcome {
   headSha: string;
   /** Always `coverage.lines`, `coverage.branches` and `duplication.lines`. */
   measures: Measure[];
+  changedFiles?: readonly ChangedFile[];
 }
 
 /** The pull request's base SHA from the Actions event payload, or null. */
@@ -101,11 +102,13 @@ export function parseChangedLines(diff: string): ChangedFile[] {
     cur = null;
     renameFrom = undefined;
   };
+  let inHunk = false;
   for (const line of diff.split("\n")) {
     if (line.startsWith("diff --git ")) {
+      inHunk = false;
       finish();
       cur = { path: "", status: "modified", lines: [] };
-    } else if (!cur) continue;
+    } else if (!cur || (inHunk && !line.startsWith("@@ "))) continue;
     else if (line.startsWith("new file mode")) cur.status = "added";
     else if (line.startsWith("deleted file mode")) cur.status = "deleted";
     else if (line.startsWith("rename from ")) {
@@ -122,6 +125,7 @@ export function parseChangedLines(diff: string): ChangedFile[] {
       const next = line.slice(4);
       if (next !== "/dev/null") cur.path = unquoted(next.replace(/^b\//, ""));
     } else if (line.startsWith("@@ ")) {
+      inHunk = true;
       const m = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/.exec(line);
       if (!m) throw new Error("unreadable hunk header");
       const start = Number(m[1]);
@@ -329,18 +333,24 @@ export async function computeNewCode(input: {
   env: Readonly<Record<string, string | undefined>>;
   readEvent: (path: string) => Promise<string>;
   baseRef?: string;
+  mergeBase?: boolean;
   tracked: readonly string[];
   coverageReport?: string;
   jscpd?: EngineResult;
 }): Promise<NewCodeOutcome> {
-  const pr = await pullRequestBaseSha(input.env, input.readEvent);
+  // Explicit --base selects the merge base even on a pull request.
+  // The existing --base-ref option remains a fallback for non-PR runs.
+  const pr =
+    input.mergeBase && input.baseRef
+      ? undefined
+      : await pullRequestBaseSha(input.env, input.readEvent);
   const baseSource: BaseSource =
     pr !== undefined
       ? "pull-request-base"
       : input.baseRef
         ? "base-ref"
         : "none";
-  const baseSha =
+  let baseSha =
     pr !== undefined
       ? pr === null
         ? null
@@ -348,6 +358,17 @@ export async function computeNewCode(input: {
       : input.baseRef
         ? await resolveCommit(input.git, input.repo, input.baseRef)
         : null;
+  if (input.mergeBase && baseSha && isCommit(input.headSha)) {
+    const common = await exec(input.git, [
+      "-C",
+      input.repo,
+      "merge-base",
+      baseSha,
+      input.headSha,
+    ]).catch(() => null);
+    baseSha = common?.stdout.trim() ?? null;
+    if (baseSha && !sha.test(baseSha)) baseSha = null;
+  }
   const coverage = coverageFromReport(input.coverageReport, input);
   const outcome = (measures: Measure[]): NewCodeOutcome => ({
     baseSource,
@@ -379,13 +400,16 @@ export async function computeNewCode(input: {
     headSha: input.headSha,
     changed: diff.files,
   });
-  return outcome(
-    newCodeMeasures({
-      referenceCommitSha: baseSha,
-      headCommitSha: input.headSha,
-      diff,
-      ...(coverage ? { coverage } : {}),
-      duplication,
-    }),
-  );
+  return {
+    ...outcome(
+      newCodeMeasures({
+        referenceCommitSha: baseSha,
+        headCommitSha: input.headSha,
+        diff,
+        ...(coverage ? { coverage } : {}),
+        duplication,
+      }),
+    ),
+    changedFiles: diff.files,
+  };
 }

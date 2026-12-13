@@ -73,6 +73,8 @@
               "readme-dated-history",
               "old-brand",
               "local-ui-component",
+              "release-approval-copy",
+              "data-resilience",
               "literal-colour",
               "tracked-ds-store",
               "tracked-build-output",
@@ -124,7 +126,7 @@
       }
     },
     "designSystem": {
-      "description": "Opt-in design-system bypass check (design-lint rule 10). Files matching these globs must use @buildproveship/ui-web components and @buildproveship/tokens variables: a local component with a ui-web name (local-ui-component) or a literal colour (literal-colour) fails.",
+      "description": "Opt-in design-system, release copy and collection proposal checks. Files matching these globs must use @buildproveship/ui-web components and @buildproveship/tokens variables: a local component with a ui-web name (local-ui-component) or a literal colour (literal-colour) fails.",
       "type": "object",
       "additionalProperties": false,
       "required": ["paths"],

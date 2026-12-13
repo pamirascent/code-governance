@@ -1,3 +1,5 @@
+import { writeEnvelopes } from "./scanner-pages.js";
+import { changedFindings } from "./pr-findings.js";
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { execFile } from "node:child_process";
@@ -363,9 +365,6 @@ async function run(args: string[]): Promise<number> {
   if (failOnOption !== undefined && isSeverity(failOnOption))
     gate = { ...gate, newIssues: { failOnSeverity: failOnOption } };
   const languages = detectLanguages(repoTrackedPaths);
-  // New-code measures: base from the PR event (pull requests) or --base-ref,
-  // read from local git only. The scan never runs tests; coverage is a
-  // caller-supplied report.
   const coveragePath = option(args, "coverage");
   let coverageReport: string | undefined;
   if (coveragePath) {
@@ -376,21 +375,39 @@ async function run(args: string[]): Promise<number> {
       return 2;
     }
   }
-  const newCode = await computeNewCode({
+  const base = option(args, "base");
+  if (
+    args.includes("--base") &&
+    (!base ||
+      base.startsWith("-") ||
+      baselinePath !== undefined ||
+      args.includes("--base-ref"))
+  )
+    return 2;
+  const { changedFiles, ...newCode } = await computeNewCode({
     git: gitExecutable,
     repo,
     headSha: commitSha,
     env: process.env,
     readEvent: (path) => readFile(path, "utf8"),
-    baseRef: option(args, "base-ref"),
+    mergeBase: Boolean(base),
+    baseRef: base ?? option(args, "base-ref"),
     tracked: repoTrackedPaths,
     ...(coverageReport === undefined ? {} : { coverageReport }),
     jscpd: results.find((r) => r.engine === "jscpd"),
   });
-  const decision = decideWithGate(results, {
+  const scoped =
+    base && changedFiles
+      ? changedFindings(results, changedFiles, gate.newIssues.failOnSeverity)
+      : undefined;
+  if (base && !scoped) {
+    process.stderr.write("Cannot compute changed lines for --base\n");
+    return 2;
+  }
+  const decision = decideWithGate(scoped?.scoped ?? results, {
     enforce,
     gate,
-    baseline,
+    baseline: scoped ? null : baseline,
     measures: gateMeasuresFrom(newCode.measures),
   });
   const summary = renderSummary({
@@ -403,6 +420,14 @@ async function run(args: string[]): Promise<number> {
     newCode,
   });
   await mkdir(join(out, "envelopes"), { recursive: true });
+  if (scoped)
+    await writeFile(
+      join(out, "annotations.json"),
+      JSON.stringify({
+        annotations: scoped.annotations,
+        unchangedCount: scoped.unchangedCount,
+      }),
+    );
   await writeFile(
     join(out, "report.json"),
     JSON.stringify(
@@ -419,23 +444,12 @@ async function run(args: string[]): Promise<number> {
       2,
     ),
   );
-  const envelopeFiles = new Map<string, string>();
-  for (const r of results)
-    if (r.envelope) {
-      envelopeFiles.set(r.engine, `envelopes/${r.engine}.json`);
-      await writeFile(
-        join(out, envelopeFiles.get(r.engine) ?? ""),
-        JSON.stringify(r.envelope, null, 2),
-      );
-    }
+  const envelopeFiles = await writeEnvelopes(out, results);
   await writeFile(join(out, "summary.md"), summary);
   if (process.env.GITHUB_STEP_SUMMARY)
     await appendFile(process.env.GITHUB_STEP_SUMMARY, summary + "\n");
   process.stdout.write(summary + "\n");
-  // The portal contract: required on GitHub Actions, where the identity comes
-  // from, and in local mode, where it comes from validated flags. A manual
-  // workflow_dispatch run has no identity the portal can trust: it writes no
-  // manifest and its result is the gate decision alone.
+  // Manual dispatch lacks a trusted portal identity.
   const actions = !local.flags && process.env.GITHUB_ACTIONS === "true";
   if (actions && !manifestApplies(process.env))
     process.stderr.write(
