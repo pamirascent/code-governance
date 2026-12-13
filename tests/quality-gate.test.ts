@@ -93,7 +93,7 @@ await test("high findings fail in enforce mode and only report in advisory mode"
   });
   assert.equal(enforce.exitCode, 1);
   assert.match(enforce.reasons.join(), /new finding\(s\) at or above high/);
-  assert.equal(enforce.gate.name, "releaseready-default");
+  assert.equal(enforce.gate.name, "buildproveship-default");
   const advisory = decideWithGate(results, {
     enforce: false,
     gate: await gate(),

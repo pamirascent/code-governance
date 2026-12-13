@@ -44,9 +44,6 @@
   "dotenv.js": {
     "environment": 2
   },
-  "gates/default.json": {
-    "retired-reference": 1
-  },
   "guardrails/cli.js": {
     "console": 3
   },

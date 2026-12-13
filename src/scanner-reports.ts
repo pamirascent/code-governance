@@ -169,6 +169,7 @@ function parse(input: ReportInput): ParsedOutput | undefined {
   }
   const root: unknown = JSON.parse(raw);
   if (!isRecord(root)) return invalid();
+  if (engine === "semgrep") verifySast(root, input.rulesetVersion);
   if (root.runs !== undefined) {
     if (
       !Array.isArray(root.runs) ||
@@ -198,7 +199,6 @@ function parse(input: ReportInput): ParsedOutput | undefined {
     }
   }
   if (engine === "semgrep") {
-    verifySast(root, input.rulesetVersion);
     return root.runs
       ? parseSarif(engine, raw, pathRoot)
       : parseSemgrepReport(raw);

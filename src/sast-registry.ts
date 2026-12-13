@@ -56,12 +56,20 @@ export function verifySast(root: unknown, bundle: string | undefined) {
     )
       throw new Error(legalDenial);
   }
-  if (Array.isArray(root.runs)) {
+  if (Object.hasOwn(root, "runs")) {
+    if (
+      !Array.isArray(root.runs) ||
+      !root.runs.length ||
+      Object.hasOwn(root, "results") ||
+      root.version !== "2.1.0"
+    )
+      throw new Error(legalDenial);
     for (const run of root.runs as unknown[]) {
       if (
         !isRecord(run) ||
         !isRecord(run.tool) ||
         !isRecord(run.tool.driver) ||
+        run.tool.extensions !== undefined ||
         !Array.isArray(run.results)
       )
         throw new Error(legalDenial);
@@ -72,15 +80,32 @@ export function verifySast(root: unknown, bundle: string | undefined) {
         (driver.semanticVersion ?? driver.version) !== sastBundle.engine.version
       )
         throw new Error(legalDenial);
-      if (driver.rules !== undefined && !Array.isArray(driver.rules))
+      if (
+        !Array.isArray(driver.rules) ||
+        driver.rules.length !== rules.size ||
+        (driver.version !== undefined &&
+          driver.version !== sastBundle.engine.version)
+      )
         throw new Error(legalDenial);
-      for (const r of (driver.rules ?? []) as unknown[]) {
+      const ids = new Set<unknown>();
+      for (const r of driver.rules as unknown[]) {
         if (!isRecord(r)) throw new Error(legalDenial);
         check(r.id, r.properties);
+        ids.add(r.id);
       }
+      if (ids.size !== rules.size) throw new Error(legalDenial);
+      const ordered = [...ids];
       for (const r of run.results as unknown[]) {
         if (!isRecord(r)) throw new Error(legalDenial);
         check(r.ruleId, r.properties);
+        if (
+          r.rule !== undefined ||
+          (r.ruleIndex !== undefined &&
+            (typeof r.ruleIndex !== "number" ||
+              !Number.isInteger(r.ruleIndex) ||
+              ordered[r.ruleIndex] !== r.ruleId))
+        )
+          throw new Error(legalDenial);
       }
     }
     return;

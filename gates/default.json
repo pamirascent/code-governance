@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "name": "releaseready-default",
+  "name": "buildproveship-default",
   "version": "1.1.0",
   "basis": "Industry-standard 'Sonar way' new-code gate",
   "newIssues": { "failOnSeverity": "high" },

@@ -24,6 +24,7 @@ import {
 } from "../src/approved-scanners.js";
 import { aggregateFindings, compareRuns } from "../src/unified-findings.js";
 import { parseGitleaksReport } from "../src/gitleaks-adapter.js";
+import { pinnedRules } from "../src/sast-registry.js";
 import { semgrepRefusal } from "../src/semgrep-adapter.js";
 import { readPages } from "../src/scanner-pages.js";
 const scope = {
@@ -106,11 +107,12 @@ await test("BPSCQ-2 pinned internal rules only, with separate engine and bundle 
     ) as { rules: { id: string }[] }
   ).rules[0];
   const version = sastBundle.engine.version;
-  const report = input(
-    "semgrep",
-    version,
-    sarif("Semgrep", version, "a.js", id),
-  );
+  const log = sarif("Semgrep", version, "a.js", id);
+  const run = log.runs[0];
+  const rules = [...pinnedRules().keys()].map((id) => ({ id }));
+  const driver = { ...run.tool.driver, rules };
+  const approved = { ...run, tool: { driver } };
+  const report = input("semgrep", version, { ...log, runs: [approved] });
   assert.throws(() => importScannerReport(report), denied);
   assert.equal(
     semgrepRefusal({
@@ -126,6 +128,41 @@ await test("BPSCQ-2 pinned internal rules only, with separate engine and bundle 
   );
   report.audience = "internal";
   assert.equal(first(importScannerReport(report)).ruleId, id);
+  const reject = (data: unknown) => {
+    assert.throws(
+      () => importScannerReport({ ...report, raw: JSON.stringify(data) }),
+      denied,
+    );
+  };
+  for (const bad of [
+    { ...driver, rules: undefined },
+    { ...driver, rules: rules.slice(1) },
+    { ...driver, rules: rules.map(() => rules[0]) },
+    { ...driver, name: "Other" },
+    { ...driver, rules: [{ id: "other" }, ...rules.slice(1)] },
+  ])
+    reject({ ...log, runs: [approved, { ...run, tool: { driver: bad } }] });
+  reject({
+    ...log,
+    runs: [
+      approved,
+      { ...approved, results: [{ ...run.results[0], ruleId: "unknown" }] },
+    ],
+  });
+  reject({ ...log, runs: [approved], results: [] });
+  reject({ ...log, runs: [] });
+  assert.equal(
+    first(
+      importScannerReport({
+        ...report,
+        raw: JSON.stringify({
+          ...log,
+          runs: [approved, { ...approved, results: [] }],
+        }),
+      }),
+    ).ruleId,
+    id,
+  );
   const item = {
     check_id: id,
     path: "a.js",

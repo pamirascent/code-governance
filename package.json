@@ -1,6 +1,6 @@
 {
   "name": "@pamirascent/code-governance",
-  "version": "14.34.0",
+  "version": "14.35.0",
   "description": "Shared ESLint flat config, Prettier config, strict tsconfig base, Renovate preset, buildproveship-guardrails, buildproveship-hooks, reusable quality-scan workflow, Semgrep rules, scanner pins, and TypeScript quality scanner engine/CLI for BuildProveShip repos.",
   "license": "Apache-2.0",
   "type": "module",
@@ -179,6 +179,22 @@
     "./unified-findings": {
       "types": "./dist/src/unified-findings.d.ts",
       "default": "./dist/src/unified-findings.js"
+    },
+    "./language-adapters": {
+      "types": "./dist/src/language-adapters.d.ts",
+      "default": "./dist/src/language-adapters.js"
+    },
+    "./pr-review": {
+      "types": "./dist/src/pr-review.d.ts",
+      "default": "./dist/src/pr-review.js"
+    },
+    "./scm-adapters": {
+      "types": "./dist/src/scm-adapters.d.ts",
+      "default": "./dist/src/scm-adapters.js"
+    },
+    "./reuse-analysis": {
+      "types": "./dist/src/reuse-analysis.d.ts",
+      "default": "./dist/src/reuse-analysis.js"
     }
   },
   "prettier": "./prettier.js",
@@ -193,7 +209,7 @@
     "format:check": "prettier --check .",
     "typecheck": "pnpm run build && tsc -p tsconfig.check.json",
     "test": "pnpm run build && node --test --test-concurrency=4 test/*.test.js dist/tests/*.test.js",
-    "renovate:check": "pnpm --package=renovate@44.251.0 dlx sh -c 'renovate-config-validator --strict default.json renovate.json && pnpm run --silent renovate:policy -- --renovate-bin \"$(command -v renovate)\"'",
+    "renovate:check": "pnpm --package=renovate@44.251.0 dlx sh -c 'renovate-config-validator --strict default.json renovate.json && pnpm run --silent renovate:policy --renovate-bin \"$(dirname \"$(command -v renovate)\")/../renovate/dist/renovate.js\"'",
     "renovate:policy": "node scripts/check-renovate-policy.js",
     "check": "pnpm run format:check && pnpm run typecheck && pnpm run lint && node --test --test-concurrency=4 test/*.test.js dist/tests/*.test.js && pnpm run check:guardrails && pnpm run check:workflow-cost && pnpm run check:metadata",
     "check:guardrails": "node guardrails/cli.js",
@@ -217,9 +233,20 @@
     }
   },
   "dependencies": {
+    "@ast-grep/lang-bash": "^0.0.8",
+    "@ast-grep/lang-csharp": "^0.0.6",
+    "@ast-grep/lang-dart": "^0.0.7",
+    "@ast-grep/lang-go": "^0.0.6",
+    "@ast-grep/lang-java": "^0.0.7",
+    "@ast-grep/lang-kotlin": "^0.0.7",
+    "@ast-grep/lang-python": "^0.0.6",
+    "@ast-grep/lang-rust": "^0.0.7",
+    "@ast-grep/lang-swift": "^0.0.8",
+    "@ast-grep/napi": "^0.51.3",
     "@eslint-community/eslint-plugin-eslint-comments": "4.8.1",
     "@eslint-react/eslint-plugin": "5.30.4",
     "@eslint/js": "10.0.1",
+    "@google/genai": "^3.9.0",
     "@typescript-eslint/eslint-plugin": "8.73.0",
     "@typescript-eslint/parser": "8.73.0",
     "ajv": "8.20.0",
@@ -257,6 +284,7 @@
     "typescript": "5.9.3"
   },
   "bin": {
+    "bps-quality-scan": "./dist/src/quality-scan-cli.js",
     "bps-no-bypass-hook": "./hooks/no-bypass.js",
     "buildproveship-guardrails": "./guardrails/cli.js",
     "buildproveship-hooks": "./hooks/cli.js",

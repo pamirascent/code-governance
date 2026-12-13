@@ -1,0 +1,19 @@
+trigger: none
+pool:
+  vmImage: ubuntu-latest
+steps:
+  - checkout: self
+    fetchDepth: 0
+  - task: UseNode@1
+    inputs:
+      version: "24.x"
+  - bash: |
+      set -eu
+      git checkout --detach "${SYSTEM_PULLREQUEST_SOURCECOMMITID:?}"
+      npm ci --ignore-scripts
+      ./node_modules/.bin/bps-quality-scan run --scanners eslint --base "refs/remotes/origin/${SYSTEM_PULLREQUEST_TARGETBRANCH#refs/heads/}" --enforce true
+      node -e 'const r=require("./quality-scan/report.json"); if (!r.engines.some(e=>e.engine==="eslint" && e.status==="completed")) process.exit(1)'
+    condition: eq(variables['Build.Reason'], 'PullRequest')
+  - publish: quality-scan
+    artifact: quality
+    condition: and(always(), eq(variables['Build.Reason'], 'PullRequest'))
