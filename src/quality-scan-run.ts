@@ -102,13 +102,6 @@ export function scopeFromEnvironment(
   return scope;
 }
 
-/** Repository flags identify evidence but cannot authorize internal tools. */
-export function workflowAudience(env: Record<string, string | undefined>) {
-  return env.GITHUB_ACTIONS === "true" &&
-    env.GITHUB_REPOSITORY_OWNER === "pamirascent"
-    ? "internal"
-    : "customer";
-}
 /** Run every selected engine against the checked-out commit. Never throws. */
 export async function runEngines(options: RunOptions): Promise<EngineResult[]> {
   const paths = await trackedPaths(options.repo);
@@ -124,11 +117,7 @@ export async function runEngines(options: RunOptions): Promise<EngineResult[]> {
       out.set(engine, skipped(engine, "not-applicable", a.reason ?? "n/a"));
       return false;
     }
-    if (
-      options.audience !== "internal" &&
-      engine !== "spotbugs" &&
-      !customerEngineAllowed(engine)
-    ) {
+    if (options.audience !== "internal" && !customerEngineAllowed(engine)) {
       out.set(engine, failed(engine, legalDenial));
       return false;
     }

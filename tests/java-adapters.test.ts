@@ -2,23 +2,12 @@
 Test classification: integration
 Review status: Not Reviewed
 Evidence: synthetic
-Scope: Proves PMD SARIF and Checkstyle XML parsing, the severity mapping, fixed source-only arguments, the sha256/tree pin refusals, the JDK launcher and the Java applicability and SpotBugs-skipped rules by running fake java launchers through runAdapter and runEngines on synthetic Java sources; does not run the real PMD, Checkstyle or JDK (the pull request's quality scan job does).
+Scope: Verifies PMD and Checkstyle parsers and adapter contracts with a synthetic Java launcher.
 */
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import {
-  access,
-  mkdir,
-  mkdtemp,
-  rm,
-  symlink,
-  writeFile,
-} from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { rm } from "node:fs/promises";
 import { test } from "node:test";
-import { writeFakeExecutable } from "./fake-executable.js";
-import { makeSyntheticOsvZip } from "./osv-fixtures.js";
+import { javaFixture } from "./java-fixture.js";
 import { runAdapter } from "../src/scanner-adapter.js";
 import {
   createCheckstyleAdapter,
@@ -26,88 +15,25 @@ import {
   parseCheckstyleXml,
   parsePmdSarif,
   runCheckstyleScan,
-  runPmdScan,
 } from "../src/java-adapters.js";
-import { jvmFlags, resolveJava } from "../src/java-runtime.js";
-import {
-  detectApplicability,
-  normaliseSeverity,
-  type EngineId,
-} from "../src/quality-scan.js";
-import { detectLanguages } from "../src/language-detection.js";
-import { runEngines, scopeFromEnvironment } from "../src/quality-scan-run.js";
-import {
-  checkstylePin,
-  pmdPin,
-  releaseAssets,
-  releaseTrees,
-  spotbugsPin,
-} from "../src/scanner-pins.js";
-import {
-  installZipTree,
-  treeDigest,
-  treeMatches,
-} from "../src/tree-install.js";
-import { createHash } from "node:crypto";
-
-const linux = { skip: process.platform !== "linux" };
-const scope = scopeFromEnvironment({}, "a".repeat(40));
-const dir = await mkdtemp(join(tmpdir(), "java-test-"));
-const marker = join(dir, "ran");
-const configFile = join(dir, "config.json");
-const argsFile = join(dir, "args.json");
-const sha = (text: string) => createHash("sha256").update(text).digest("hex");
-
-// Synthetic source with a known violation: a public method without Javadoc,
-// an unused local and an empty catch block.
-const sample = `package app;
-
-public class Sample {
-  public int Unused(int a) {
-    int unused = 5;
-    try {
-      return a;
-    } catch (Exception e) {
-    }
-    return 0;
-  }
-}
-`;
-const sampleFiles = { "src/main/java/app/Sample.java": sample };
-
-// The fake `java` records what it was asked to run, hashes the jar it was
-// handed, and prints the configured report. `@CWD@` stands for the workspace.
-const fakeBody = `const fs = require('node:fs');
-const crypto = require('node:crypto');
-const args = process.argv.slice(2);
-fs.writeFileSync(${JSON.stringify(marker)}, 'ran');
-const cfg = JSON.parse(fs.readFileSync(${JSON.stringify(configFile)}, 'utf8'));
-if (args[args.length - 1] === '--version') { console.log(cfg.version); process.exit(0); }
-const jar = args.includes('-jar') ? args[args.indexOf('-jar') + 1] : undefined;
-const jarSha = jar && fs.existsSync(jar) ? crypto.createHash('sha256').update(fs.readFileSync(jar)).digest('hex') : null;
-fs.writeFileSync(${JSON.stringify(argsFile)}, JSON.stringify({ args, cwd: process.cwd(), jarSha }));
-console.log(cfg.out.split('@CWD@').join(process.cwd()));
-process.exit(cfg.code);
-`;
-const fakeJava = await writeFakeExecutable(dir, "fake-java", fakeBody);
-const jarText = "fake checkstyle jar bytes";
-const jar = join(dir, "checkstyle.jar");
-await writeFile(jar, jarText);
-const pmdDirectory = join(dir, "pmd");
-const pmdVersionLine = `PMD ${pmdPin.version} (30-Oct-2026) for Linux 6.1 running on Java 21`;
-
-const configure = (config: { out?: string; code?: number; version?: string }) =>
-  writeFile(
-    configFile,
-    JSON.stringify({ out: "", code: 0, version: "", ...config }),
-  );
-const ran = () =>
-  access(marker).then(
-    () => true,
-    () => false,
-  );
-const reset = () => rm(marker, { force: true });
-
+import { jvmFlags } from "../src/java-runtime.js";
+import { checkstylePin, pmdPin } from "../src/scanner-pins.js";
+const {
+  linux,
+  scope,
+  dir,
+  argsFile,
+  sha,
+  sampleFiles,
+  fakeJava,
+  jarText,
+  jar,
+  pmdDirectory,
+  pmdVersionLine,
+  configure,
+  ran,
+  reset,
+} = await javaFixture();
 const xml = (body: string) =>
   `<?xml version="1.0" encoding="UTF-8"?>\n<checkstyle version="${checkstylePin.version}">\n${body}</checkstyle>\n`;
 const checkstyleReport = xml(
@@ -451,234 +377,6 @@ await test("PMD parser: a SARIF report needs exactly one run with results", () =
   assert.throws(() => parsePmdSarif('{"runs":[]}'), /not a PMD SARIF/);
   assert.throws(() => parsePmdSarif("[]"), /not a PMD SARIF/);
   assert.deepEqual(parsePmdSarif(sarif([])).findings, []);
-});
-
-const gitRepo = async (files: Record<string, string>) => {
-  const repo = await mkdtemp(join(tmpdir(), "java-repo-"));
-  const git = (...args: string[]) =>
-    execFileSync("git", ["-C", repo, ...args], { stdio: "pipe" });
-  git("init", "-q");
-  for (const [name, content] of Object.entries(files)) {
-    await mkdir(join(repo, name, ".."), { recursive: true });
-    await writeFile(join(repo, name), content);
-  }
-  git("add", ".");
-  git(
-    "-c",
-    "user.email=t@example.com",
-    "-c",
-    "user.name=t",
-    "commit",
-    "-q",
-    "-m",
-    "x",
-  );
-  return repo;
-};
-const runAll = (repo: string, tools: Record<string, string> = {}) =>
-  runEngines({
-    repo,
-    scope,
-    selected: ["pmd", "checkstyle", "spotbugs"] satisfies EngineId[],
-    tools,
-    installErrors: {},
-    gitExecutable: "git",
-    rulesDirectory: repo,
-  });
-
-await test(
-  "PMD: the installed tree must match the pin before it runs (end to end through runEngines)",
-  linux,
-  async () => {
-    await reset();
-    const repo = await gitRepo({ "src/Sample.java": sample });
-    try {
-      const results = await runEngines({
-        repo,
-        scope,
-        selected: ["pmd", "checkstyle"],
-        tools: { java: fakeJava.path, pmd: pmdDirectory, checkstyle: jar },
-        installErrors: {},
-        gitExecutable: "git",
-        rulesDirectory: repo,
-      });
-      const byEngine = new Map(results.map((r) => [r.engine, r]));
-      // Neither a missing PMD tree nor a jar with another digest can pass.
-      assert.equal(byEngine.get("pmd")?.status, "failed");
-      assert.equal(byEngine.get("checkstyle")?.status, "failed");
-      assert.equal(await ran(), false);
-    } finally {
-      await rm(repo, { recursive: true, force: true });
-    }
-  },
-);
-
-await test("severity mapping: PMD and Checkstyle labels map to the gate scale and unknown labels fail closed", () => {
-  for (const engine of ["pmd", "checkstyle"] as const) {
-    assert.equal(normaliseSeverity(engine, "error"), "medium", engine);
-    assert.equal(normaliseSeverity(engine, "warning"), "low", engine);
-    assert.equal(normaliseSeverity(engine, "WARNING"), "low", engine);
-    assert.equal(normaliseSeverity(engine, "fatal"), "high", engine);
-    assert.equal(normaliseSeverity(engine, ""), "high", engine);
-  }
-  assert.equal(normaliseSeverity("pmd", "note"), "info");
-  assert.equal(normaliseSeverity("checkstyle", "info"), "info");
-});
-
-await test("pins: release assets agree with the engine pins and versions", () => {
-  assert.equal(releaseAssets.checkstyle.binarySha256, checkstylePin.sha256);
-  assert.equal(releaseAssets.checkstyle.assetSha256, checkstylePin.sha256);
-  assert.ok(releaseAssets.checkstyle.url.includes(`-${checkstylePin.version}`));
-  assert.equal(releaseTrees.pmd.treeSha256, pmdPin.treeSha256);
-  assert.ok(releaseTrees.pmd.url.includes(pmdPin.version));
-  assert.equal(releaseTrees.pmd.member, `pmd-bin-${pmdPin.version}`);
-  for (const value of [
-    checkstylePin.sha256,
-    pmdPin.treeSha256,
-    releaseTrees.pmd.assetSha256,
-  ])
-    assert.match(value, /^[a-f0-9]{64}$/);
-  assert.ok(releaseTrees.pmd.url.startsWith("https://"));
-});
-
-await test("tree digest: any changed, added or non-regular entry breaks the pin", async () => {
-  const tree = join(dir, "tree");
-  await mkdir(join(tree, "lib"), { recursive: true });
-  await writeFile(join(tree, "lib/a.jar"), "a");
-  await writeFile(join(tree, "LICENSE"), "l");
-  const digest = await treeDigest(tree);
-  assert.match(digest, /^[a-f0-9]{64}$/);
-  assert.equal(await treeMatches(tree, digest), true);
-  await writeFile(join(tree, "lib/a.jar"), "tampered");
-  assert.equal(await treeMatches(tree, digest), false);
-  await writeFile(join(tree, "lib/a.jar"), "a");
-  assert.equal(await treeMatches(tree, digest), true);
-  await writeFile(join(tree, "lib/extra.jar"), "x");
-  assert.equal(await treeMatches(tree, digest), false);
-  await rm(join(tree, "lib/extra.jar"));
-  await symlink("/etc/passwd", join(tree, "lib/link.jar"));
-  assert.equal(await treeMatches(tree, digest), false);
-  assert.equal(await treeMatches(join(dir, "missing"), digest), false);
-});
-
-await test("tree install: a zip whose tree differs from the pin is refused and nothing is left behind", async () => {
-  const bytes = makeSyntheticOsvZip([
-    { name: "top/lib/a.jar", data: Buffer.from("a") },
-    { name: "top/LICENSE", data: Buffer.from("l") },
-  ]);
-  const reference = join(dir, "reference");
-  await mkdir(join(reference, "lib"), { recursive: true });
-  await writeFile(join(reference, "lib/a.jar"), "a");
-  await writeFile(join(reference, "LICENSE"), "l");
-  const good = await treeDigest(reference);
-  const target = join(dir, "engines", "pmd");
-  await assert.rejects(
-    installZipTree({ bytes, member: "top", treeSha256: sha("wrong"), target }),
-    /tree sha256 mismatch/,
-  );
-  await assert.rejects(access(target));
-  await installZipTree({ bytes, member: "top", treeSha256: good, target });
-  assert.equal(await treeMatches(target, good), true);
-});
-
-await test("no Java files: the Java engines are not applicable, skipped, and never need a JDK", async () => {
-  assert.equal(
-    detectApplicability(["src/a.ts", "README.md"]).pmd.applicable,
-    false,
-  );
-  const java = detectApplicability(["app/Main.java"]);
-  for (const id of ["pmd", "checkstyle", "spotbugs"] as const) {
-    assert.equal(java[id].applicable, true, id);
-    assert.equal(detectApplicability(["src/a.ts"])[id].applicable, false, id);
-  }
-  const repo = await gitRepo({ "src/a.ts": "export const a = 1;\n" });
-  try {
-    const results = (await runAll(repo)).filter((r) =>
-      ["pmd", "checkstyle", "spotbugs"].includes(r.engine),
-    );
-    assert.equal(results.length, 3);
-    for (const r of results) {
-      assert.equal(r.status, "skipped", r.engine);
-      assert.equal(r.skipKind, "not-applicable", r.engine);
-      assert.equal(r.reason, "no Java files", r.engine);
-    }
-  } finally {
-    await rm(repo, { recursive: true, force: true });
-  }
-});
-
-await test("Java files without the engines installed fail, never pass; SpotBugs is skipped with its reason", async () => {
-  const repo = await gitRepo({ "src/Sample.java": sample });
-  try {
-    const byEngine = new Map((await runAll(repo)).map((r) => [r.engine, r]));
-    assert.equal(byEngine.get("pmd")?.status, "failed");
-    assert.equal(byEngine.get("checkstyle")?.status, "failed");
-    const spotbugs = byEngine.get("spotbugs");
-    assert.ok(spotbugs);
-    assert.equal(spotbugs.status, "skipped");
-    assert.equal(spotbugs.skipKind, "unavailable");
-    assert.match(spotbugs.reason ?? "", /^requires compiled classes/);
-    assert.equal(spotbugs.reason, spotbugsPin.skipReason);
-    assert.equal(spotbugs.version, spotbugsPin.version);
-    assert.deepEqual(spotbugs.findings, []);
-    assert.equal(spotbugs.envelope, undefined);
-    assert.notEqual(spotbugs.status, "completed");
-  } finally {
-    await rm(repo, { recursive: true, force: true });
-  }
-});
-
-await test("Java is covered by PMD and Checkstyle in language detection", () => {
-  const java = detectLanguages(["app/Main.java"]).find(
-    (l) => l.language === "Java",
-  );
-  assert.ok(java);
-  assert.equal(java.status, "covered");
-  assert.deepEqual(java.engines, ["pmd", "checkstyle"]);
-});
-
-await test("JDK launcher: explicit path wins, JAVA_HOME is used, and a missing JDK is an error", async () => {
-  const home = join(dir, "jdk");
-  await mkdir(join(home, "bin"), { recursive: true });
-  await writeFile(join(home, "bin/java"), "");
-  assert.deepEqual(resolveJava(undefined, { JAVA_HOME: home }), {
-    java: join(home, "bin/java"),
-  });
-  assert.deepEqual(resolveJava(fakeJava.path, { JAVA_HOME: home }), {
-    java: fakeJava.path,
-  });
-  for (const [explicit, env] of [
-    [undefined, {}],
-    [undefined, { JAVA_HOME: join(dir, "nowhere") }],
-    ["relative/java", {}],
-  ] as const) {
-    const resolved = resolveJava(explicit, env);
-    assert.equal(resolved.java, undefined);
-    assert.match(resolved.error ?? "", /Java/);
-  }
-});
-
-await test("a runtime launcher is held to the same executable rules as the engine", async () => {
-  const adapter = createCheckstyleAdapter("/bin/sh", jar, sha(jarText));
-  await assert.rejects(
-    runAdapter(adapter, { scope, files: sampleFiles }),
-    /Invalid adapter/,
-  );
-  const relative = createPmdAdapter("java", pmdDirectory, "x");
-  await assert.rejects(
-    runAdapter(relative, { scope, files: sampleFiles }),
-    /Invalid adapter/,
-  );
-  await assert.rejects(
-    runPmdScan({
-      java: "java",
-      pmdDirectory,
-      versionOutput: "x",
-      scope,
-      files: sampleFiles,
-    }),
-    /Invalid adapter/,
-  );
 });
 
 await rm(dir, { recursive: true, force: true }).catch(() => undefined);

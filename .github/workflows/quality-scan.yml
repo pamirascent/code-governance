@@ -164,9 +164,8 @@ jobs:
         working-directory: .quality-tool
         run: |
           node --input-type=module >> "$GITHUB_OUTPUT" <<'JS'
-          import { workflowAudience } from "./dist/src/quality-scan-run.js";
           import { customerEngineAllowed } from "./dist/src/scanner-policy.js";
-          const audience = workflowAudience(process.env);
+          const audience = "${{ github.repository_owner == 'pamirascent' && 'internal' || 'customer' }}";
           console.log("audience=" + audience);
           for (const id of ["semgrep", "yamllint"]) {
             console.log(id + "=" + (audience === "internal" || customerEngineAllowed(id)));
@@ -188,7 +187,10 @@ jobs:
           fi
           rm -rf "$target_dir" "$cache_dir"
           mkdir -p "$target_dir"
-          node .quality-tool/dist/src/quality-scan-cli.js install --dir "$target_dir" --scanners "$CQ_SCANNERS" --repo "$GITHUB_WORKSPACE"
+          node --input-type=module - install --dir "$target_dir" --scanners "$CQ_SCANNERS" --repo "$GITHUB_WORKSPACE" <<'JS'
+          import { scanCommand } from "./.quality-tool/dist/src/quality-scan-cli.js";
+          process.exitCode = await scanCommand("${{ steps.admission.outputs.audience }}", process.argv.slice(2));
+          JS
           if [ -f "$target_dir/install.json" ] && node -e 'const fs = require("fs"); const j = JSON.parse(fs.readFileSync(process.argv[1], "utf8")); process.exit(Object.keys(j.errors || {}).length === 0 ? 0 : 1);' "$target_dir/install.json"; then
             mkdir -p "$(dirname "$cache_dir")"
             cp -a "$target_dir" "$cache_dir"
@@ -262,7 +264,10 @@ jobs:
             args+=(--coverage "$GITHUB_WORKSPACE/$CQ_COVERAGE")
           fi
           if [ -n "$CQ_ESLINT_TSCONFIG" ]; then args+=(--eslint-tsconfig "$CQ_ESLINT_TSCONFIG"); fi
-          node .quality-tool/dist/src/quality-scan-cli.js "${args[@]}"
+          node --input-type=module - "${args[@]}" <<'JS'
+          import { scanCommand } from "./.quality-tool/dist/src/quality-scan-cli.js";
+          process.exitCode = await scanCommand("${{ steps.admission.outputs.audience }}", process.argv.slice(2));
+          JS
         env:
           SEMGREP_BIN: ${{ steps.semgrep.outputs.bin }}
           SEMGREP_ERROR: ${{ steps.semgrep.outputs.error }}

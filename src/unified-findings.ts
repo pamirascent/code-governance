@@ -36,6 +36,14 @@ function collect(run: QualityRun) {
     const header = checked.envelope;
     const engine = header.engine.id;
     if (engines.has(engine)) return reject();
+    const expected = run.inputsByEngine?.[engine] ?? Object.keys(run.files);
+    const subset = Object.fromEntries(
+      expected.map((path) => {
+        if (!Object.hasOwn(run.files, path)) return reject();
+        return [path, run.files[path]];
+      }),
+    );
+    if (expected.length !== Object.keys(subset).length) return reject();
     engines.set(
       engine,
       JSON.stringify([
@@ -43,14 +51,8 @@ function collect(run: QualityRun) {
         header.rulesetVersion,
         header.configVersion,
         header.provenance,
+        Object.keys(subset).sort(compareText),
       ]),
-    );
-    const expected = run.inputsByEngine?.[engine] ?? Object.keys(run.files);
-    const subset = Object.fromEntries(
-      expected.map((path) => {
-        if (!Object.hasOwn(run.files, path)) return reject();
-        return [path, run.files[path]];
-      }),
     );
     let list = header.findings;
     if ("pages" in result) {

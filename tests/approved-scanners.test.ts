@@ -4,7 +4,6 @@ Review status: Not Reviewed
 Evidence: synthetic
 Scope: Checks offline imports, policy, redaction, pagination and local execution without downloading scanners.
 */
-import { workflowAudience } from "../src/quality-scan-run.js";
 import { execFileSync } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -427,25 +426,7 @@ await test("Unregistered report shapes and oversized snapshots cannot reach pars
   );
 });
 
-await test("Local flags and customer workflows cannot opt into internal scanners", () => {
-  assert.equal(
-    workflowAudience({ GITHUB_REPOSITORY_OWNER: "pamirascent" }),
-    "customer",
-  );
-  assert.equal(
-    workflowAudience({
-      GITHUB_ACTIONS: "true",
-      GITHUB_REPOSITORY_OWNER: "other",
-    }),
-    "customer",
-  );
-  assert.equal(
-    workflowAudience({
-      GITHUB_ACTIONS: "true",
-      GITHUB_REPOSITORY_OWNER: "pamirascent",
-    }),
-    "internal",
-  );
+await test("Python profile preserves the strict and confidence settings", () => {
   assert.equal(pythonProfile.mypy.strict, true);
   assert.equal(pythonProfile.vulture.minConfidence, 80);
 });
@@ -462,7 +443,10 @@ await test("Customer mode refuses restricted installs before any download", asyn
         "--scanners",
         "checkstyle,shellcheck,hadolint,tflint",
       ],
-      { env: { GITHUB_ACTIONS: "false" }, timeout: 5000 },
+      {
+        env: { GITHUB_ACTIONS: "true", GITHUB_REPOSITORY_OWNER: "pamirascent" },
+        timeout: 5000,
+      },
     );
     const result: unknown = JSON.parse(
       readFileSync(join(dir, "install.json"), "utf8"),
@@ -479,4 +463,26 @@ await test("Customer mode refuses restricted installs before any download", asyn
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+await test("Input inventory comparisons reject omitted paths and ignore ordering", () => {
+  const run = { scope, files, results: [importScannerReport(diagnostic)] };
+  const narrowed = { ...run, files: { "a.py": "x" } };
+  assert.throws(() => compareRuns(run, narrowed), /Incomparable/);
+  assert.throws(
+    () => compareRuns(run, { ...run, inputsByEngine: { mypy: ["a.py"] } }),
+    /Incomparable/,
+  );
+  assert.equal(
+    compareRuns(run, {
+      ...run,
+      inputsByEngine: { mypy: Object.keys(files).reverse() },
+    }).unchanged.length,
+    1,
+  );
+});
+
+await test("Workflow command entry is explicit and rejects unsupported operations", async () => {
+  const { scanCommand } = await import("../src/quality-scan-cli.js");
+  assert.equal(await scanCommand("internal", ["unknown"]), 2);
 });

@@ -1,4 +1,8 @@
-import { customerEngineAllowed, legalDenial } from "./scanner-policy.js";
+import {
+  type Audience,
+  customerEngineAllowed,
+  legalDenial,
+} from "./scanner-policy.js";
 import { writeEnvelopes } from "./scanner-pages.js";
 import { changedFindings } from "./pr-findings.js";
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
@@ -38,7 +42,6 @@ import {
   installOnDemand,
   runEngines,
   scopeFromEnvironment,
-  workflowAudience,
   trackedPaths,
 } from "./quality-scan-run.js";
 
@@ -75,7 +78,7 @@ function resolveRepoPath(repo: string, candidate: string): string | undefined {
 }
 
 /** Record installation refusals and failures for the run summary. */
-async function install(args: string[]): Promise<number> {
+async function install(args: string[], audience: Audience): Promise<number> {
   const dir = resolve(option(args, "dir") ?? "");
   const { selected, unknown } = parseScanners(option(args, "scanners") ?? "");
   if (unknown.length) {
@@ -100,7 +103,7 @@ async function install(args: string[]): Promise<number> {
       continue;
     }
     try {
-      if (workflowAudience(env) !== "internal" && !customerEngineAllowed(id))
+      if (audience !== "internal" && !customerEngineAllowed(id))
         throw new Error(legalDenial);
       record.tools[id] = await installEngine(id, dir);
       process.stdout.write(`installed ${id}\n`);
@@ -123,12 +126,7 @@ const localIdentityFlags = [
   "run-attempt",
 ];
 
-/**
- * `--manifest local` selects an explicit, flag-given identity for runs outside
- * GitHub Actions. Returns the validated flags, undefined when local mode is
- * off, or an error message (exit 2). Identity flags without `--manifest local`
- * are refused rather than ignored, and local mode never runs under Actions.
- */
+/** Validate explicit local identity flags outside Actions. */
 function localMode(
   args: string[],
   environment: NodeJS.ProcessEnv,
@@ -158,7 +156,7 @@ function localMode(
   return { flags };
 }
 
-async function run(args: string[]): Promise<number> {
+async function run(args: string[], audience: Audience): Promise<number> {
   const repo = resolve(option(args, "repo") ?? ".");
   const out = resolve(option(args, "out") ?? "quality-scan");
   const { selected, unknown } = parseScanners(option(args, "scanners") ?? "");
@@ -325,7 +323,7 @@ async function run(args: string[]): Promise<number> {
   const repoTrackedPaths = await trackedPaths(repo, gitExecutable);
   const scanned: EngineResult[] = await runEngines({
     repo,
-    audience: workflowAudience(env),
+    audience,
     scope: scopeFromEnvironment(env, commitSha, local.flags?.repository),
     selected,
     tools,
@@ -477,19 +475,22 @@ async function run(args: string[]): Promise<number> {
   return decision.exitCode;
 }
 
-const [command, ...rest] = process.argv.slice(2);
-(command === "install"
-  ? install(rest)
-  : command === "run"
-    ? run(rest)
-    : Promise.resolve(2)
-)
-  .then((code) => {
-    process.exitCode = code;
-  })
-  .catch((error: unknown) => {
+/** The reusable workflow passes its own policy decision. The local command
+ * always selects customer mode, regardless of environment or arguments. */
+export async function scanCommand(
+  audience: Audience,
+  [command, ...args]: string[],
+) {
+  try {
+    if (command === "install") return await install(args, audience);
+    if (command === "run") return await run(args, audience);
+    return 2;
+  } catch (error) {
     process.stderr.write(
       `quality-scan failed: ${error instanceof Error ? error.message : "unknown"}\n`,
     );
-    process.exitCode = 2;
-  });
+    return 2;
+  }
+}
+if (import.meta.main)
+  process.exitCode = await scanCommand("customer", process.argv.slice(2));
