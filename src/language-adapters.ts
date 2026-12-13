@@ -22,25 +22,23 @@ const extensions = {
   dart: ".dart",
 };
 const report = z.object({
-  results: z
-    .array(
-      z.object({
-        source: z.object({ path: z.string() }),
-        packages: z.array(
-          z.object({
-            package: z.object({
-              name: z.string().min(1),
-              version: z.string().min(1),
-              ecosystem: z.string().min(1),
-            }),
-            vulnerabilities: z
-              .array(z.object({ id: z.string().min(1) }))
-              .optional(),
+  results: z.array(
+    z.object({
+      source: z.object({ path: z.string() }),
+      packages: z.array(
+        z.object({
+          package: z.object({
+            name: z.string().min(1),
+            version: z.string().min(1),
+            ecosystem: z.string().min(1),
           }),
-        ),
-      }),
-    )
-    .min(1),
+          vulnerabilities: z
+            .array(z.object({ id: z.string().min(1) }))
+            .optional(),
+        }),
+      ),
+    }),
+  ),
 });
 export interface LanguageScan {
   language: keyof typeof extensions;
@@ -118,10 +116,9 @@ export function scanLanguage({
         seen.add(exact);
       }
     }
-    const parsed = report.parse(JSON.parse(d.json));
+    report.parse(JSON.parse(d.json));
     const osv = parseOsvReport(d.json, d.path, engine.id);
-    if (!osv || parsed.results.some((r) => r.source.path !== d.path))
-      throw new Error("Invalid dependency evidence");
+    if (!osv) throw new Error("Invalid dependency evidence");
     findings.push(...osv.envelope);
   } catch {
     failed = true;

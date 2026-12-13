@@ -118,3 +118,31 @@ await test("restricted and unknown scanners never enter customer scans", () => {
     );
   }
 });
+await test("OSV accepts empty and workspace-prefixed evidence while rejecting unrelated artifacts", () => {
+  const scan = (json: string) =>
+    scanLanguage({
+      scope,
+      language: "go",
+      files: {
+        [path]: "{}",
+        "simple.go": "package simple\nfunc value() int { return 1 }\n",
+      },
+      dependencies: { ...dependencies, json },
+    });
+  const empty = scan('{"results":[]}');
+  assert.equal(empty.status, "completed");
+  assert.ok("findings" in empty);
+  assert.deepEqual(empty.findings, []);
+  for (const prefix of ["/workspace/", "workspace\\\\"]) {
+    const scoped = scan(dependencies.json.replace(path, prefix + path));
+    assert.equal(scoped.status, "completed");
+    assert.ok("findings" in scoped);
+    assert.equal(scoped.findings[0].path, path);
+    assert.equal(scoped.findings[0].ruleId, "CVE-2024-1234");
+  }
+  assert.equal(
+    scan(dependencies.json.replace(path, "other.cdx.json")).status,
+    "failed",
+  );
+  assert.equal(scan('{"results":[{}]}').status, "failed");
+});
