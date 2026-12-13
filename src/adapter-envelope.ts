@@ -35,6 +35,7 @@ export const envelopeReasons = [
   "workspace-error",
   "cleanup-uncertain",
   "incomplete-history",
+  "omitted-inputs",
   "customer-config-rejected",
   "no-supported-files",
   "parse-failure",

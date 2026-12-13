@@ -1,9 +1,4 @@
-import {
-  paginate,
-  pageIndex,
-  checkPages,
-  type PagedResult,
-} from "./scanner-pages.js";
+import { attachPages } from "./scanner-pages.js";
 import type { EnvelopeScope } from "./adapter-envelope.js";
 import { runEslintScan } from "./eslint-adapter.js";
 import { resolveTsconfigChain } from "./eslint-tsconfig.js";
@@ -167,21 +162,8 @@ async function runRuffEngine(
     scope: options.scope,
     files,
   });
-  const engine: PagedResult = applyOmitted(
-    fromEnvelope("ruff", result),
-    omitted,
-    causes,
-  );
-  const pages = paginate(result);
-  if (pages.length > 1) {
-    engine.envelope = null;
-    if (engine.status === "completed") {
-      const index = pageIndex(pages, files);
-      checkPages(index, pages);
-      engine.paging = { index, pages };
-    }
-  }
-  return engine;
+  const engine = applyOmitted(fromEnvelope("ruff", result), omitted, causes);
+  return attachPages(engine, result, files);
 }
 
 async function runJavaEngine(

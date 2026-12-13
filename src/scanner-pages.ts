@@ -41,6 +41,7 @@ export function pageIndex(
 ) {
   return {
     schemaVersion: 1,
+    status: pages[0].status,
     inputs: Object.keys(files)
       .sort()
       .map((path) => ({ path, sha256: digest(files[path]) })),
@@ -67,7 +68,8 @@ export function checkPages(
     if (
       index.pages[i].file !== page.engine.id + "." + String(i + 1) + ".json" ||
       !validateEnvelope(text, first).ok ||
-      page.status !== "completed" ||
+      (page.status !== "completed" && page.status !== "incomplete") ||
+      page.status !== index.status ||
       JSON.stringify({ ...page, findings: [] }) !== header ||
       digest(text) !== index.pages[i].sha256
     )
@@ -83,6 +85,22 @@ export function checkPages(
 export type PagedResult = EngineResult & {
   paging?: { index: ReturnType<typeof pageIndex>; pages: AdapterEnvelope[] };
 };
+/** Preserve partial results as evidence. An omitted input must not yield completed pages. */
+export function attachPages(
+  engine: EngineResult,
+  raw: AdapterEnvelope,
+  files: Readonly<Record<string, string>>,
+): PagedResult {
+  const envelope: AdapterEnvelope =
+    engine.status === "incomplete" && raw.status === "completed"
+      ? { ...raw, status: "incomplete", reason: "omitted-inputs" }
+      : raw;
+  const pages = paginate(envelope);
+  if (pages.length === 1) return { ...engine, envelope };
+  const index = pageIndex(pages, files);
+  checkPages(index, pages);
+  return { ...engine, envelope: null, paging: { index, pages } };
+}
 export async function writeEnvelopes(
   out: string,
   results: readonly PagedResult[],
@@ -116,6 +134,8 @@ export function readPages(
   scope: import("./adapter-envelope.js").EnvelopeScope,
   files: Readonly<Record<string, string>>,
 ) {
+  if (index.status !== "completed")
+    throw new Error("incomplete scanner evidence");
   const pages = texts.map((text) => {
     const parsed = validateEnvelope(text, scope);
     if (!parsed.ok) throw new Error("invalid page scope or output");

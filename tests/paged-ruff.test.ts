@@ -1,19 +1,28 @@
-import { readPages } from "../src/scanner-pages.js";
 /*
 Test classification: unit
 Review status: Not Reviewed
 Evidence: synthetic
 Scope: stream splitting, page integrity, ordering and exhaustive Ruff evidence.
 */
+import { mkdtemp, mkdir, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ruffStream } from "../src/ruff-stream.js";
 import { parseRuffReport, createRuffAdapter } from "../src/ruff-adapter.js";
-import { paginate, pageIndex, checkPages } from "../src/scanner-pages.js";
+import {
+  readPages,
+  paginate,
+  pageIndex,
+  checkPages,
+  attachPages,
+  writeEnvelopes,
+} from "../src/scanner-pages.js";
 import { scopeFromEnvironment } from "../src/quality-scan-run.js";
 
 const stream = () => ruffStream((line) => parseRuffReport("[" + line + "]"));
-await test("RRDPLAT-85 keeps every diagnostic across multi-byte boundaries above 4 MiB", () => {
+await test("RRDPLAT-85 keeps every diagnostic across multi-byte boundaries above 4 MiB", async () => {
   const parser = stream();
   let bytes = 0;
   const location = { row: 1, column: 1 };
@@ -38,7 +47,7 @@ await test("RRDPLAT-85 keeps every diagnostic across multi-byte boundaries above
   assert.equal(result.findings.length, 5100);
   assert.equal(result.findings[0].range.startLine, 1);
   const { engine, rulesetVersion, configVersion } = createRuffAdapter("/ruff");
-  const pages = paginate({
+  const raw: import("../src/adapter-envelope.js").AdapterEnvelope = {
     ...scopeFromEnvironment({}, "a".repeat(40)),
     schemaVersion: 1,
     engine,
@@ -47,11 +56,51 @@ await test("RRDPLAT-85 keeps every diagnostic across multi-byte boundaries above
     provenance: "adapter-executed",
     status: "completed",
     findings: result.findings,
-  });
+  };
+  const pages = paginate(raw);
   assert.ok(pages.length > 1);
   const inputs = { "a.py": "pass" };
   const index = pageIndex(pages, inputs);
   assert.equal(index.count, 5100);
+  const partial = attachPages(
+    { engine: "ruff", status: "incomplete", findings: result.findings },
+    raw,
+    inputs,
+  );
+  assert.ok(partial.paging);
+  const out = await mkdtemp(join(tmpdir(), "ruff-pages-"));
+  try {
+    await mkdir(join(out, "envelopes"));
+    const paths = await writeEnvelopes(out, [partial]);
+    const { index: partialIndex, pages: partialPages } = partial.paging;
+    assert.equal(partialIndex.status, "incomplete");
+    assert.equal(
+      await readFile(join(out, paths.get("ruff") ?? ""), "utf8"),
+      JSON.stringify(partialIndex),
+    );
+    for (const [i, page] of partialPages.entries()) {
+      assert.equal(page.reason, "omitted-inputs");
+      assert.equal(
+        await readFile(
+          join(out, "envelopes", partialIndex.pages[i].file),
+          "utf8",
+        ),
+        JSON.stringify(page),
+      );
+    }
+    assert.throws(
+      () =>
+        readPages(
+          partialIndex,
+          partialPages.map((p) => JSON.stringify(p)),
+          raw,
+          inputs,
+        ),
+      /incomplete/,
+    );
+  } finally {
+    await rm(out, { recursive: true, force: true });
+  }
   checkPages(index, pages);
   const texts = pages.map((page) => JSON.stringify(page));
   assert.deepEqual(readPages(index, texts, pages[0], inputs), result.findings);

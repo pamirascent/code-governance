@@ -4,6 +4,7 @@ import {
   type AdapterFinding,
   type EnvelopeReason,
 } from "./adapter-envelope.js";
+import { maxStreamPages } from "./scanner-process.js";
 import { adapterLimits, type ParsedOutput } from "./scanner-adapter.js";
 
 /** Ruff json-lines has one diagnostic per line. Keep only normalized findings between records. */
@@ -23,7 +24,7 @@ export function ruffStream(parse: (line: string) => ParsedOutput) {
       partial = "invalid-output";
       return;
     }
-    if (findings.length >= envelopeLimits.findings * 32)
+    if (findings.length >= envelopeLimits.findings * maxStreamPages)
       throw new RangeError("too many diagnostics");
     const occurrence = seen.get(item.fingerprint) ?? 0;
     seen.set(item.fingerprint, occurrence + 1);
@@ -32,6 +33,7 @@ export function ruffStream(parse: (line: string) => ParsedOutput) {
     findings.push(item);
   }
   return {
+    pages: maxStreamPages,
     consume(chunk: Buffer) {
       const lines = (pending + decoder.decode(chunk, { stream: true })).split(
         "\n",

@@ -97,6 +97,7 @@ export interface ScannerAdapter {
    * incomplete. Throw or return `undefined` for unusable output.
    */
   stream?: (root: string) => {
+    pages: number;
     consume: (chunk: Buffer) => void;
     finish: (exitCode: number) => ParsedOutput;
   };
@@ -317,6 +318,7 @@ export async function runAdapter(
       timeoutMs,
       outputLimit: adapterLimits.stdoutBytes,
       consume: stream?.consume,
+      streamPages: stream?.pages,
       signal: request.signal,
       systemPath: adapter.systemPath,
       home: adapter.privateHome ? workspace : undefined,

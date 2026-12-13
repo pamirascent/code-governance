@@ -338,7 +338,12 @@ export async function computeNewCode(input: {
   coverageReport?: string;
   jscpd?: EngineResult;
 }): Promise<NewCodeOutcome> {
-  const pr = await pullRequestBaseSha(input.env, input.readEvent);
+  // Explicit --base selects the merge base even on a pull request.
+  // The existing --base-ref option remains a fallback for non-PR runs.
+  const pr =
+    input.mergeBase && input.baseRef
+      ? undefined
+      : await pullRequestBaseSha(input.env, input.readEvent);
   const baseSource: BaseSource =
     pr !== undefined
       ? "pull-request-base"
