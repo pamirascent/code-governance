@@ -156,3 +156,33 @@ export function longStringLiterals(source, path, min) {
   });
   return literals;
 }
+
+/**
+ * 1-based lines of explicit `any` type nodes (`SyntaxKind.AnyKeyword`) and all comment lines in a TS file.
+ *
+ * @param {string} source @param {string} path
+ */
+export function explicitAnyLocations(source, path) {
+  const file = parse(source, path);
+  const lines = new Set();
+  walk(file, (node) => {
+    if (node.kind === ts.SyntaxKind.AnyKeyword) {
+      lines.add(
+        file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1,
+      );
+    }
+  });
+  /** @type {Map<number, string[]>} */
+  const commentsByLine = new Map();
+  for (const comment of iterateComments(file)) {
+    const start = file.getLineAndCharacterOfPosition(comment.pos).line + 1;
+    const end = file.getLineAndCharacterOfPosition(comment.end).line + 1;
+    for (let line = start; line <= end; line++) {
+      commentsByLine.set(line, [
+        ...(commentsByLine.get(line) ?? []),
+        comment.text,
+      ]);
+    }
+  }
+  return { anyLines: [...lines], commentsByLine };
+}

@@ -27,6 +27,9 @@ import {
   type EngineResult,
 } from "../src/quality-scan.js";
 import {
+  type BoundedFiles,
+  type Downloader,
+  type InstallableEngine,
   applyOmitted,
   fromSlot,
   installEngine,
@@ -556,4 +559,13 @@ await test("CLI run rejects repo-escaping baseline/exceptions paths and relative
   } finally {
     rmSync(repo, { recursive: true, force: true });
   }
+});
+
+await test("quality-scan-run preserves compatibility type exports", () => {
+  const engine: InstallableEngine = "gitleaks";
+  const downloader: Downloader = () => Promise.resolve(new Uint8Array());
+  const bounded: BoundedFiles = { files: {}, omitted: 0, causes: {} };
+  assert.equal(engine, "gitleaks");
+  assert.equal(typeof downloader, "function");
+  assert.equal(bounded.omitted, 0);
 });

@@ -9,5 +9,5 @@
     "noEmitOnError": true,
     "types": ["node"]
   },
-  "include": ["src/**/*.ts", "tests/**/*.ts"]
+  "include": ["modules.d.ts", "src/**/*.ts", "tests/**/*.ts"]
 }

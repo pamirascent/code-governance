@@ -8,11 +8,11 @@ import {
   matches,
   skillCopies,
   testGlobs,
-} from "./rules.js";
+} from "./shared.js";
 
-/** @typedef {import("./rules.js").Rule} Rule */
-/** @typedef {import("./rules.js").RepoFiles} RepoFiles */
-/** @typedef {import("./rules.js").Finding} Finding */
+/** @typedef {import("./shared.js").Rule} Rule */
+/** @typedef {import("./shared.js").RepoFiles} RepoFiles */
+/** @typedef {import("./shared.js").Finding} Finding */
 
 const jsSource = "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}";
 const testFile = "**/*.{test,spec}.{ts,tsx,mts,cts,js,jsx,mjs,cjs}";

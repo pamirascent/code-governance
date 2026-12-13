@@ -39,6 +39,10 @@
               "tsconfig-private-path",
               "tsconfig-not-strict",
               "tsconfig-copies-base",
+              "tsconfig-overlap",
+              "duplicate-typecheck",
+              "generated-ts-in-program",
+              "memory-budget",
               "eslint-many-projects",
               "check-runs-twice",
               "test-concurrency",
@@ -49,6 +53,9 @@
               "workflow-cross-org-secrets-inherit",
               "workflow-cache-key-sha",
               "workflow-uncached-install",
+              "package-manager-pin",
+              "workflow-missing-security-scan",
+              "workflow-missing-guardrails",
               "build-in-node-modules",
               "copied-schema-primitive",
               "copied-canonical-digest",
@@ -56,6 +63,7 @@
               "hand-written-archive-parser",
               "copied-wcag-contrast",
               "legacy-marker",
+              "legacy-guardrails-config",
               "hand-written-xml-parser",
               "legacy-path-name",
               "skipped-test",
@@ -70,6 +78,9 @@
               "tracked-build-output",
               "oversized-source-file",
               "suppression-without-reason",
+              "ts-nocheck",
+              "unexplained-any",
+              "python-suppression-without-reason",
               "argv-index",
               "check-mode-untested",
               "unrun-test-file",
@@ -177,6 +188,22 @@
           "items": { "type": "string", "minLength": 1 }
         }
       }
+    },
+    "memoryBudget": {
+      "description": "Per-step Node heap ceiling in MB for memory-budget (default 4096). Raising it above 4096 requires a reason.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "maxOldSpaceSizeMb": { "type": "integer", "minimum": 256 },
+        "reason": { "$ref": "#/definitions/specificReason" }
+      },
+      "if": {
+        "required": ["maxOldSpaceSizeMb"],
+        "properties": {
+          "maxOldSpaceSizeMb": { "type": "integer", "exclusiveMinimum": 4096 }
+        }
+      },
+      "then": { "required": ["reason"] }
     }
   }
 }

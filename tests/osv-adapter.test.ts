@@ -11,13 +11,13 @@ import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import type { EnvelopeScope } from "../src/adapter-envelope.js";
 import {
   type OsvAdapterOptions,
   osvArtefactKind,
   parseOsvReport,
   runOsvScan,
 } from "../src/osv-adapter.js";
+import { makeEnvelopeScope } from "./test-fixtures-common.js";
 import {
   artefact,
   emptyReport,
@@ -27,15 +27,7 @@ import {
   vulnerableReport,
 } from "./osv-adapter-fixtures.js";
 
-const scope: EnvelopeScope = {
-  tenantId: "tenant-a",
-  projectId: "project-1",
-  repository: "acme/app",
-  commitSha: "a".repeat(40),
-  sourceId: "source-1",
-  jobId: "job-1",
-  attemptId: "attempt-1",
-};
+const scope = makeEnvelopeScope("a");
 const linux = process.platform === "linux";
 
 await test("parser reports package, advisory, ranges and fix versions", () => {

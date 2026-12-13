@@ -482,3 +482,29 @@ test("syncSkill refuses symlinked skills/ or .claude/skills/ roots without delet
     "untouched external content\n",
   );
 });
+
+test("retired releaseready-code-quality alias does not exist in code-governance and any file under it triggers skill-drift (RRDPLAT-287)", async () => {
+  const retired = "release" + "ready-code-quality";
+  assert.equal(existsSync(join(rootDir, "skills", retired)), false);
+  assert.equal(existsSync(join(rootDir, ".claude/skills", retired)), false);
+
+  const root = await repo({
+    [`skills/${retired}/references/extra.md`]: "extra\n",
+    [`.claude/skills/${retired}/references/stub.md`]: "stub\n",
+  });
+  // repo() runs syncSkill(), which cleans any retired alias paths immediately.
+  assert.equal(existsSync(join(root, "skills", retired)), false);
+  assert.equal(existsSync(join(root, ".claude/skills", retired)), false);
+
+  mkdirSync(join(root, `.claude/skills/${retired}/references`), {
+    recursive: true,
+  });
+  writeFileSync(
+    join(root, `.claude/skills/${retired}/references/extra.md`),
+    "reintroduced\n",
+  );
+  const drift = (await findAll(root))
+    .filter((f) => f.rule === "skill-drift")
+    .map((f) => f.path);
+  assert.deepEqual(drift, [`.claude/skills/${retired}/references/extra.md`]);
+});

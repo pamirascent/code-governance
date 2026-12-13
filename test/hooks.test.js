@@ -461,6 +461,84 @@ test("pre-push protects release tag format, ordering, and immutability without m
   );
 });
 
+test("tag-only push passes without branch checks or local check, even with dirty worktree or non-main checkout (RRDPLAT-167)", () => {
+  const { work, origin } = makeRepo({ ".gitignore": "node_modules\n" });
+  const mainSha = git(work, "rev-parse", "HEAD");
+  git(work, "tag", "-a", "v1.4.1", "-m", "RRDPLAT-167: release", mainSha);
+  const annotatedSha = git(work, "rev-parse", "refs/tags/v1.4.1");
+
+  // Checked out on a feature branch with uncommitted changes and a failing check.js.
+  git(work, "checkout", "--quiet", "-b", "feature/RRDPLAT-167-wip", "main");
+  write(work, "dirty.js", "export const dirty = true;\n");
+
+  const result = runHook(work, "pre-push", {
+    args: ["origin", origin],
+    input:
+      [
+        `refs/tags/v1.4.0 ${mainSha} refs/tags/v1.4.0 ${ZERO}`,
+        `refs/tags/v1.4.1 ${annotatedSha} refs/tags/v1.4.1 ${ZERO}`,
+      ].join("\n") + "\n",
+  });
+  assert.equal(result.status, 0, result.output);
+  assert.doesNotMatch(result.output, /checked-out HEAD|uncommitted changes/);
+
+  // Custom remote name uses the target remote rather than hardcoding origin.
+  git(work, "remote", "add", "upstream", origin);
+  const customRemote = runHook(work, "pre-push", {
+    args: ["upstream", origin],
+    input: `refs/tags/v1.4.2 ${mainSha} refs/tags/v1.4.2 ${ZERO}\n`,
+  });
+  assert.equal(customRemote.status, 0, customRemote.output);
+});
+
+test("mixed branch and tag push runs branch checks and rejects invalid branch or off-main tag (RRDPLAT-167)", () => {
+  const { work } = makeRepo({ ".gitignore": "node_modules\n" });
+  const mainSha = git(work, "rev-parse", "HEAD");
+  git(work, "checkout", "--quiet", "-b", "feature/RRDPLAT-167-mixed", "main");
+  write(work, "src/feature.js", "export const x = 1;\n");
+  git(work, "add", "src/feature.js");
+  git(work, "commit", "--quiet", "-m", "RRDPLAT-167: feature commit");
+  const branchSha = git(work, "rev-parse", "HEAD");
+
+  // Failing local check.js blocks a mixed branch + valid-tag push on a non-hosted repo.
+  const failingCheck = runHook(work, "pre-push", {
+    input:
+      [
+        `refs/heads/feature/RRDPLAT-167-mixed ${branchSha} refs/heads/feature/RRDPLAT-167-mixed ${ZERO}`,
+        `refs/tags/v1.4.0 ${mainSha} refs/tags/v1.4.0 ${ZERO}`,
+      ].join("\n") + "\n",
+  });
+  assert.notEqual(failingCheck.status, 0);
+
+  // Fixing check.js allows a mixed branch + valid-tag push, while an off-main tag is still blocked.
+  write(work, "check.js", "process.exit(0);\n");
+  git(work, "add", "check.js");
+  git(work, "commit", "--quiet", "-m", "RRDPLAT-167: pass check");
+  const passSha = git(work, "rev-parse", "HEAD");
+
+  const offMainTag = runHook(work, "pre-push", {
+    input:
+      [
+        `refs/heads/feature/RRDPLAT-167-mixed ${passSha} refs/heads/feature/RRDPLAT-167-mixed ${ZERO}`,
+        `refs/tags/v1.4.0 ${passSha} refs/tags/v1.4.0 ${ZERO}`,
+      ].join("\n") + "\n",
+  });
+  assert.notEqual(offMainTag.status, 0);
+  assert.match(offMainTag.output, /must point at a commit on origin\/main/);
+
+  const recordFile = join(fixtureRoot, "mixed-push-passed");
+  const validMixed = runHook(work, "pre-push", {
+    input:
+      [
+        `refs/heads/feature/RRDPLAT-167-mixed ${passSha} refs/heads/feature/RRDPLAT-167-mixed ${ZERO}`,
+        `refs/tags/v1.4.0 ${mainSha} refs/tags/v1.4.0 ${ZERO}`,
+      ].join("\n") + "\n",
+    env: { ...cleanEnv(), BPS_PREPUSH_PASSED_FILE: recordFile },
+  });
+  assert.equal(validMixed.status, 0, validMixed.output);
+  assert.match(readFileSync(recordFile, "utf8"), new RegExp(passSha));
+});
+
 test("install fails without writing hooks when Git configuration is locked", () => {
   const { work } = makeRepo();
   write(work, ".git/config.lock", "synthetic concurrent config writer\n");

@@ -1,3 +1,9 @@
+import {
+  isJsonRecord,
+  parseBoundedJson,
+  readNonNegativeInt,
+} from "./import-parse-helpers.js";
+
 export interface CoverageMetric {
   total: number;
   covered: number;
@@ -16,44 +22,24 @@ export type CoverageImport =
 /** Imported totals are unverified; zero totals have unknown percentages. */
 export function parseCoverageSummary(raw: unknown): CoverageImport {
   const invalid: CoverageImport = { status: "invalid" };
+  const parsed = parseBoundedJson(raw, 262144);
+  if (!parsed.ok) return invalid;
+  const root = parsed.root;
   if (
-    typeof raw !== "string" ||
-    raw.length > 262144 ||
-    new TextEncoder().encode(raw).length > 262144
-  )
-    return invalid;
-  let root: unknown;
-  try {
-    root = JSON.parse(raw);
-  } catch {
-    return invalid;
-  }
-  const isRecord = (value: unknown): value is Record<string, unknown> =>
-    typeof value === "object" && value !== null && !Array.isArray(value);
-  if (
-    !isRecord(root) ||
+    !isJsonRecord(root) ||
     Object.keys(root).length > 1001 ||
     !Object.hasOwn(root, "total") ||
-    !isRecord(root.total)
+    !isJsonRecord(root.total)
   )
     return invalid;
   const summary = root.total;
   const metric = (name: string): CoverageMetric | null => {
     if (!Object.hasOwn(summary, name)) return null;
     const item = summary[name];
-    if (!isRecord(item)) return null;
-    const ownCount = (key: string): number | null => {
-      if (!Object.hasOwn(item, key)) return null;
-      const value = item[key];
-      return typeof value === "number" &&
-        Number.isSafeInteger(value) &&
-        value >= 0
-        ? value
-        : null;
-    };
-    const total = ownCount("total");
-    const covered = ownCount("covered");
-    const skipped = ownCount("skipped");
+    if (!isJsonRecord(item)) return null;
+    const total = readNonNegativeInt(item, "total");
+    const covered = readNonNegativeInt(item, "covered");
+    const skipped = readNonNegativeInt(item, "skipped");
     if (
       total === null ||
       covered === null ||

@@ -134,6 +134,29 @@ function ruleset(
   ];
 }
 
+/**
+ * @template T
+ * @param {string} work
+ * @param {string} repoSlug
+ * @param {string} sha
+ * @param {unknown[]} checkRuns
+ * @param {() => T} fn
+ * @returns {T}
+ */
+function withRepoAndCheckRunGh(work, repoSlug, sha, checkRuns, fn) {
+  return withFakeGh(
+    work,
+    (apiPath) => {
+      if (apiPath === `repos/${repoSlug}/rules/branches/main`)
+        return { status: 0, body: ruleset("Repository", repoSlug) };
+      if (apiPath === `repos/${repoSlug}/commits/${sha}/check-runs`)
+        return { status: 0, body: { check_runs: checkRuns } };
+      return { status: 1 };
+    },
+    fn,
+  );
+}
+
 test("verifyMergeProof accepts green Cloud CI (ci / ci) on hosted-merge-gate repos without ~/.cache/bps-prepush-passed", () => {
   const pkg = {
     name: "buildproveship",
@@ -156,35 +179,17 @@ test("verifyMergeProof accepts green Cloud CI (ci / ci) on hosted-merge-gate rep
 
   try {
     // Green GitHub Actions ci / ci check run passes even with no ~/.cache/bps-prepush-passed file.
-    withFakeGh(
+    const greenRun = {
+      name: "ci / ci",
+      status: "completed",
+      conclusion: "success",
+      app: { id: 15368 },
+    };
+    withRepoAndCheckRunGh(
       work,
-      (apiPath) => {
-        if (
-          apiPath === "repos/buildproveship/buildproveship/rules/branches/main"
-        )
-          return {
-            status: 0,
-            body: ruleset("Repository", "buildproveship/buildproveship"),
-          };
-        if (
-          apiPath ===
-          `repos/buildproveship/buildproveship/commits/${headSha}/check-runs`
-        )
-          return {
-            status: 0,
-            body: {
-              check_runs: [
-                {
-                  name: "ci / ci",
-                  status: "completed",
-                  conclusion: "success",
-                  app: { id: 15368 },
-                },
-              ],
-            },
-          };
-        return { status: 1 };
-      },
+      "buildproveship/buildproveship",
+      headSha,
+      [greenRun],
       () => {
         assert.equal(
           hasPassedHostedCheck(
@@ -211,43 +216,20 @@ test("verifyMergeProof accepts green Cloud CI (ci / ci) on hosted-merge-gate rep
 
     // Fails closed when check-run is failed, pending, or from a non-Actions app.
     for (const checkRun of [
-      {
-        name: "ci / ci",
-        status: "completed",
-        conclusion: "failure",
-        app: { id: 15368 },
-      },
+      { ...greenRun, conclusion: "failure" },
       {
         name: "ci / ci",
         status: "in_progress",
         conclusion: null,
         app: { id: 15368 },
       },
-      {
-        name: "ci / ci",
-        status: "completed",
-        conclusion: "success",
-        app: { id: 99999 },
-      },
+      { ...greenRun, app: { id: 99999 } },
     ]) {
-      withFakeGh(
+      withRepoAndCheckRunGh(
         work,
-        (apiPath) => {
-          if (
-            apiPath ===
-            "repos/buildproveship/buildproveship/rules/branches/main"
-          )
-            return {
-              status: 0,
-              body: ruleset("Repository", "buildproveship/buildproveship"),
-            };
-          if (
-            apiPath ===
-            `repos/buildproveship/buildproveship/commits/${headSha}/check-runs`
-          )
-            return { status: 0, body: { check_runs: [checkRun] } };
-          return { status: 1 };
-        },
+        "buildproveship/buildproveship",
+        headSha,
+        [checkRun],
         () => {
           const res = verifyMergeProof(work, headSha, {
             url: "https://github.com/buildproveship/buildproveship.git",
@@ -269,30 +251,11 @@ test("verifyMergeProof accepts green Cloud CI (ci / ci) on hosted-merge-gate rep
     const statusOnlySha = runGit(statusWithoutPolicy, "rev-parse", "HEAD");
     process.env["FAKE_GH_EXTRA_SUFFIXES"] =
       `commits/${statusOnlySha}/check-runs`;
-    withFakeGh(
+    withRepoAndCheckRunGh(
       statusWithoutPolicy,
-      (apiPath) => {
-        if (apiPath === "repos/example/consumer/rules/branches/main")
-          return { status: 0, body: ruleset("Repository", "example/consumer") };
-        if (
-          apiPath ===
-          `repos/example/consumer/commits/${statusOnlySha}/check-runs`
-        )
-          return {
-            status: 0,
-            body: {
-              check_runs: [
-                {
-                  name: "ci / ci",
-                  status: "completed",
-                  conclusion: "success",
-                  app: { id: 15368 },
-                },
-              ],
-            },
-          };
-        return { status: 1 };
-      },
+      "example/consumer",
+      statusOnlySha,
+      [greenRun],
       () => {
         const res = verifyMergeProof(statusWithoutPolicy, statusOnlySha, {
           url: "https://github.com/example/consumer.git",
@@ -344,30 +307,11 @@ test("verifyMergeProof accepts green Cloud CI (ci / ci) on hosted-merge-gate rep
         assert.match(res.reason, /not enforced/);
       },
     );
-    withFakeGh(
+    withRepoAndCheckRunGh(
       localOnly,
-      (apiPath) => {
-        if (apiPath === "repos/example/consumer/rules/branches/main")
-          return { status: 0, body: ruleset("Repository", "example/consumer") };
-        if (
-          apiPath ===
-          `repos/example/consumer/commits/${bootstrapSha}/check-runs`
-        )
-          return {
-            status: 0,
-            body: {
-              check_runs: [
-                {
-                  name: "ci / ci",
-                  status: "completed",
-                  conclusion: "success",
-                  app: { id: 15368 },
-                },
-              ],
-            },
-          };
-        return { status: 1 };
-      },
+      "example/consumer",
+      bootstrapSha,
+      [greenRun],
       () => {
         assert.deepEqual(
           verifyMergeProof(localOnly, bootstrapSha, {

@@ -6,9 +6,9 @@ import {
   scanLines,
   skillCopies,
   sourceGlob,
-} from "./rules.js";
+} from "./shared.js";
 
-/** @typedef {import("./rules.js").Rule} Rule */
+/** @typedef {import("./shared.js").Rule} Rule */
 
 /**
  * Standard 1: RR-03, RR-04, TM-11, TM-12, UPF-01, UPF-02, FUI-17. Deprecated, legacy and compatibility code.
@@ -88,9 +88,29 @@ function legacyPathNames(repo, config) {
     }));
 }
 
+/**
+ * RRDPLAT-460: Legacy per-repo guardrails JSON filename is superseded by `buildproveship-guardrails.json`.
+ *
+ * @type {Rule}
+ */
+function legacyGuardrailsConfig(repo) {
+  const legacyConfig = /(?:^|\/)release[r]eady-guardrails\.json$/i;
+  return repo.paths
+    .filter((path) => !matches(path, alwaysExcluded) && legacyConfig.test(path))
+    .map((path) => ({
+      rule: "legacy-guardrails-config",
+      path,
+      line: 0,
+      severity: /** @type {const} */ ("warning"),
+      message:
+        "legacy guardrails config filename: rename to buildproveship-guardrails.json",
+    }));
+}
+
 /** Every legacy and hand-rolled-code rule, in report order. */
 export const legacyRules = [
   legacyMarkers,
   handWrittenXmlParser,
   legacyPathNames,
+  legacyGuardrailsConfig,
 ];

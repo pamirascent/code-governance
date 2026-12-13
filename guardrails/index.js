@@ -9,13 +9,13 @@ import { dirname, join } from "node:path";
 import { Ajv } from "ajv";
 import { legacyRules } from "./old-code-rules.js";
 import { reviewRules } from "./review-rules.js";
+import { rules } from "./rules.js";
 import {
   alwaysExcluded,
   generatedGlobs,
   matches,
-  rules,
   skillCopies,
-} from "./rules.js";
+} from "./shared.js";
 import { skillDrift } from "./skill.js";
 
 const require = createRequire(import.meta.url);
@@ -42,6 +42,7 @@ const jscpdFormats = "javascript,typescript,jsx,tsx,python";
  * @property {{ path: string; reason: string }[]} [contractPaths]
  * @property {{ maxLines?: number; reason?: string; generated?: { path: string; reason: string }[] }} [fileLength]
  * @property {{ include?: string[] }} [skills]
+ * @property {{ maxOldSpaceSizeMb?: number; reason?: string }} [memoryBudget]
  */
 
 /**
@@ -72,7 +73,7 @@ export function loadConfig(root) {
  * Tracked and unignored files, as git sees them.
  *
  * @param {string} root
- * @returns {import("./rules.js").RepoFiles}
+ * @returns {import("./shared.js").RepoFiles}
  */
 export function repoFiles(root) {
   const output = execFileSync(
@@ -110,7 +111,7 @@ export function repoFiles(root) {
 /**
  * Split findings into reported and allowed, and report allowlist entries that matched nothing.
  *
- * @param {import("./rules.js").Finding[]} findings
+ * @param {import("./shared.js").Finding[]} findings
  * @param {AllowEntry[]} allow
  */
 export function applyAllowlist(findings, allow) {
@@ -156,7 +157,7 @@ export function applyAllowlist(findings, allow) {
  * that already has them. The reasons are left empty on purpose: the config does not validate until a person writes
  * each one (for legacy code: the named current consumer, or the finding ID tracking its removal).
  *
- * @param {import("./rules.js").Finding[]} findings
+ * @param {import("./shared.js").Finding[]} findings
  * @returns {AllowEntry[]}
  */
 export function baseline(findings) {

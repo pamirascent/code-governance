@@ -3,21 +3,18 @@
 // Evidence: synthetic
 // Scope: release.yml's trigger, job order and the real "Untagged version" shell against a local fixture repository; it does not call GitHub or publish anything.
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { spawnSync } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { parse } from "yaml";
+import {
+  loadWorkflowYaml,
+  makeWorkflowSandbox,
+} from "./release-workflow-helpers.js";
 
 /** @typedef {{ name?: string, uses?: string, run?: string, id?: string }} Step */
 /** @type {{ on: Record<string, any>, permissions: Record<string, string>, jobs: Record<string, { if?: string, needs?: string, permissions?: Record<string, string>, outputs?: Record<string, string>, env?: Record<string, string>, steps: Step[] }> }} */
-const workflow = parse(
-  readFileSync(
-    new URL("../.github/workflows/release.yml", import.meta.url),
-    "utf8",
-  ),
-);
+const workflow = loadWorkflowYaml("../.github/workflows/release.yml");
 
 test("a merge to main that touches package.json starts the release; tags never do", () => {
   assert.deepEqual(workflow.on.push, {
@@ -54,18 +51,12 @@ test("publish runs only for an untagged version, and tags only after the checks 
 });
 
 test("Untagged version reads package.json and skips a version that is already tagged", (t) => {
-  const root = mkdtempSync(join(tmpdir(), "release auto tag "));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
-  const env = Object.fromEntries(
-    Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")),
+  const { root, env, git, initRepo } = makeWorkflowSandbox(
+    t,
+    "release auto tag ",
   );
   const work = join(root, "work");
-  /** @param {string} cwd @param {string[]} args */
-  const git = (cwd, args) =>
-    execFileSync("git", args, { cwd, env, encoding: "utf8" }).trim();
-  git(root, ["init", "-q", work]);
-  git(work, ["config", "user.name", "Fixture"]);
-  git(work, ["config", "user.email", "fixture@example.invalid"]);
+  initRepo(work);
   const step = workflow.jobs.version?.steps.find(
     (s) => s.name === "Untagged version",
   );

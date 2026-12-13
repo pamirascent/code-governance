@@ -25,7 +25,9 @@ export function measure(path, content) {
     /^scripts\/(?:repository-inventory\/generated\/.*|source-inventory\/[^/]+)\.json$/u.test(
       path,
     ) ||
-    path === ".claude/hooks/no-bypass.js"
+    path === ".claude/hooks/no-bypass.js" ||
+    /^(?:\.claude\/)?skills\/release[r]eady-code-quality(?:\/|$)/u.test(path) ||
+    /(?:^|\/)release[r]eady-guardrails\.json$/iu.test(path)
   )
     counts["forbidden-file"] = 1;
   if (nonProduction.test(path)) return counts;

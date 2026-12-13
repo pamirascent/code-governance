@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseEslintJson as parse } from "../src/eslint-import.js";
+import {
+  assertNoPrototypeRead,
+  assertRejectedBeforeJsonParse,
+} from "./import-test-helpers.js";
 import { omitKey } from "./omit-key.js";
 const file = () => ({
   messages: [] as unknown[],
@@ -22,25 +26,12 @@ await test("inherited required fields and fatal metadata never supply own values
         : key === "fatal"
           ? { ...file(), messages: [{ severity: 2 }], errorCount: 1 }
           : omitKey(file(), key);
-    const raw = JSON.stringify([f]);
-    const previous = Object.getOwnPropertyDescriptor(Object.prototype, key);
-    let reads = 0;
-    let result: ReturnType<typeof parse>;
-    try {
-      Object.defineProperty(Object.prototype, key, {
-        configurable: true,
-        get() {
-          reads++;
-          throw new Error("Inherited field must not be read");
-        },
-      });
-      result = parse(raw);
-    } finally {
-      if (previous) Object.defineProperty(Object.prototype, key, previous);
-      else Reflect.deleteProperty(Object.prototype, key);
-    }
-    assert.equal(reads, 0);
-    assert.deepEqual(result, key === "fatal" ? parsed(1) : invalid);
+    assertNoPrototypeRead(
+      key,
+      JSON.stringify([f]),
+      parse,
+      key === "fatal" ? parsed(1) : invalid,
+    );
   }
 });
 await test("empty reports and valid severities parse without execution claims", () => {
@@ -203,19 +194,7 @@ await test("UTF-8 byte cap is checked before JSON.parse", () => {
   assert.deepEqual(parse(exact), parsed(0));
   const over = exact + " ";
   const multibyte = JSON.stringify([{ ...file(), source: "é".repeat(140000) }]);
-  const original = JSON.parse;
-  let calls = 0;
-  JSON.parse = ((...args: Parameters<typeof JSON.parse>): unknown => {
-    calls++;
-    return original(...args);
-  }) as typeof JSON.parse;
-  try {
-    assert.deepEqual(parse(over), invalid);
-    assert.deepEqual(parse(multibyte), invalid);
-    assert.equal(calls, 0);
-  } finally {
-    JSON.parse = original;
-  }
+  assertRejectedBeforeJsonParse([over, multibyte], parse, invalid);
 });
 
 await test("the byte cap is 256 KiB by default, caller-raisable only up to the scan output limit", () => {

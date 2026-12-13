@@ -5,21 +5,14 @@ import {
   verifyCopy,
   settingsEntries,
 } from "./hook-settings.js";
+import { assertSafeSyncPath, writeSafeSyncFile } from "./sync-fs.js";
 // The buildproveship-code-quality, buildproveship-rules, and optional specialized skills ship in this package under
 // skills/; every consumer repo keeps a byte-identical copy of its configured skills under skills/ plus a
 // .claude/skills loader stub, and names the two core skills in AGENTS.md and CLAUDE.md. `buildproveship-guardrails
 // sync` writes the copies; the `skill-drift` rule fails when one differs.
-import {
-  lstat,
-  mkdir,
-  open,
-  readdir,
-  readFile,
-  realpath,
-  rm,
-} from "node:fs/promises";
-import { constants as fsConstants, existsSync, realpathSync } from "node:fs";
-import { dirname, join, relative, resolve, sep } from "node:path";
+import { readdir, readFile, realpath, rm } from "node:fs/promises";
+import { existsSync, realpathSync } from "node:fs";
+import { join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse as parseYaml } from "yaml";
 
@@ -32,13 +25,13 @@ const coreSkillNames = [skillName, rulesSkillName];
 // name any more (RRDSCRUM-944): sync removes its copy and its alias stub, and skill-drift reports either one.
 const oldSkillName = "releaseready-code-quality";
 const oldDesignSkillName = "releaseready-design-guardrails";
-const oldPaths = [
-  `skills/${oldSkillName}/SKILL.md`,
-  `.claude/skills/${oldSkillName}/SKILL.md`,
+const oldSkillPrefixes = [
+  `skills/${oldSkillName}/`,
+  `.claude/skills/${oldSkillName}/`,
 ];
-const oldDesignPaths = [
-  `skills/${oldDesignSkillName}/SKILL.md`,
-  `.claude/skills/${oldDesignSkillName}/SKILL.md`,
+const oldDesignPrefixes = [
+  `skills/${oldDesignSkillName}/`,
+  `.claude/skills/${oldDesignSkillName}/`,
 ];
 const skillDir = `skills/${skillName}`;
 // The no-bypass block (owner CI decision, 1 Dec 2026, RRDPLAT-187): a Claude Code PreToolUse hook that refuses commands
@@ -191,12 +184,12 @@ async function expectedFiles(selectedSkills) {
 /**
  * skill-drift: the repo's copies equal the published skills; AGENTS.md and CLAUDE.md point to both.
  *
- * @param {import("./rules.js").RepoFiles} repo
+ * @param {import("./shared.js").RepoFiles} repo
  * @param {{ skills?: { include?: string[] } }} [config]
- * @returns {Promise<import("./rules.js").Finding[]>}
+ * @returns {Promise<import("./shared.js").Finding[]>}
  */
 export async function skillDrift(repo, config = {}) {
-  /** @type {import("./rules.js").Finding[]} */
+  /** @type {import("./shared.js").Finding[]} */
   const findings = [];
   const selectedSkills = await resolveSkillNames({
     ...(config.skills?.include ? { include: config.skills.include } : {}),
@@ -229,15 +222,19 @@ export async function skillDrift(repo, config = {}) {
       });
     }
   }
-  for (const path of oldPaths.filter((p) => present.has(p))) {
+  for (const path of repo.paths.filter((p) =>
+    oldSkillPrefixes.some((prefix) => p.startsWith(prefix)),
+  )) {
     findings.push({
       rule: "skill-drift",
       path,
       line: 0,
-      message: `renamed to ${skillDir}: run \`npx buildproveship-guardrails sync\` to remove the old copy`,
+      message: `retired alias renamed to ${skillDir}: run \`npx buildproveship-guardrails sync\` to remove the old copy`,
     });
   }
-  for (const path of oldDesignPaths.filter((p) => present.has(p))) {
+  for (const path of repo.paths.filter((p) =>
+    oldDesignPrefixes.some((prefix) => p.startsWith(prefix)),
+  )) {
     findings.push({
       rule: "skill-drift",
       path,
@@ -292,123 +289,6 @@ export async function skillDrift(repo, config = {}) {
     }
   }
   return findings;
-}
-
-/** @param {string} target */
-async function lstatOrNull(target) {
-  try {
-    return await lstat(target);
-  } catch (error) {
-    if (
-      error &&
-      typeof error === "object" &&
-      "code" in error &&
-      error.code === "ENOENT"
-    ) {
-      return null;
-    }
-    throw error;
-  }
-}
-
-/**
- * Refuse to delete or write through symlinked sync directories (including dangling symlinks),
- * unless `relativePath` is `skills` resolving directly to this package's canonical `skills/` directory.
- *
- * @param {string} canonicalRoot
- * @param {string} root
- * @param {string} relativePath
- * @param {string} [allowedExternalRealpath]
- */
-async function assertSafeSyncTarget(
-  canonicalRoot,
-  root,
-  relativePath,
-  allowedExternalRealpath,
-) {
-  const candidate = join(root, relativePath);
-  const stats = await lstatOrNull(candidate);
-  if (!stats) return;
-  /** @type {string} */
-  let resolved;
-  try {
-    resolved = await realpath(candidate);
-  } catch {
-    throw new Error(
-      `refusing to sync across unresolved symlink "${relativePath}" in ${root}`,
-    );
-  }
-  if (allowedExternalRealpath && resolved === allowedExternalRealpath) return;
-  if (
-    stats.isSymbolicLink() ||
-    (resolved !== canonicalRoot &&
-      !resolved.startsWith(`${canonicalRoot}${sep}`))
-  ) {
-    throw new Error(
-      `refusing to sync across symlinked path "${relativePath}" in ${root} (resolves to ${resolved})`,
-    );
-  }
-}
-
-/**
- * Walk every path segment of `relativePath` to ensure neither intermediate directories
- * nor the leaf destination is a symlink or escapes `canonicalRoot`.
- *
- * @param {string} canonicalRoot
- * @param {string} root
- * @param {string} relativePath
- * @param {string} [allowedExternalRealpath]
- */
-async function assertSafeSyncPath(
-  canonicalRoot,
-  root,
-  relativePath,
-  allowedExternalRealpath,
-) {
-  if (relativePath.startsWith("/")) {
-    throw new Error(`refusing absolute sync path "${relativePath}"`);
-  }
-  const parts = relativePath.split("/").filter(Boolean);
-  if (parts.includes("..")) {
-    throw new Error(`refusing parent-traversal sync path "${relativePath}"`);
-  }
-  for (let i = 0; i < parts.length; i += 1) {
-    const prefix = parts.slice(0, i + 1).join("/");
-    await assertSafeSyncTarget(
-      canonicalRoot,
-      root,
-      prefix,
-      prefix === "skills" ? allowedExternalRealpath : undefined,
-    );
-  }
-}
-
-/**
- * Create parent directories safely and write `content` without following symlinks (`O_NOFOLLOW`).
- *
- * @param {string} canonicalRoot
- * @param {string} root
- * @param {string} relativePath
- * @param {string} content
- */
-async function writeSafeSyncFile(canonicalRoot, root, relativePath, content) {
-  await assertSafeSyncPath(canonicalRoot, root, relativePath);
-  const fullPath = join(root, relativePath);
-  await mkdir(dirname(fullPath), { recursive: true });
-  await assertSafeSyncPath(canonicalRoot, root, relativePath);
-  const handle = await open(
-    fullPath,
-    fsConstants.O_WRONLY |
-      fsConstants.O_CREAT |
-      fsConstants.O_TRUNC |
-      (fsConstants.O_NOFOLLOW ?? 0),
-    0o644,
-  );
-  try {
-    await handle.writeFile(content, "utf8");
-  } finally {
-    await handle.close();
-  }
 }
 
 /**

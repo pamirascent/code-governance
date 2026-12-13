@@ -1,6 +1,6 @@
 {
-  "version": "14.32.0",
-  "baseCommit": "68e0ebd595ceff0a7a649aa5f3192c595ddba514",
+  "version": "14.33.0",
+  "baseCommit": "a58f50a0f7ff5d2f8414b4a135cdd019766ed57b",
   "classification": "routine",
-  "rationale": "RRDPLAT-565 adds a separate opt-in architecture CLI and presets. Existing guardrail thresholds and enforcement stay unchanged."
+  "rationale": "Adds warn-only CI-cost, PR-workflow, packageManager, and Nov 2026 defect guardrails, fixes tag-only pre-push handling, strengthens retired skill/config guards, decomposes oversized internal modules below 500 LOC, and ratchets internal jscpd duplication without tightening error-level consumer rules."
 }

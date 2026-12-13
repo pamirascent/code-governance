@@ -2,12 +2,11 @@
 // Review status: Not Reviewed
 // Evidence: synthetic
 // Scope: committed-snapshot scanning against synthetic local Git fixtures with real Git, ESLint and TypeScript; not a hosted-service path.
+import { createGitSandbox } from "./test-fixtures-common.js";
 import { requireSupportedGit } from "./git-requirement.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { execFileSync } from "node:child_process";
 import {
-  mkdtemp,
   writeFile,
   readFile,
   rm,
@@ -29,19 +28,7 @@ import { runScannerProcess } from "../src/scanner-process.js";
 const linux = { skip: process.platform !== "linux" };
 
 async function fixture() {
-  const root = await mkdtemp(join(tmpdir(), "scanner-fixture-"));
-  const git = (...args: string[]) =>
-    execFileSync(requireSupportedGit(), args, {
-      cwd: root,
-      encoding: "utf8",
-      env: {
-        PATH: "/usr/bin",
-        HOME: root,
-        GIT_CONFIG_NOSYSTEM: "1",
-        GIT_CONFIG_GLOBAL: "/dev/null",
-      },
-    }).trim();
-  git("init", "-q");
+  const { root, git } = await createGitSandbox("scanner-fixture-");
   await writeFile(join(root, "source.ts"), "const value: number = 1;\n");
   await writeFile(
     join(root, "eslint.config.mjs"),

@@ -1,7 +1,7 @@
-import { matches, skillCopies, testGlobs } from "./rules.js";
+import { matches, skillCopies, testGlobs } from "./shared.js";
 
-/** @typedef {import("./rules.js").Finding} Finding */
-/** @typedef {import("./rules.js").Rule} Rule */
+/** @typedef {import("./shared.js").Finding} Finding */
+/** @typedef {import("./shared.js").Rule} Rule */
 
 /**
  * Components exported by `@buildproveship/ui-web` (v8). An app that declares one of these names itself holds a second component set.

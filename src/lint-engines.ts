@@ -4,10 +4,10 @@ import {
   type AdapterFinding,
   type EnvelopeReason,
   envelopeLimits,
-  findingFingerprint,
   isSafeRelativePath,
   redactMessage,
 } from "./adapter-envelope.js";
+import { assembleFindings } from "./finding-assembly.js";
 import { type ParsedOutput, type ScannerAdapter } from "./scanner-adapter.js";
 import { lintPins } from "./scanner-pins.js";
 
@@ -36,28 +36,7 @@ function finish(
   drafts: Omit<AdapterFinding, "fingerprint">[],
   partial: EnvelopeReason | undefined,
 ): ParsedOutput {
-  drafts.sort(
-    (a, b) =>
-      a.path.localeCompare(b.path, "en") ||
-      a.range.startLine - b.range.startLine ||
-      a.range.startColumn - b.range.startColumn ||
-      a.ruleId.localeCompare(b.ruleId, "en"),
-  );
-  if (drafts.length > envelopeLimits.findings) {
-    drafts.length = envelopeLimits.findings;
-    partial ??= "finding-limit";
-  }
-  const seen = new Map<string, number>();
-  const findings = drafts.map((d): AdapterFinding => {
-    const key = findingFingerprint(engine, d);
-    const n = seen.get(key) ?? 0;
-    seen.set(key, n + 1);
-    return {
-      ...d,
-      fingerprint: n === 0 ? key : findingFingerprint(engine, d, n),
-    };
-  });
-  return partial ? { findings, partial } : { findings };
+  return assembleFindings(engine, drafts, partial);
 }
 
 const cleanPath = (value: unknown): string | undefined => {

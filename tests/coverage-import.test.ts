@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseCoverageSummary as parse } from "../src/coverage-import.js";
+import {
+  assertNoPrototypeRead,
+  assertRejectedBeforeJsonParse,
+} from "./import-test-helpers.js";
 import { omitKey } from "./omit-key.js";
 const names = ["lines", "statements", "functions", "branches"] as const;
 const metric = () => ({ total: 4, covered: 3, skipped: 2, pct: "SECRET" });
@@ -22,25 +26,7 @@ await test("inherited root, metric and numeric fields are not read or accepted",
     }
   }
   for (const { key, value } of cases) {
-    const raw = JSON.stringify(value);
-    const previous = Object.getOwnPropertyDescriptor(Object.prototype, key);
-    let reads = 0;
-    let result: ReturnType<typeof parse>;
-    try {
-      Object.defineProperty(Object.prototype, key, {
-        configurable: true,
-        get() {
-          reads++;
-          throw new Error("Inherited field must not be read");
-        },
-      });
-      result = parse(raw);
-    } finally {
-      if (previous) Object.defineProperty(Object.prototype, key, previous);
-      else Reflect.deleteProperty(Object.prototype, key);
-    }
-    assert.equal(reads, 0);
-    assert.deepEqual(result, invalid);
+    assertNoPrototypeRead(key, JSON.stringify(value), parse, invalid);
   }
 });
 const expected = (total = 4, covered = 3, skipped = 2) => ({
@@ -195,17 +181,5 @@ await test("UTF-8 cap is inclusive and rejected before JSON.parse", () => {
   const exact = raw + " ".repeat(262144 - raw.length);
   assert.deepEqual(parse(exact), expected());
   const multibyte = JSON.stringify({ ...input(), source: "é".repeat(140000) });
-  const original = JSON.parse;
-  let calls = 0;
-  JSON.parse = ((...args: Parameters<typeof JSON.parse>): unknown => {
-    calls++;
-    return original(...args);
-  }) as typeof JSON.parse;
-  try {
-    assert.deepEqual(parse(exact + " "), invalid);
-    assert.deepEqual(parse(multibyte), invalid);
-    assert.equal(calls, 0);
-  } finally {
-    JSON.parse = original;
-  }
+  assertRejectedBeforeJsonParse([exact + " ", multibyte], parse, invalid);
 });

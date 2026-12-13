@@ -22,12 +22,18 @@ const rules = new Set([
   "workflow-uncached-install",
 ]);
 
-/** @param {Record<string, string>} files */
-async function hits(files) {
+const extraRules = new Set([
+  "package-manager-pin",
+  "workflow-missing-security-scan",
+  "workflow-missing-guardrails",
+]);
+
+/** @param {Record<string, string>} files @param {Set<string>} [filter] */
+async function hits(files, filter = rules) {
   return (
     (await findAll(await repo(files)))
       // thin-workflows has its own tests (thin-workflows.test.js); these fixtures use stepped workflows on purpose.
-      .filter((f) => rules.has(f.rule) && f.rule !== "thin-workflows")
+      .filter((f) => filter.has(f.rule) && f.rule !== "thin-workflows")
       .map((f) => `${f.rule} ${f.path}:${String(f.line)}`)
   );
 }
@@ -152,17 +158,20 @@ describe("diff-without-merge-base", () => {
   });
 });
 
-test("every rule ci-rules.js emits can be allowlisted", () => {
-  const source = readFileSync(
-    new URL("../guardrails/ci-rules.js", import.meta.url),
-    "utf8",
-  );
+test("every rule ci-rules.js and workflow-rules.js emit can be allowlisted", () => {
+  const source = [
+    readFileSync(new URL("../guardrails/ci-rules.js", import.meta.url), "utf8"),
+    readFileSync(
+      new URL("../guardrails/workflow-rules.js", import.meta.url),
+      "utf8",
+    ),
+  ].join("\n");
   const schema = readFileSync(
     new URL("../guardrails/config.schema.json", import.meta.url),
     "utf8",
   );
   const emitted = [...source.matchAll(/\brule: "([a-z-]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(new Set(emitted), rules);
+  assert.deepEqual(new Set(emitted), new Set([...rules, ...extraRules]));
   for (const rule of emitted) assert.ok(schema.includes(`"${rule}"`), rule);
 });
 
@@ -253,6 +262,136 @@ describe("CI cost guardrails", () => {
           "on:\n  workflow_dispatch:\njobs:\n  setup:\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1\n        with:\n          package-manager-cache: false\n      - run: pnpm install --frozen-lockfile\n",
       }),
       ["workflow-uncached-install .github/workflows/setup.yml:10"],
+    );
+  });
+
+  test("package-manager-pin, workflow-missing-security-scan, and workflow-missing-guardrails (RRDPLAT-278)", async () => {
+    assert.deepEqual(
+      await hits(
+        {
+          "package.json": JSON.stringify({
+            name: "app",
+            packageManager: "pnpm@12.28.0",
+          }),
+          "pnpm-lock.yaml": "lockfileVersion: '9.0'\n",
+          ".github/workflows/pr.yml":
+            "on:\n  pull_request:\n    branches: [main]\njobs:\n  ci:\n    runs-on: ubuntu-24.04\n    steps:\n      - uses: ./.github/actions/security-scan\n      - run: pnpm run check:guardrails\n",
+        },
+        extraRules,
+      ),
+      [],
+    );
+
+    assert.deepEqual(
+      await hits(
+        {
+          "package.json": JSON.stringify({ name: "app" }),
+          "pnpm-lock.yaml": "lockfileVersion: '9.0'\n",
+          ".github/workflows/pr.yml":
+            "on:\n  pull_request:\n    branches: [main]\njobs:\n  ci:\n    runs-on: ubuntu-24.04\n    steps:\n      - run: pnpm test\n",
+        },
+        extraRules,
+      ),
+      [
+        "package-manager-pin package.json:0",
+        "workflow-missing-security-scan .github/workflows/pr.yml:1",
+        "workflow-missing-guardrails .github/workflows/pr.yml:1",
+      ],
+    );
+
+    assert.deepEqual(
+      await hits(
+        {
+          "package.json": JSON.stringify({
+            name: "app",
+            packageManager: "npm@11.4.2",
+          }),
+          "pnpm-lock.yaml": "lockfileVersion: '9.0'\n",
+        },
+        extraRules,
+      ),
+      ["package-manager-pin package.json:0"],
+    );
+
+    for (const command of [
+      "trivy fs .",
+      "semgrep scan --config auto",
+      "zizmor .github/workflows",
+    ]) {
+      assert.deepEqual(
+        await hits(
+          {
+            "package.json": JSON.stringify({
+              name: "app",
+              packageManager: "pnpm@12.28.0",
+            }),
+            "pnpm-lock.yaml": "lockfileVersion: '9.0'\n",
+            ".github/workflows/pr.yml": `on:\n  pull_request:\n    branches: [main]\njobs:\n  ci:\n    runs-on: ubuntu-24.04\n    steps:\n      - run: ${command}\n      - run: pnpm run check:guardrails\n`,
+          },
+          extraRules,
+        ),
+        [],
+        `direct "${command}" step satisfies workflow-missing-security-scan`,
+      );
+    }
+
+    assert.deepEqual(
+      await hits(
+        {
+          "package.json": JSON.stringify({
+            name: "app",
+            packageManager: "pnpm@12.28.0",
+          }),
+          "pnpm-lock.yaml": "lockfileVersion: '9.0'\n",
+          ".github/workflows/pr.yml":
+            "on: pull_request\njobs:\n  ci:\n    runs-on: ubuntu-24.04\n    steps:\n      - run: trivy --version\n      - run: semgrep --version\n      - run: gitleaks version\n      - run: zizmor --version\n      - run: pnpm run check-docs\n      - run: pnpm run check:foo\n",
+        },
+        extraRules,
+      ),
+      [
+        "workflow-missing-security-scan .github/workflows/pr.yml:1",
+        "workflow-missing-guardrails .github/workflows/pr.yml:1",
+      ],
+      "version probes and suffixed check scripts do not satisfy PR gate checks",
+    );
+
+    for (const onHeader of ["on: pull_request", "on: [push, pull_request]"]) {
+      assert.deepEqual(
+        await hits(
+          {
+            "package.json": JSON.stringify({
+              name: "app",
+              packageManager: "pnpm@12.28.0",
+            }),
+            "pnpm-lock.yaml": "lockfileVersion: '9.0'\n",
+            ".github/workflows/pr.yml": `${onHeader}\njobs:\n  ci:\n    runs-on: ubuntu-24.04\n    steps:\n      - name: trivy\n        run: |\n          # trivy scan\n          # pnpm run check:guardrails\n          echo pnpm run check:guardrails\n          printf "gitleaks\\n"\n`,
+          },
+          new Set(["workflow-missing-concurrency", ...extraRules]),
+        ),
+        [
+          "workflow-missing-concurrency .github/workflows/pr.yml:1",
+          "workflow-missing-security-scan .github/workflows/pr.yml:1",
+          "workflow-missing-guardrails .github/workflows/pr.yml:1",
+        ],
+        `${onHeader} triggers checks and ignores comments, names, and echo/printf`,
+      );
+    }
+
+    assert.deepEqual(
+      await hits(
+        {
+          "package.json": JSON.stringify({
+            name: "app",
+            packageManager: "pnpm@12.28.0",
+          }),
+          "pnpm-lock.yaml": "lockfileVersion: '9.0'\n",
+          ".github/workflows/pr.yml":
+            'on: [pull_request]\nconcurrency:\n  group: pr\n  cancel-in-progress: true\njobs:\n  gate:\n    uses: pamirascent/code-governance/.github/workflows/quality-scan.yml@v14\n  local:\n    runs-on: ubuntu-24.04\n    steps:\n      - run: echo "starting" && pnpm run check:guardrails\n',
+        },
+        extraRules,
+      ),
+      [],
+      "reusable workflow job uses and chained run commands satisfy PR gate checks",
     );
   });
 });

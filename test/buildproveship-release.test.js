@@ -3,30 +3,19 @@
 // Evidence: synthetic
 // Scope: reusable-buildproveship-release.yml's jobs and its real "Tag the new version" shell against a local fixture repository with a stub gh; it does not call GitHub, tag or deploy anything.
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
-import {
-  chmodSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { spawnSync } from "node:child_process";
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { parse } from "yaml";
+import {
+  loadWorkflowYaml,
+  makeWorkflowSandbox,
+} from "./release-workflow-helpers.js";
 
 /** @typedef {{ name?: string, uses?: string, run?: string, id?: string, with?: Record<string, string> }} Step */
 /** @type {{ on: Record<string, any>, permissions: Record<string, string>, jobs: Record<string, { if?: string, needs?: string, permissions?: Record<string, string>, steps: Step[] }> }} */
-const workflow = parse(
-  readFileSync(
-    new URL(
-      "../.github/workflows/reusable-buildproveship-release.yml",
-      import.meta.url,
-    ),
-    "utf8",
-  ),
+const workflow = loadWorkflowYaml(
+  "../.github/workflows/reusable-buildproveship-release.yml",
 );
 
 test("only a push to main tags, and UAT deploys only after a new tag", () => {
@@ -56,21 +45,11 @@ test("the release starts the UAT deploy only, with a token limited to Actions on
 });
 
 test("Tag the new version tags an untagged X.Y.Z and skips 0.0.0, a tagged version and a bad version", (t) => {
-  const root = mkdtempSync(join(tmpdir(), "bps release "));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
-  const env = Object.fromEntries(
-    Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")),
-  );
+  const { root, env, git, initRepo } = makeWorkflowSandbox(t, "bps release ");
   const work = join(root, "work");
-  /** @param {string[]} args */
-  const git = (args) =>
-    execFileSync("git", args, { cwd: work, env, encoding: "utf8" }).trim();
-  mkdirSync(work);
-  git(["init", "-q"]);
-  git(["config", "user.name", "Fixture"]);
-  git(["config", "user.email", "fixture@example.invalid"]);
-  git(["commit", "-q", "--allow-empty", "-m", "fixture"]);
-  git(["tag", "v1.0.0"]);
+  initRepo(work);
+  git(work, ["commit", "-q", "--allow-empty", "-m", "fixture"]);
+  git(work, ["tag", "v1.0.0"]);
   const bin = join(root, "bin");
   mkdirSync(bin);
   const calls = join(root, "gh-calls");

@@ -9,7 +9,6 @@ import { chmod, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import type { EnvelopeScope } from "../src/adapter-envelope.js";
 import { correlateDependencyFindings } from "../src/dependency-correlation.js";
 import { parseOsvReport } from "../src/osv-adapter.js";
 import {
@@ -18,6 +17,7 @@ import {
   parseTrivyReport,
   runTrivyScan,
 } from "../src/trivy-adapter.js";
+import { makeEnvelopeScope } from "./test-fixtures-common.js";
 import { artefact, vulnerableReport } from "./osv-adapter-fixtures.js";
 import {
   cleanImage,
@@ -29,15 +29,7 @@ import {
   vulnerableImage,
 } from "./trivy-adapter-fixtures.js";
 
-const scope: EnvelopeScope = {
-  tenantId: "tenant-a",
-  projectId: "project-1",
-  repository: "acme/app",
-  commitSha: "a".repeat(40),
-  sourceId: "source-1",
-  jobId: "job-1",
-  attemptId: "attempt-1",
-};
+const scope = makeEnvelopeScope("a");
 const linux = process.platform === "linux";
 
 await test("parser reports package, advisory, severity source and fix version", () => {

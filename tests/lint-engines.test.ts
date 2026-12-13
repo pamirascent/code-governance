@@ -11,6 +11,7 @@ import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { makeEnvelopeScope } from "./test-fixtures-common.js";
 import type { EnvelopeScope } from "../src/adapter-envelope.js";
 import {
   type LintEngineId,
@@ -28,15 +29,7 @@ import { detectApplicability, normaliseSeverity } from "../src/quality-scan.js";
 import { runAdapter } from "../src/scanner-adapter.js";
 import { lintPins, releaseAssets } from "../src/scanner-pins.js";
 
-const scope: EnvelopeScope = {
-  tenantId: "tenant-a",
-  projectId: "project-1",
-  repository: "acme/app",
-  commitSha: "c".repeat(40),
-  sourceId: "source-1",
-  jobId: "job-1",
-  attemptId: "attempt-1",
-};
+const scope: EnvelopeScope = makeEnvelopeScope("c");
 const linux = { skip: process.platform !== "linux" };
 const dir = await mkdtemp(join(tmpdir(), "lint-engines-test-"));
 const sha = (text: string) => createHash("sha256").update(text).digest("hex");

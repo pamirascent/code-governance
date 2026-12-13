@@ -1,5 +1,8 @@
 {
   "$schema": "./guardrails/config.schema.json",
+  "jscpd": {
+    "threshold": 0.25
+  },
   "allow": [
     {
       "rule": "legacy-marker",
@@ -37,7 +40,7 @@
     },
     {
       "rule": "hand-written-archive-parser",
-      "path": "guardrails/rules.js",
+      "path": "guardrails/code-pattern-rules.js",
       "max": 1,
       "reason": "The rule's own pattern contains the ZIP signature it detects"
     },
@@ -107,7 +110,7 @@
     },
     {
       "rule": "copied-canonical-digest",
-      "path": "src/quality-scan-run.ts",
+      "path": "src/quality-scan-results.ts",
       "max": 1,
       "reason": "canonical() sorts keys to fingerprint quality-exceptions.json entries compared against the base commit; swapping in an RFC 8785 library would change fingerprints for existing exceptions, so it stays until a migration is designed."
     },
@@ -128,12 +131,6 @@
       "path": "tests/quality-measures.test.ts",
       "max": 2,
       "reason": "Local test variable 'legacy' holds the pre-5.4.3 jscpd per-file sources report shape that parseJscpdReport must reject as invalid; no legacy code path is kept."
-    },
-    {
-      "rule": "oversized-source-file",
-      "path": "src/quality-scan-run.ts",
-      "max": 1,
-      "reason": "src/quality-scan-run.ts orchestrates the whole quality scan run (source snapshot, scanner execution, exceptions, report assembly); split candidate, currently 1476 lines."
     }
   ]
 }

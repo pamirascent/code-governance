@@ -1,12 +1,31 @@
 // Guardrails that keep CI cheap (RRDPLAT-169, RRDPLAT-173): one shared TypeScript base, one lint program, and every
-// check run exactly once per pull request. Each is a pure function of the repo's files, like the rules in rules.js.
-import { parse as parseJsonc } from "jsonc-parser";
+// check run exactly once per pull request. Workflow-specific rules live in workflow-rules.js.
 import { posix } from "node:path";
-import { matches } from "./rules.js";
+import { isRecord, parseJsoncLoose } from "./dependency-rules.js";
+import { matches } from "./shared.js";
 import { lineLocator } from "./syntax.js";
+import {
+  packageManifest,
+  prGateWorkflowChecks,
+  thinWorkflows,
+  workflowCacheKeySha,
+  workflowCrossOrgSecretsInherit,
+  workflowMissingConcurrency,
+  workflowRules,
+  workflowUncachedInstall,
+} from "./workflow-rules.js";
 
-/** @typedef {import("./rules.js").Finding} Finding */
-/** @typedef {import("./rules.js").RepoFiles} RepoFiles */
+/** @typedef {import("./shared.js").Finding} Finding */
+/** @typedef {import("./shared.js").RepoFiles} RepoFiles */
+
+const exactPackageManagerPattern =
+  /^(pnpm|npm|yarn)@\d+\.\d+\.\d+(?:\+sha\d+\.[0-9a-f]+)?$/;
+
+const lockfileManagers = /** @type {const} */ ([
+  ["pnpm-lock.yaml", "pnpm"],
+  ["package-lock.json", "npm"],
+  ["yarn.lock", "yarn"],
+]);
 
 const sharedBase = "@pamirascent/code-governance/";
 /** The strictness options the shared base sets; a tsconfig that restates several is a copy of the base. */
@@ -26,18 +45,24 @@ const sharedBaseOptions = [
 const copyThreshold = 3;
 
 /**
- * @param {unknown} value
- * @returns {value is Record<string, unknown>}
+ * Iterate `[packagePath, scriptName, command]` entries across all package.json manifests.
+ *
+ * @param {RepoFiles} repo
+ * @returns {{ path: string; name: string; command: string }[]}
  */
-function isRecord(value) {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-/** @param {string} text */
-function readJsonc(text) {
-  return /** @type {unknown} */ (
-    parseJsonc(text, [], { allowTrailingComma: true })
-  );
+function packageScripts(repo) {
+  /** @type {{ path: string; name: string; command: string }[]} */
+  const entries = [];
+  for (const path of repo.paths.filter((p) => matches(p, "**/package.json"))) {
+    const manifest = parseJsoncLoose(repo.read(path));
+    const scripts =
+      isRecord(manifest) && isRecord(manifest.scripts) ? manifest.scripts : {};
+    for (const [name, value] of Object.entries(scripts)) {
+      if (typeof value === "string")
+        entries.push({ path, name, command: value });
+    }
+  }
+  return entries;
 }
 
 /**
@@ -52,7 +77,7 @@ function readJsonc(text) {
 function chainRoot(repo, path, seen = new Set()) {
   if (seen.has(path) || !repo.paths.includes(path)) return undefined;
   seen.add(path);
-  const config = readJsonc(repo.read(path));
+  const config = parseJsoncLoose(repo.read(path));
   const extend = isRecord(config) ? config.extends : undefined;
   const first = Array.isArray(extend) ? extend[0] : extend;
   if (typeof first !== "string") return undefined;
@@ -78,7 +103,7 @@ export function tsconfigCopiesBase(repo) {
   for (const path of repo.paths.filter((p) =>
     matches(p, "**/tsconfig*.json"),
   )) {
-    const config = readJsonc(repo.read(path));
+    const config = parseJsoncLoose(repo.read(path));
     if (!isRecord(config)) continue;
     const options = config.compilerOptions;
     if (!isRecord(options)) continue;
@@ -138,26 +163,20 @@ export function eslintManyProjects(repo) {
 export function checkRunsTwice(repo) {
   /** @type {Finding[]} */
   const findings = [];
-  for (const path of repo.paths.filter((p) => matches(p, "**/package.json"))) {
-    const manifest = readJsonc(repo.read(path));
-    const scripts =
-      isRecord(manifest) && isRecord(manifest.scripts) ? manifest.scripts : {};
-    for (const [name, value] of Object.entries(scripts)) {
-      if (typeof value !== "string") continue;
-      const steps = value.split("&&").map((step) => step.trim());
-      const repeated = steps.find(
-        (step, i) =>
-          /^(?:npm|pnpm) run \S+$/.test(step) && steps.indexOf(step) !== i,
-      );
-      if (!repeated) continue;
-      findings.push({
-        rule: "check-runs-twice",
-        path,
-        line: 0,
-        message: `script "${name}" runs "${repeated}" more than once: each check must run exactly once`,
-        text: repeated,
-      });
-    }
+  for (const { path, name, command } of packageScripts(repo)) {
+    const steps = command.split("&&").map((step) => step.trim());
+    const repeated = steps.find(
+      (step, i) =>
+        /^(?:npm|pnpm) run \S+$/.test(step) && steps.indexOf(step) !== i,
+    );
+    if (!repeated) continue;
+    findings.push({
+      rule: "check-runs-twice",
+      path,
+      line: 0,
+      message: `script "${name}" runs "${repeated}" more than once: each check must run exactly once`,
+      text: repeated,
+    });
   }
   return findings;
 }
@@ -225,21 +244,15 @@ function runsManyTestFiles(script) {
 export function slowCiSettings(repo) {
   /** @type {Finding[]} */
   const findings = [];
-  for (const path of repo.paths.filter((p) => matches(p, "**/package.json"))) {
-    const manifest = readJsonc(repo.read(path));
-    const scripts =
-      isRecord(manifest) && isRecord(manifest.scripts) ? manifest.scripts : {};
-    for (const [name, value] of Object.entries(scripts)) {
-      if (typeof value !== "string") continue;
-      if (runsManyTestFiles(value) && !value.includes("--test-concurrency")) {
-        findings.push({
-          rule: "test-concurrency",
-          path,
-          line: 0,
-          message: `script "${name}" runs node --test without --test-concurrency (the default is 1 file at a time on a 2-vCPU runner)`,
-          text: value,
-        });
-      }
+  for (const { path, name, command } of packageScripts(repo)) {
+    if (runsManyTestFiles(command) && !command.includes("--test-concurrency")) {
+      findings.push({
+        rule: "test-concurrency",
+        path,
+        line: 0,
+        message: `script "${name}" runs node --test without --test-concurrency (the default is 1 file at a time on a 2-vCPU runner)`,
+        text: command,
+      });
     }
   }
   return findings;
@@ -284,353 +297,64 @@ export function diffWithoutMergeBase(repo) {
   return findings;
 }
 
-/** Workflow files that GitHub itself requires to have steps. */
-const stepsRequiredBy = new Set(["copilot-setup-steps.yml"]);
-const governanceWorkflows = "pamirascent/code-governance/.github/workflows/";
-
 /**
- * Job-level keys of a workflow, read from the text (no YAML parser: guardrails ship with few dependencies).
- *
- * @param {string} text
- * @returns {{ job: string; key: string; value: string; line: number }[]}
- */
-function jobKeys(text) {
-  const lines = text.split("\n");
-  const start = lines.findIndex((l) => /^jobs:\s*(#.*)?$/.test(l));
-  if (start < 0) return [];
-  /** @type {{ job: string; key: string; value: string; line: number }[]} */
-  const keys = [];
-  let jobIndent = -1;
-  let keyIndent = -1;
-  let job = "";
-  for (let i = start + 1; i < lines.length; i++) {
-    const raw = lines[i] ?? "";
-    if (!raw.trim() || raw.trim().startsWith("#")) continue;
-    const indent = raw.search(/\S/);
-    if (indent === 0) break;
-    if (jobIndent < 0) jobIndent = indent;
-    const entry = /^([\w.-]+):\s*(.*)$/.exec(raw.trim());
-    if (!entry) continue;
-    if (indent === jobIndent) {
-      job = entry[1] ?? "";
-      keyIndent = -1;
-    } else if (keyIndent < 0 && indent > jobIndent) {
-      keyIndent = indent;
-    }
-    if (indent === keyIndent)
-      keys.push({
-        job,
-        key: entry[1] ?? "",
-        value: (entry[2] ?? "").replace(/\s+#.*$/, ""),
-        line: i + 1,
-      });
-  }
-  return keys;
-}
-
-/**
- * 1 Dec 2026 (owner, RRDPLAT-187): "all repos should use the governance reusable workflow, instead maintaining repo
- * level". A consumer's workflow job calls `pamirascent/code-governance/.github/workflows/<name>.yml@<version>` and has no
- * `steps:` of its own. Allowed: this repo (it owns the reusable workflows) and `copilot-setup-steps.yml`, which GitHub
- * requires to have steps. Warn-only in its first release (14.2.0): consumers still have workflows with steps.
+ * RRDPLAT-278: Root package.json with a lockfile must pin `packageManager` to an exact `<pm>@<x.y.z>` version.
  *
  * @param {RepoFiles} repo
  * @returns {Finding[]}
  */
-export function thinWorkflows(repo) {
-  const manifest = repo.paths.includes("package.json")
-    ? readJsonc(repo.read("package.json"))
-    : undefined;
-  if (isRecord(manifest) && manifest.name === "@pamirascent/code-governance")
-    return [];
-  /** @type {Finding[]} */
-  const findings = [];
-  for (const path of repo.paths.filter((p) =>
-    matches(p, ".github/workflows/*.{yml,yaml}"),
-  )) {
-    if (stepsRequiredBy.has(posix.basename(path))) continue;
-    for (const { job, key, value, line } of jobKeys(repo.read(path))) {
-      const ownSteps = key === "steps";
-      const foreignUses =
-        key === "uses" && !value.startsWith(governanceWorkflows);
-      if (!ownSteps && !foreignUses) continue;
-      findings.push({
-        rule: "thin-workflows",
-        path,
-        line,
+export function packageManagerPin(repo) {
+  const manifest = packageManifest(repo);
+  if (!manifest) return [];
+  const presentLockfiles = lockfileManagers.filter(([file]) =>
+    repo.paths.includes(file),
+  );
+  if (presentLockfiles.length === 0) return [];
+  const pin =
+    typeof manifest.packageManager === "string" ? manifest.packageManager : "";
+  const match = exactPackageManagerPattern.exec(pin);
+  if (!match) {
+    return [
+      {
+        rule: "package-manager-pin",
+        path: "package.json",
+        line: 0,
         severity: "warning",
-        message: ownSteps
-          ? `job "${job}" has its own steps: call a reusable workflow (uses: ${governanceWorkflows}<name>.yml@<version>) and keep only a thin caller; add an input to the reusable workflow for a real difference`
-          : `job "${job}" calls "${value}": call a reusable workflow in ${governanceWorkflows}`,
-        text: `${key}: ${value}`.trim(),
-      });
-    }
+        message:
+          'root package.json must pin "packageManager" to an exact version (for example "pnpm@12.28.0" or "npm@11.4.2")',
+        text: pin,
+      },
+    ];
   }
-  return findings;
-}
-
-const workflowGlob = ".github/workflows/*.{yml,yaml}";
-const packageStorePattern =
-  /pnpm\/store|~\/\.npm|\/\.npm|\.cache\/pip|\.cache\/uv/;
-const volatileCacheKeyPattern = /github\.sha|github\.run_id/;
-const installCommandPattern = /\b(?:pnpm\s+install|npm\s+ci)\b/;
-
-/**
- * Top-level `on:` section of a workflow YAML file.
- *
- * @param {string} text
- * @returns {string}
- */
-function workflowOnSection(text) {
-  const lines = text.split("\n");
-  const start = lines.findIndex((l) => /^on:\s*(?:#.*)?$/.test(l));
-  if (start < 0) return "";
-  const section = [lines[start] ?? ""];
-  for (let i = start + 1; i < lines.length; i++) {
-    const line = lines[i] ?? "";
-    if (/^[a-zA-Z0-9_-]+:/.test(line)) break;
-    section.push(line);
-  }
-  return section.join("\n");
-}
-
-/**
- * PR workflows must cancel superseded runs on new pushes so stale commits do not burn billed minutes.
- *
- * @param {RepoFiles} repo
- * @returns {Finding[]}
- */
-export function workflowMissingConcurrency(repo) {
-  /** @type {Finding[]} */
-  const findings = [];
-  for (const path of repo.paths.filter((p) => matches(p, workflowGlob))) {
-    const text = repo.read(path);
-    const onSection = workflowOnSection(text);
-    if (!/^\s*(?:-\s*)?pull_request(?::|\s|$)/m.test(onSection)) continue;
-    const hasCancel =
-      /^\s*cancel-in-progress:\s*(?:true|\$\{\{[^}]*(?:pull_request|true)[^}]*\}\})/m.test(
-        text,
-      );
-    if (/^\s*concurrency:\s*(?:#.*)?$/m.test(text) && hasCancel) continue;
-    findings.push({
-      rule: "workflow-missing-concurrency",
-      path,
-      line: 1,
-      severity: "warning",
-      message:
-        "pull_request workflow lacks concurrency with cancel-in-progress: true (stale pushes waste billed minutes)",
-      text: "pull_request",
-    });
-  }
-  return findings;
-}
-
-/**
- * Cross-org `secrets: inherit` silently drops secrets when calling `pamirascent/code-governance`.
- *
- * @param {RepoFiles} repo
- * @returns {Finding[]}
- */
-export function workflowCrossOrgSecretsInherit(repo) {
-  const manifest = repo.paths.includes("package.json")
-    ? readJsonc(repo.read("package.json"))
-    : undefined;
+  const pinnedManager = match[1];
+  const expectedManagers = presentLockfiles.map(([, mgr]) => mgr);
   if (
-    isRecord(manifest) &&
-    typeof manifest.name === "string" &&
-    manifest.name.startsWith("@pamirascent/")
-  )
-    return [];
-  /** @type {Finding[]} */
-  const findings = [];
-  for (const path of repo.paths.filter((p) => matches(p, workflowGlob))) {
-    /** @type {Map<string, { uses?: string; secrets?: string; secretsLine?: number }>} */
-    const byJob = new Map();
-    for (const entry of jobKeys(repo.read(path))) {
-      const current = byJob.get(entry.job) ?? {};
-      if (entry.key === "uses") current.uses = entry.value;
-      if (entry.key === "secrets") {
-        current.secrets = entry.value;
-        current.secretsLine = entry.line;
-      }
-      byJob.set(entry.job, current);
-    }
-    for (const [job, info] of byJob) {
-      if (
-        info.uses?.startsWith(governanceWorkflows) &&
-        info.secrets === "inherit"
-      ) {
-        findings.push({
-          rule: "workflow-cross-org-secrets-inherit",
-          path,
-          line: info.secretsLine ?? 0,
-          severity: "warning",
-          message: `job "${job}" uses secrets: inherit with cross-org workflow ${governanceWorkflows}; pass declared secrets by name`,
-          text: "secrets: inherit",
-        });
-      }
-    }
+    !expectedManagers.includes(
+      /** @type {"pnpm" | "npm" | "yarn"} */ (pinnedManager),
+    )
+  ) {
+    return [
+      {
+        rule: "package-manager-pin",
+        path: "package.json",
+        line: 0,
+        severity: "warning",
+        message: `packageManager "${pin}" does not match lockfile (${presentLockfiles.map(([f]) => f).join(", ")})`,
+        text: pin,
+      },
+    ];
   }
-  return findings;
+  return [];
 }
 
-/**
- * Package-manager store caches keyed on `github.sha` or `github.run_id` re-upload hundreds of MB on every commit.
- *
- * @param {RepoFiles} repo
- * @returns {Finding[]}
- */
-export function workflowCacheKeySha(repo) {
-  /** @type {Finding[]} */
-  const findings = [];
-  for (const path of repo.paths.filter((p) => matches(p, workflowGlob))) {
-    const lines = repo.read(path).split("\n");
-    let inCacheStep = false;
-    let stepIndent = -1;
-    let inPathBlock = false;
-    let pathBlockIndent = -1;
-    let pathText = "";
-    let keyText = "";
-    let keyLine = 0;
-    let keyLineText = "";
-
-    const flush = () => {
-      if (
-        inCacheStep &&
-        packageStorePattern.test(pathText) &&
-        volatileCacheKeyPattern.test(keyText)
-      ) {
-        findings.push({
-          rule: "workflow-cache-key-sha",
-          path,
-          line: keyLine,
-          severity: "warning",
-          message:
-            "package-manager store cache key includes github.sha or github.run_id; key it on hashFiles() of the lockfile only",
-          text: keyLineText,
-        });
-      }
-      inCacheStep = false;
-      inPathBlock = false;
-      pathText = "";
-      keyText = "";
-      keyLine = 0;
-      keyLineText = "";
-    };
-
-    for (let i = 0; i < lines.length; i++) {
-      const raw = lines[i] ?? "";
-      const trimmed = raw.trim();
-      if (!trimmed || trimmed.startsWith("#")) continue;
-      const indent = raw.search(/\S/);
-      if (trimmed.startsWith("- ") && indent <= stepIndent) flush();
-      if (indent === 0) flush();
-      if (/^-\s+(?:id:|name:|uses:)/.test(trimmed)) {
-        flush();
-        stepIndent = indent;
-      }
-      if (/^(?:-\s+)?uses:\s*actions\/cache@/.test(trimmed)) {
-        inCacheStep = true;
-        if (stepIndent < 0) stepIndent = indent;
-        continue;
-      }
-      if (!inCacheStep) continue;
-      if (inPathBlock) {
-        if (indent > pathBlockIndent) {
-          pathText += `\n${trimmed}`;
-          continue;
-        }
-        inPathBlock = false;
-      }
-      const pathMatch = /^path:\s*(.*)$/.exec(trimmed);
-      if (pathMatch) {
-        const val = pathMatch[1] ?? "";
-        if (val === "|" || val === ">") {
-          inPathBlock = true;
-          pathBlockIndent = indent;
-        } else {
-          pathText += `\n${val}`;
-        }
-        continue;
-      }
-      const keyMatch = /^key:\s*(.*)$/.exec(trimmed);
-      if (keyMatch) {
-        keyText = keyMatch[1] ?? "";
-        keyLine = i + 1;
-        keyLineText = trimmed;
-      }
-    }
-    flush();
-  }
-  return findings;
-}
-
-/**
- * Hosted jobs running `pnpm install` or `npm ci` must enable lockfile-keyed store caching.
- *
- * @param {RepoFiles} repo
- * @returns {Finding[]}
- */
-export function workflowUncachedInstall(repo) {
-  /** @type {Finding[]} */
-  const findings = [];
-  for (const path of repo.paths.filter((p) => matches(p, workflowGlob))) {
-    const lines = repo.read(path).split("\n");
-    const start = lines.findIndex((l) => /^jobs:\s*(?:#.*)?$/.test(l));
-    if (start < 0) continue;
-    let jobIndent = -1;
-    let jobName = "";
-    let jobLines = /** @type {{ line: number; text: string }[]} */ ([]);
-
-    const flushJob = () => {
-      if (!jobName || jobLines.length === 0) return;
-      const joined = jobLines.map((l) => l.text).join("\n");
-      const hasSteps = jobLines.some((l) =>
-        /^\s+steps:\s*(?:#.*)?$/.test(l.text),
-      );
-      const selfHosted = /(?:runs-on:\s*.*(?:self-hosted|rr-local))/.test(
-        joined,
-      );
-      if (!hasSteps || selfHosted) return;
-      const installEntry = jobLines.find((l) =>
-        installCommandPattern.test(l.text),
-      );
-      if (!installEntry) return;
-      const hasSetupNodeCache =
-        /^\s+cache:\s*(?!false\b|""\s*$|''\s*$)\S+/m.test(joined);
-      const hasActionsCache =
-        /actions\/cache@/.test(joined) && packageStorePattern.test(joined);
-      if (!hasSetupNodeCache && !hasActionsCache) {
-        findings.push({
-          rule: "workflow-uncached-install",
-          path,
-          line: installEntry.line,
-          severity: "warning",
-          message: `job "${jobName}" installs dependencies without lockfile-keyed package-manager caching`,
-          text: installEntry.text.trim(),
-        });
-      }
-    };
-
-    for (let i = start + 1; i < lines.length; i++) {
-      const raw = lines[i] ?? "";
-      const trimmed = raw.trim();
-      if (!trimmed || trimmed.startsWith("#")) continue;
-      const indent = raw.search(/\S/);
-      if (indent === 0) break;
-      if (jobIndent < 0) jobIndent = indent;
-      if (indent === jobIndent) {
-        flushJob();
-        jobName = trimmed.replace(/:.*$/, "");
-        jobLines = [];
-      } else {
-        jobLines.push({ line: i + 1, text: raw });
-      }
-    }
-    flushJob();
-  }
-  return findings;
-}
+export {
+  prGateWorkflowChecks,
+  thinWorkflows,
+  workflowCacheKeySha,
+  workflowCrossOrgSecretsInherit,
+  workflowMissingConcurrency,
+  workflowUncachedInstall,
+};
 
 /** The CI-cost and workflow rules, in report order. */
 export const ciRules = [
@@ -638,11 +362,8 @@ export const ciRules = [
   eslintManyProjects,
   checkRunsTwice,
   slowCiSettings,
-  thinWorkflows,
-  workflowMissingConcurrency,
-  workflowCrossOrgSecretsInherit,
-  workflowCacheKeySha,
-  workflowUncachedInstall,
+  packageManagerPin,
+  ...workflowRules,
   bareGetByLabel,
   diffWithoutMergeBase,
 ];
