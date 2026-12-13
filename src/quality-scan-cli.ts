@@ -1,3 +1,8 @@
+import {
+  type Audience,
+  customerEngineAllowed,
+  legalDenial,
+} from "./scanner-policy.js";
 import { writeEnvelopes } from "./scanner-pages.js";
 import { changedFindings } from "./pr-findings.js";
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
@@ -40,6 +45,7 @@ import {
   trackedPaths,
 } from "./quality-scan-run.js";
 
+const env = process.env;
 const exec = promisify(execFile);
 
 async function readIfPresent(path: string): Promise<string | undefined> {
@@ -71,13 +77,8 @@ function resolveRepoPath(repo: string, candidate: string): string | undefined {
   return target;
 }
 
-/**
- * `install --dir D --scanners LIST` downloads and verifies pinned engines and
- * writes `D/install.json`. `run ...` scans the checked-out commit and writes
- * the report, envelopes and Markdown summary. Install failures never abort:
- * they are recorded and surface as failed engines in `run`.
- */
-async function install(args: string[]): Promise<number> {
+/** Record installation refusals and failures for the run summary. */
+async function install(args: string[], audience: Audience): Promise<number> {
   const dir = resolve(option(args, "dir") ?? "");
   const { selected, unknown } = parseScanners(option(args, "scanners") ?? "");
   if (unknown.length) {
@@ -102,6 +103,8 @@ async function install(args: string[]): Promise<number> {
       continue;
     }
     try {
+      if (audience !== "internal" && !customerEngineAllowed(id))
+        throw new Error(legalDenial);
       record.tools[id] = await installEngine(id, dir);
       process.stdout.write(`installed ${id}\n`);
     } catch (error) {
@@ -123,12 +126,7 @@ const localIdentityFlags = [
   "run-attempt",
 ];
 
-/**
- * `--manifest local` selects an explicit, flag-given identity for runs outside
- * GitHub Actions. Returns the validated flags, undefined when local mode is
- * off, or an error message (exit 2). Identity flags without `--manifest local`
- * are refused rather than ignored, and local mode never runs under Actions.
- */
+/** Validate explicit local identity flags outside Actions. */
 function localMode(
   args: string[],
   environment: NodeJS.ProcessEnv,
@@ -158,7 +156,7 @@ function localMode(
   return { flags };
 }
 
-async function run(args: string[]): Promise<number> {
+async function run(args: string[], audience: Audience): Promise<number> {
   const repo = resolve(option(args, "repo") ?? ".");
   const out = resolve(option(args, "out") ?? "quality-scan");
   const { selected, unknown } = parseScanners(option(args, "scanners") ?? "");
@@ -179,7 +177,8 @@ async function run(args: string[]): Promise<number> {
     );
     return 2;
   }
-  const local = localMode(args, process.env);
+
+  const local = localMode(args, env);
   if (local.error !== undefined) {
     process.stderr.write(`invalid input: ${local.error}\n`);
     return 2;
@@ -195,7 +194,7 @@ async function run(args: string[]): Promise<number> {
     process.stderr.write(`invalid input: ${tsconfigProblem.detail}\n`);
     return 2;
   }
-  const gitOverride = process.env.CODE_QUALITY_GIT_EXECUTABLE;
+  const gitOverride = env.CODE_QUALITY_GIT_EXECUTABLE;
   let gitExecutable: string;
   if (gitOverride !== undefined) {
     try {
@@ -235,7 +234,7 @@ async function run(args: string[]): Promise<number> {
   let loaded: ExceptionLoad;
   try {
     loaded = await loadExceptions({
-      environment: process.env,
+      environment: env,
       readEvent: (path) => readFile(path, "utf8"),
       readHead: () => readIfPresent(exceptionsFile),
       readBase: async (baseSha) => {
@@ -303,7 +302,7 @@ async function run(args: string[]): Promise<number> {
   else
     errors.yamllint =
       option(args, "yamllint-error") ?? "yamllint not installed";
-  const java = resolveJava(option(args, "java"), process.env);
+  const java = resolveJava(option(args, "java"), env);
   if (java.java) tools.java = java.java;
   else
     for (const id of ["pmd", "checkstyle"])
@@ -324,11 +323,8 @@ async function run(args: string[]): Promise<number> {
   const repoTrackedPaths = await trackedPaths(repo, gitExecutable);
   const scanned: EngineResult[] = await runEngines({
     repo,
-    scope: scopeFromEnvironment(
-      process.env,
-      commitSha,
-      local.flags?.repository,
-    ),
+    audience,
+    scope: scopeFromEnvironment(env, commitSha, local.flags?.repository),
     selected,
     tools,
     installErrors: errors,
@@ -388,7 +384,7 @@ async function run(args: string[]): Promise<number> {
     git: gitExecutable,
     repo,
     headSha: commitSha,
-    env: process.env,
+    env: env,
     readEvent: (path) => readFile(path, "utf8"),
     mergeBase: Boolean(base),
     baseRef: base ?? option(args, "base-ref"),
@@ -433,8 +429,7 @@ async function run(args: string[]): Promise<number> {
     JSON.stringify(
       buildReport({
         commitSha,
-        repository:
-          local.flags?.repository ?? process.env.GITHUB_REPOSITORY ?? "local",
+        repository: local.flags?.repository ?? env.GITHUB_REPOSITORY ?? "local",
         results,
         decision,
         languages,
@@ -446,12 +441,12 @@ async function run(args: string[]): Promise<number> {
   );
   const envelopeFiles = await writeEnvelopes(out, results);
   await writeFile(join(out, "summary.md"), summary);
-  if (process.env.GITHUB_STEP_SUMMARY)
-    await appendFile(process.env.GITHUB_STEP_SUMMARY, summary + "\n");
+  if (env.GITHUB_STEP_SUMMARY)
+    await appendFile(env.GITHUB_STEP_SUMMARY, summary + "\n");
   process.stdout.write(summary + "\n");
   // Manual dispatch lacks a trusted portal identity.
-  const actions = !local.flags && process.env.GITHUB_ACTIONS === "true";
-  if (actions && !manifestApplies(process.env))
+  const actions = !local.flags && env.GITHUB_ACTIONS === "true";
+  if (actions && !manifestApplies(env))
     process.stderr.write(
       "manifest skipped: manual workflow_dispatch run; the portal does not ingest it\n",
     );
@@ -466,7 +461,7 @@ async function run(args: string[]): Promise<number> {
       };
       const manifest = local.flags
         ? buildLocalManifest(local.flags, manifestInput)
-        : buildManifest(process.env, manifestInput);
+        : buildManifest(env, manifestInput);
       await writeFile(
         join(out, "manifest.json"),
         JSON.stringify(manifest, null, 2),
@@ -480,19 +475,22 @@ async function run(args: string[]): Promise<number> {
   return decision.exitCode;
 }
 
-const [command, ...rest] = process.argv.slice(2);
-(command === "install"
-  ? install(rest)
-  : command === "run"
-    ? run(rest)
-    : Promise.resolve(2)
-)
-  .then((code) => {
-    process.exitCode = code;
-  })
-  .catch((error: unknown) => {
+/** The reusable workflow passes its own policy decision. The local command
+ * always selects customer mode, regardless of environment or arguments. */
+export async function scanCommand(
+  audience: Audience,
+  [command, ...args]: string[],
+) {
+  try {
+    if (command === "install") return await install(args, audience);
+    if (command === "run") return await run(args, audience);
+    return 2;
+  } catch (error) {
     process.stderr.write(
       `quality-scan failed: ${error instanceof Error ? error.message : "unknown"}\n`,
     );
-    process.exitCode = 2;
-  });
+    return 2;
+  }
+}
+if (import.meta.main)
+  process.exitCode = await scanCommand("customer", process.argv.slice(2));

@@ -1,3 +1,4 @@
+import { legalDenial, customerEngineAllowed } from "./scanner-policy.js";
 import { execFile } from "node:child_process";
 import { resolve } from "node:path";
 import { promisify } from "node:util";
@@ -116,6 +117,10 @@ export async function runEngines(options: RunOptions): Promise<EngineResult[]> {
       out.set(engine, skipped(engine, "not-applicable", a.reason ?? "n/a"));
       return false;
     }
+    if (options.audience !== "internal" && !customerEngineAllowed(engine)) {
+      out.set(engine, failed(engine, legalDenial));
+      return false;
+    }
     return true;
   };
   const guard = async (
@@ -150,10 +155,11 @@ export async function runEngines(options: RunOptions): Promise<EngineResult[]> {
           path: options.rulesDirectory,
           version: releaseReadyRulesVersion,
         },
-        audience: "customer",
+        audience: options.audience ?? "customer",
       },
       { scope: options.scope, files },
     );
+    if (result.refusal === legalDenial) return failed("semgrep", legalDenial);
     const base = fromEnvelope("semgrep", result.envelope);
     return applyOmitted(
       result.refusal

@@ -159,12 +159,24 @@ jobs:
       # SwiftLint is the official static Linux binary (no Swift toolchain, no
       # macOS runner). `--repo` makes the install download it only when the
       # checkout has tracked .swift files, so other repositories pay nothing.
+      - name: Check scanner licenses before restoring tools
+        id: admission
+        working-directory: .quality-tool
+        run: |
+          node --input-type=module >> "$GITHUB_OUTPUT" <<'JS'
+          import { customerEngineAllowed } from "./dist/src/scanner-policy.js";
+          const audience = "${{ github.repository_owner == 'pamirascent' && 'internal' || 'customer' }}";
+          console.log("audience=" + audience);
+          for (const id of ["semgrep", "yamllint"]) {
+            console.log(id + "=" + (audience === "internal" || customerEngineAllowed(id)));
+          }
+          JS
       - id: engines-cache
         name: Cache pinned engines
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/code-quality/engines
-          key: cq-engines-${{ runner.os }}-${{ runner.arch }}-${{ inputs.code-governance-ref }}-${{ inputs.scanners }}-${{ steps.jvm.outputs.swift }}
+          key: cq-engines-${{ runner.os }}-${{ runner.arch }}-${{ inputs.code-governance-ref }}-${{ inputs.scanners }}-${{ steps.jvm.outputs.swift }}-${{ steps.admission.outputs.audience }}
       - name: Install pinned engines (sha256-verified)
         run: |
           cache_dir="$HOME/.cache/code-quality/engines"
@@ -175,17 +187,22 @@ jobs:
           fi
           rm -rf "$target_dir" "$cache_dir"
           mkdir -p "$target_dir"
-          node .quality-tool/dist/src/quality-scan-cli.js install --dir "$target_dir" --scanners "$CQ_SCANNERS" --repo "$GITHUB_WORKSPACE"
+          node --input-type=module - install --dir "$target_dir" --scanners "$CQ_SCANNERS" --repo "$GITHUB_WORKSPACE" <<'JS'
+          import { scanCommand } from "./.quality-tool/dist/src/quality-scan-cli.js";
+          process.exitCode = await scanCommand("${{ steps.admission.outputs.audience }}", process.argv.slice(2));
+          JS
           if [ -f "$target_dir/install.json" ] && node -e 'const fs = require("fs"); const j = JSON.parse(fs.readFileSync(process.argv[1], "utf8")); process.exit(Object.keys(j.errors || {}).length === 0 ? 0 : 1);' "$target_dir/install.json"; then
             mkdir -p "$(dirname "$cache_dir")"
             cp -a "$target_dir" "$cache_dir"
           fi
       - name: Cache pinned Semgrep venv
+        if: steps.admission.outputs.semgrep == 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/code-quality/semgrep
           key: cq-semgrep-${{ runner.os }}-${{ runner.arch }}-py${{ steps.jvm.outputs.python }}-${{ hashFiles('.quality-tool/scanners/semgrep-requirements.txt') }}
       - name: Install pinned Semgrep (hash-locked)
+        if: steps.admission.outputs.semgrep == 'true'
         id: semgrep
         run: |
           list=",$(printf '%s' "$CQ_SCANNERS" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]'),"
@@ -201,11 +218,13 @@ jobs:
             echo "error=hash-locked semgrep install failed" >> "$GITHUB_OUTPUT"
           fi
       - name: Cache pinned yamllint venv
+        if: steps.admission.outputs.yamllint == 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/code-quality/yamllint
           key: cq-yamllint-${{ runner.os }}-${{ runner.arch }}-py${{ steps.jvm.outputs.python }}-${{ hashFiles('.quality-tool/scanners/yamllint-requirements.txt') }}
       - name: Install pinned yamllint (hash-locked)
+        if: steps.admission.outputs.yamllint == 'true'
         id: yamllint
         run: |
           list=",$(printf '%s' "$CQ_SCANNERS" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]'),"
@@ -245,7 +264,10 @@ jobs:
             args+=(--coverage "$GITHUB_WORKSPACE/$CQ_COVERAGE")
           fi
           if [ -n "$CQ_ESLINT_TSCONFIG" ]; then args+=(--eslint-tsconfig "$CQ_ESLINT_TSCONFIG"); fi
-          node .quality-tool/dist/src/quality-scan-cli.js "${args[@]}"
+          node --input-type=module - "${args[@]}" <<'JS'
+          import { scanCommand } from "./.quality-tool/dist/src/quality-scan-cli.js";
+          process.exitCode = await scanCommand("${{ steps.admission.outputs.audience }}", process.argv.slice(2));
+          JS
         env:
           SEMGREP_BIN: ${{ steps.semgrep.outputs.bin }}
           SEMGREP_ERROR: ${{ steps.semgrep.outputs.error }}

@@ -1,3 +1,4 @@
+import { maxStreamPages } from "./scanner-process.js";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { writeFile } from "node:fs/promises";
@@ -60,7 +61,11 @@ export function checkPages(
   pages: AdapterEnvelope[],
 ) {
   const first = pages.at(0);
-  if (!first || pages.length !== index.pages.length)
+  if (
+    !first ||
+    pages.length > maxStreamPages ||
+    pages.length !== index.pages.length
+  )
     throw new Error("missing scanner page");
   const header = JSON.stringify({ ...first, findings: [] });
   const seen = new Set<string>();
@@ -102,6 +107,7 @@ export function validatedStreamResult(
     if (!checked.ok) return undefined;
     pages.push(checked.envelope);
   }
+  if (pages.length > maxStreamPages) return undefined;
   if (pages.length === 1) return pages[0];
   const index = pageIndex(pages, files);
   try {

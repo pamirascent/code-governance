@@ -1,6 +1,6 @@
 {
   "name": "@pamirascent/code-governance",
-  "version": "14.33.0",
+  "version": "14.34.0",
   "description": "Shared ESLint flat config, Prettier config, strict tsconfig base, Renovate preset, buildproveship-guardrails, buildproveship-hooks, reusable quality-scan workflow, Semgrep rules, scanner pins, and TypeScript quality scanner engine/CLI for BuildProveShip repos.",
   "license": "Apache-2.0",
   "type": "module",
@@ -171,7 +171,15 @@
     "./presets/biome.json": "./presets/biome.json",
     "./presets/eslint.json": "./presets/eslint.json",
     "./presets/oxlint.json": "./presets/oxlint.json",
-    "./presets/python/pyproject.toml": "./presets/python/pyproject.toml"
+    "./presets/python/pyproject.toml": "./presets/python/pyproject.toml",
+    "./approved-scanners": {
+      "types": "./dist/src/approved-scanners.d.ts",
+      "default": "./dist/src/approved-scanners.js"
+    },
+    "./unified-findings": {
+      "types": "./dist/src/unified-findings.d.ts",
+      "default": "./dist/src/unified-findings.js"
+    }
   },
   "prettier": "./prettier.js",
   "scripts": {
@@ -232,6 +240,7 @@
     "lint-staged": "17.6.1",
     "markdownlint-cli2": "0.24.1",
     "minimatch": "11.0.9",
+    "saxes": "^6.0.0",
     "ts-api-utils": "2.5.0",
     "typescript-eslint": "8.73.0",
     "yaml": "2.9.1",

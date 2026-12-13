@@ -179,7 +179,7 @@ export function allowedArguments(
   );
 }
 
-function validFiles(files: AdapterRequest["files"]): boolean {
+export function validFiles(files: AdapterRequest["files"]): boolean {
   const names = Object.keys(files);
   if (names.length > adapterLimits.files) return false;
   let total = 0;

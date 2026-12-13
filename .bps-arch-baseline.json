@@ -190,7 +190,7 @@
     "retired-reference": 2
   },
   "src/quality-scan-cli.ts": {
-    "environment": 12
+    "environment": 1
   },
   "src/quality-scan-run.ts": {
     "retired-reference": 3,
@@ -203,7 +203,7 @@
     "environment": 1
   },
   "src/semgrep-adapter.ts": {
-    "retired-reference": 6
+    "retired-reference": 4
   },
   "src/trivy-adapter.ts": {
     "lines": 560
