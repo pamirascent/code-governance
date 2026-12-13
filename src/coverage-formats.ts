@@ -103,7 +103,21 @@ function lcov(text: string, out: Output) {
   }
 }
 
+const children = new Map<string, readonly string[]>([
+  ["coverage", ["sources", "packages", "class"]],
+  ["sources", ["source"]],
+  ["packages", ["package"]],
+  ["package", ["classes"]],
+  ["classes", ["class"]],
+  ["class", ["methods", "lines"]],
+  ["methods", ["method"]],
+  ["method", ["lines"]],
+  ["lines", ["line"]],
+  ["line", ["conditions"]],
+  ["conditions", ["condition"]],
+]);
 function cobertura(text: string, out: Output) {
+  let classLines = false;
   const stack: string[] = [];
   const parser = new SaxesParser();
   parser.on("doctype", () => {
@@ -111,8 +125,16 @@ function cobertura(text: string, out: Output) {
   });
   parser.on("opentag", ({ name, attributes: a }) => {
     const parent = stack.at(-1);
-    requireValid(stack.length < 64 && (parent ?? name === "coverage"));
-    if (name === "class") out.start(a.filename);
+    if (parent === undefined) requireValid(name === "coverage");
+    else requireValid(children.get(parent)?.includes(name));
+    if (name === "class") {
+      classLines = false;
+      out.start(a.filename);
+    }
+    if (parent === "class" && name === "lines") {
+      requireValid(!classLines);
+      classLines = true;
+    }
     if (name === "line" && parent === "lines" && stack.at(-2) === "class") {
       const line = count(a.number);
       out.line(line, count(a.hits));
@@ -128,7 +150,10 @@ function cobertura(text: string, out: Output) {
     stack.push(name);
   });
   parser.on("closetag", () => {
-    if (stack.pop() === "class") out.end();
+    if (stack.pop() === "class") {
+      requireValid(classLines);
+      out.end();
+    }
   });
   parser.write(text).close();
 }

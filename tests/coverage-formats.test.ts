@@ -153,3 +153,22 @@ await test("Thresholds compare full precision before display rounding", async ()
   );
   assert.ok(result.decision.wouldFail);
 });
+
+await test("Cobertura recognizes class line containers only in a coverage document", () => {
+  const body = xml.slice("<coverage>".length, -"</coverage>".length);
+  const full =
+    "<coverage><sources><source>.</source></sources><packages><package><classes>" +
+    body +
+    "</classes></package></packages></coverage>";
+  assert.deepEqual(parseCoverageDetail(full, "cobertura", ctx).lines, {
+    covered: 1,
+    total: 2,
+  });
+  for (const text of [
+    "<other>" + body + "</other>",
+    "<coverage><other>" + body + "</other></coverage>",
+    xml.replace("<lines>", "<other>").replace("</lines>", "</other>"),
+    xml.replace(/<lines>.*<\/lines>/, ""),
+  ])
+    assert.equal(parseCoverageDetail(text, "cobertura", ctx).state, "invalid");
+});

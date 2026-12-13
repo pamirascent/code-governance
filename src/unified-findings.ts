@@ -83,7 +83,12 @@ function collect(run: QualityRun) {
       // Never hash secret material as a cross-run identifier.
       const snippet =
         engine === "gitleaks"
-          ? String(f.range.startLine)
+          ? JSON.stringify([
+              f.range.startLine,
+              f.range.startColumn,
+              f.range.endLine,
+              f.range.endColumn,
+            ])
           : normalisedSnippet(source, f.range);
       const key = stableFingerprint(engine, f.ruleId, f.path, snippet);
       const occurrence = seen.get(key) ?? 0;
