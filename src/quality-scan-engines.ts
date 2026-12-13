@@ -162,7 +162,13 @@ async function runRuffEngine(
     scope: options.scope,
     files,
   });
-  const engine = applyOmitted(fromEnvelope("ruff", result), omitted, causes);
+  const base = fromEnvelope(
+    "ruff",
+    "pages" in result ? result.pages[0] : result,
+  );
+  if ("pages" in result)
+    base.findings = result.pages.flatMap((page) => page.findings);
+  const engine = applyOmitted(base, omitted, causes);
   return attachPages(engine, result, files);
 }
 

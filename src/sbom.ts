@@ -2,12 +2,12 @@ import { z } from "zod";
 
 const text = z.string().trim().min(1);
 const license = z.union([
-  z.object({ expression: text, license: z.never().optional() }),
-  z.object({
-    expression: z.never().optional(),
-    license: z
-      .object({ id: text.optional(), name: text.optional() })
-      .refine((v) => !(v.id && v.name)),
+  z.strictObject({ expression: text }),
+  z.strictObject({
+    license: z.union([
+      z.strictObject({ id: text }),
+      z.strictObject({ name: text }),
+    ]),
   }),
 ]);
 const component = z.object({
@@ -47,12 +47,12 @@ export function evaluateLicenses(json: string, input: z.input<typeof policy>) {
     packages.push({
       name: item.name,
       version: item.version,
-      licenses: (item.licenses ?? []).map(
-        (entry) =>
-          entry.expression ??
-          entry.license.id ??
-          entry.license.name ??
-          "NOASSERTION",
+      licenses: (item.licenses ?? []).map((entry) =>
+        "expression" in entry
+          ? entry.expression
+          : "id" in entry.license
+            ? entry.license.id
+            : entry.license.name,
       ),
     });
     item.components?.forEach(add);

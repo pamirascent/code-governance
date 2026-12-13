@@ -1,4 +1,4 @@
-import { paginate } from "./scanner-pages.js";
+import { validatedStreamResult, type StreamResult } from "./scanner-pages.js";
 import { createHash } from "node:crypto";
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -47,7 +47,7 @@ export const adapterLimits = Object.freeze({
 });
 
 /** What an engine adapter must declare. All of it is data reviewed up front. */
-export interface ScannerAdapter {
+interface AdapterConfig {
   engine: { id: string; version: string };
   rulesetVersion: string;
   configVersion: string;
@@ -96,15 +96,20 @@ export interface ScannerAdapter {
    * Parse stdout (or the declared `outputFile` content) into findings. `partial` marks results the engine reported as
    * incomplete. Throw or return `undefined` for unusable output.
    */
-  stream?: (root: string) => {
-    pages: number;
-    consume: (chunk: Buffer) => void;
-    finish: (exitCode: number) => ParsedOutput;
-  };
   parse(
     stdout: string,
     context: { sourceRoot: string },
   ): ParsedOutput | undefined;
+}
+export interface ScannerAdapter extends AdapterConfig {
+  stream?: never;
+}
+interface StreamingAdapter extends AdapterConfig {
+  stream: (root: string) => {
+    pages: number;
+    consume: (chunk: Buffer) => void;
+    finish: (exitCode: number) => ParsedOutput;
+  };
 }
 export interface ParsedOutput {
   findings: AdapterFinding[];
@@ -120,7 +125,7 @@ export interface AdapterRequest {
 }
 
 /** Check the adapter declaration itself; a bad adapter never executes. */
-function adapterProblem(adapter: ScannerAdapter): string | undefined {
+function adapterProblem(adapter: AdapterConfig): string | undefined {
   if (
     ![adapter.executable, adapter.runtime?.executable].every(
       (path) =>
@@ -160,7 +165,7 @@ function adapterProblem(adapter: ScannerAdapter): string | undefined {
  * network switches cannot be requested.
  */
 export function allowedArguments(
-  adapter: ScannerAdapter,
+  adapter: AdapterConfig,
   args: readonly string[],
 ): boolean {
   return (
@@ -191,7 +196,8 @@ function validFiles(files: AdapterRequest["files"]): boolean {
 
 /**
  * Run one pinned adapter in a private temporary workspace and return a
- * validated envelope. The result never claims more than happened: failures and
+ * validated envelope or, for large streams, an indexed set of validated pages.
+ * The result never claims more than happened: failures and
  * skips carry no findings; cancellation, timeouts and truncation are
  * `incomplete` with a reason and with unusable output discarded.
  *
@@ -200,10 +206,18 @@ function validFiles(files: AdapterRequest["files"]): boolean {
  * proxy settings), no stdin, fixed arguments and resource limits, and this code
  * never invokes package managers or lifecycle scripts.
  */
-export async function runAdapter(
+export function runAdapter(
   adapter: ScannerAdapter,
   request: AdapterRequest,
-): Promise<AdapterEnvelope> {
+): Promise<AdapterEnvelope>;
+export function runAdapter(
+  adapter: StreamingAdapter,
+  request: AdapterRequest,
+): Promise<StreamResult>;
+export async function runAdapter(
+  adapter: ScannerAdapter | StreamingAdapter,
+  request: AdapterRequest,
+): Promise<StreamResult> {
   const scope: EnvelopeScope = { ...request.scope };
   const build = (
     status: EnvelopeStatus,
@@ -376,12 +390,10 @@ export async function runAdapter(
       : build("completed", undefined, findings);
     // Adapter output is untrusted until the shared validator accepts it.
     if (stream) {
-      const pages = paginate(envelope);
-      return pages.every(
-        (page) => validateEnvelope(JSON.stringify(page), scope).ok,
-      )
-        ? envelope
-        : build("failed", "invalid-output");
+      return (
+        validatedStreamResult(envelope, scope, request.files) ??
+        build("failed", "invalid-output")
+      );
     }
     const checked = validateEnvelope(envelope, scope);
     return checked.ok ? checked.envelope : build("failed", "invalid-output");

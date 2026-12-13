@@ -4,6 +4,7 @@ import { writeFile } from "node:fs/promises";
 import {
   type AdapterEnvelope,
   type AdapterFinding,
+  type EnvelopeScope,
   envelopeLimits,
   validateEnvelope,
 } from "./adapter-envelope.js";
@@ -12,7 +13,7 @@ import type { EngineResult } from "./quality-scan.js";
 const digest = (text: string) =>
   createHash("sha256").update(text).digest("hex");
 
-export function paginate(envelope: AdapterEnvelope) {
+function paginate(envelope: AdapterEnvelope) {
   const pages: AdapterEnvelope[] = [];
   const header = { ...envelope, findings: [] };
   const overhead = Buffer.byteLength(JSON.stringify(header));
@@ -35,7 +36,7 @@ export function paginate(envelope: AdapterEnvelope) {
   return pages;
 }
 
-export function pageIndex(
+function pageIndex(
   pages: AdapterEnvelope[],
   files: Readonly<Record<string, string>>,
 ) {
@@ -82,23 +83,59 @@ export function checkPages(
   if (seen.size !== index.count) throw new Error("incomplete scanner pages");
 }
 
-export type PagedResult = EngineResult & {
-  paging?: { index: ReturnType<typeof pageIndex>; pages: AdapterEnvelope[] };
-};
-/** Preserve partial results as evidence. An omitted input must not yield completed pages. */
+interface PageSet {
+  index: ReturnType<typeof pageIndex>;
+  pages: AdapterEnvelope[];
+}
+export type StreamResult =
+  AdapterEnvelope | (PageSet & { status: AdapterEnvelope["status"] });
+
+/** Only a single bounded envelope or a verified page set may cross the adapter boundary. */
+export function validatedStreamResult(
+  raw: AdapterEnvelope,
+  scope: EnvelopeScope,
+  files: Readonly<Record<string, string>>,
+): StreamResult | undefined {
+  const pages: AdapterEnvelope[] = [];
+  for (const page of paginate(raw)) {
+    const checked = validateEnvelope(JSON.stringify(page), scope);
+    if (!checked.ok) return undefined;
+    pages.push(checked.envelope);
+  }
+  if (pages.length === 1) return pages[0];
+  const index = pageIndex(pages, files);
+  try {
+    checkPages(index, pages);
+  } catch {
+    return undefined;
+  }
+  return { status: raw.status, index, pages };
+}
+
+export type PagedResult = EngineResult & { paging?: PageSet };
+/** Omitted inputs change status and serialized size, so revalidate affected pages. */
 export function attachPages(
   engine: EngineResult,
-  raw: AdapterEnvelope,
+  raw: StreamResult,
   files: Readonly<Record<string, string>>,
 ): PagedResult {
-  const envelope: AdapterEnvelope =
-    engine.status === "incomplete" && raw.status === "completed"
-      ? { ...raw, status: "incomplete", reason: "omitted-inputs" }
-      : raw;
-  const pages = paginate(envelope);
-  if (pages.length === 1) return { ...engine, envelope };
+  const omitted = engine.status === "incomplete" && raw.status === "completed";
+  if (!omitted) {
+    if ("pages" in raw)
+      return {
+        ...engine,
+        envelope: null,
+        paging: { pages: raw.pages, index: raw.index },
+      };
+    return { ...engine, envelope: raw };
+  }
+  const source = "pages" in raw ? raw.pages : [raw];
+  const pages = source.flatMap((page) =>
+    paginate({ ...page, status: "incomplete", reason: "omitted-inputs" }),
+  );
   const index = pageIndex(pages, files);
   checkPages(index, pages);
+  if (pages.length === 1) return { ...engine, envelope: pages[0] };
   return { ...engine, envelope: null, paging: { index, pages } };
 }
 export async function writeEnvelopes(
@@ -131,7 +168,7 @@ export async function writeEnvelopes(
 export function readPages(
   index: ReturnType<typeof pageIndex>,
   texts: readonly string[],
-  scope: import("./adapter-envelope.js").EnvelopeScope,
+  scope: EnvelopeScope,
   files: Readonly<Record<string, string>>,
 ) {
   if (index.status !== "completed")

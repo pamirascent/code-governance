@@ -1,6 +1,6 @@
+import type { StreamResult } from "./scanner-pages.js";
 import { ruffStream } from "./ruff-stream.js";
 import {
-  type AdapterEnvelope,
   type AdapterFinding,
   type EnvelopeReason,
   type EnvelopeScope,
@@ -155,7 +155,7 @@ export function runRuffScan(request: {
   files: Readonly<Record<string, string>>;
   timeoutMs?: number;
   signal?: AbortSignal;
-}): Promise<AdapterEnvelope> {
+}): Promise<StreamResult> {
   const adapter = createRuffAdapter(request.executable);
   return runAdapter(
     {

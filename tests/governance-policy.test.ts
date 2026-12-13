@@ -31,7 +31,17 @@ await test("BPSCQ-18 licenses include nested dependencies and deny overrides app
   const spdx = (packages: unknown[]) =>
     JSON.stringify({ spdxVersion: "SPDX-2.3", packages });
   assert.equal(evaluateLicenses(cdx([pkg]), policy).pass, true);
+  assert.equal(
+    evaluateLicenses(
+      cdx([{ ...pkg, licenses: [{ expression: "MIT" }] }]),
+      policy,
+    ).pass,
+    true,
+  );
   for (const ambiguous of [
+    { expression: "MIT", name: "GPL-3.0-only" },
+    { license: { id: "MIT" }, expressionAlias: "GPL-3.0-only" },
+    { license: { id: "MIT", expression: "GPL-3.0-only" } },
     { expression: "MIT", license: { id: "GPL-3.0-only" } },
     { license: { id: "MIT", name: "GPL-3.0-only" } },
   ])
