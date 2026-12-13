@@ -1,0 +1,22 @@
+{
+  "rules": {
+    "no-console": "error",
+    "no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          "axios",
+          "node:sqlite",
+          "@hey-api/openapi-ts",
+          "@openapitools/openapi-generator-cli"
+        ],
+        "patterns": [
+          "axios/*",
+          "node:sqlite/*",
+          "@hey-api/openapi-ts/*",
+          "@openapitools/openapi-generator-cli/*"
+        ]
+      }
+    ]
+  }
+}

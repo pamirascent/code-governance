@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Claude Code PreToolUse hook for the Bash tool (RRDPLAT-187, RRDPLAT-533): never bypass the shared git hooks.
 // Refuses a command that uses `--no-verify`, `git commit -n`, `HUSKY=0`
-// or a `core.hooksPath` override (`-c core.hooksPath=…` included). Self-contained: `buildproveship-guardrails sync`
-// copies this file byte for byte to `.claude/hooks/no-bypass.js` in every repo, where `.claude/settings.json` runs it.
+// or a `core.hooksPath` override (`-c core.hooksPath=…` included).
+// The settings template runs bps-no-bypass-hook from the installed package.
 // A command that only mentions one of these words (a commit message, a PR body) is refused too: rephrase it.
 import { readFileSync } from "node:fs";
 

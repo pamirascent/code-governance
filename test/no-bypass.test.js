@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -114,19 +115,15 @@ test("the settings template keeps the no-bypass PreToolUse hook on Bash", () => 
   assert.ok(
     entry.hooks.some(
       (/** @type {{ type: string; command: string }} */ h) =>
-        h.type === "command" &&
-        h.command.includes(".claude/hooks/no-bypass.js"),
+        h.type === "command" && h.command.endsWith("bps-no-bypass-hook"),
     ),
-    "the hook must run .claude/hooks/no-bypass.js",
+    "the hook must use the package binary",
   );
 });
 
 test("this repo's own copies match what sync writes, so the hook really is active here", () => {
   const root = join(import.meta.dirname, "..");
-  assert.equal(
-    readFileSync(join(root, ".claude/hooks/no-bypass.js"), "utf8"),
-    readFileSync(HOOK, "utf8"),
-  );
+  assert.equal(existsSync(join(root, ".claude/hooks/no-bypass.js")), false);
   const own = JSON.parse(
     readFileSync(join(root, ".claude/settings.json"), "utf8"),
   );
@@ -163,12 +160,7 @@ test("sync writes the hook, merges settings.json and adds the rule text; skill-d
       (f) => f.rule === "skill-drift" && f.severity === "warning",
     );
     const paths = new Set(before.map((f) => f.path));
-    for (const path of [
-      ".claude/hooks/no-bypass.js",
-      ".claude/settings.json",
-      "AGENTS.md",
-      "CLAUDE.md",
-    ])
+    for (const path of [".claude/settings.json", "AGENTS.md", "CLAUDE.md"])
       assert.ok(paths.has(path), `no warning for ${path}`);
 
     await syncSkill(root);
@@ -176,6 +168,7 @@ test("sync writes the hook, merges settings.json and adds the rule text; skill-d
     const settings = JSON.parse(
       readFileSync(join(root, ".claude/settings.json"), "utf8"),
     );
+    assert.equal(existsSync(join(root, ".claude/hooks/no-bypass.js")), false);
     assert.deepEqual(settings.permissions, { allow: ["Bash(ls)"] });
     assert.equal(settings.hooks.PreToolUse.length, 1);
     assert.match(

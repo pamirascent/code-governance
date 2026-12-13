@@ -1,3 +1,4 @@
+import { parseSettings, hasHookEntry } from "./hook-settings.js";
 // The buildproveship-code-quality, buildproveship-rules, and optional specialized skills ship in this package under
 // skills/; every consumer repo keeps a byte-identical copy of its configured skills under skills/ plus a
 // .claude/skills loader stub, and names the two core skills in AGENTS.md and CLAUDE.md. `buildproveship-guardrails
@@ -35,9 +36,9 @@ const oldDesignPaths = [
 ];
 const skillDir = `skills/${skillName}`;
 // The no-bypass block (owner CI decision, 1 Dec 2026, RRDPLAT-187): a Claude Code PreToolUse hook that refuses commands
-// skipping the git hooks. The script is copied byte for byte; settings.json keeps the repo's other settings and gains
+// skipping the git hooks. The package supplies the executable and settings.json keeps the repo's other settings and gains
 // the template's hook entries; AGENTS.md and CLAUDE.md carry the rule text.
-const noBypassPath = ".claude/hooks/no-bypass.js";
+
 const settingsPath = ".claude/settings.json";
 const RULES_HEADING = "## Git hooks are the gate (all agents)";
 
@@ -96,29 +97,6 @@ async function rulesBlock() {
   const start = text.indexOf(RULES_HEADING);
   const end = text.indexOf("\n## ", start + 1);
   return `${text.slice(start, end === -1 ? undefined : end).trimEnd()}\n`;
-}
-
-/** @param {string | undefined} text @returns {{ hooks?: { PreToolUse?: { matcher?: string; hooks?: { command?: string }[] }[] } }} */
-function parseSettings(text) {
-  try {
-    return JSON.parse(text ?? "{}");
-  } catch {
-    return {};
-  }
-}
-
-/**
- * @param {ReturnType<typeof parseSettings>} settings
- * @param {{ matcher?: string; hooks?: { command?: string }[] }} entry
- */
-function hasHookEntry(settings, entry) {
-  return (settings.hooks?.PreToolUse ?? []).some(
-    (have) =>
-      have.matcher === entry.matcher &&
-      (entry.hooks ?? []).every((hook) =>
-        (have.hooks ?? []).some((h) => h.command === hook.command),
-      ),
-  );
 }
 
 /** @returns {Promise<NonNullable<NonNullable<ReturnType<typeof parseSettings>["hooks"]>["PreToolUse"]>>} */
@@ -208,7 +186,7 @@ async function expectedFiles(selectedSkills) {
       stub(name, descriptionOf(skill, name)),
     );
   }
-  files.set(noBypassPath, await packageFile("hooks/no-bypass.js"));
+
   return files;
 }
 
@@ -233,10 +211,6 @@ export async function skillDrift(repo, config = {}) {
         rule: "skill-drift",
         path,
         line: 0,
-        // The no-bypass copy is in its warn-only first release (RRDPLAT-187); the skills are errors.
-        ...(path === noBypassPath
-          ? { severity: /** @type {const} */ ("warning") }
-          : {}),
         message: present.has(path)
           ? "differs from the skill published in @pamirascent/code-governance: run `npx buildproveship-guardrails sync`"
           : "missing: run `npx buildproveship-guardrails sync`",
@@ -518,8 +492,20 @@ export async function syncSkill(root, options = {}) {
     : {};
   settings.hooks ??= {};
   settings.hooks.PreToolUse ??= [];
-  for (const entry of await settingsEntries())
+  for (const entry of await settingsEntries()) {
+    for (const group of settings.hooks.PreToolUse) {
+      if (group.matcher !== entry.matcher) continue;
+      for (const hook of group.hooks ?? []) {
+        if (
+          hook.command ===
+          'node "$CLAUDE_PROJECT_DIR/.claude/hooks/no-bypass.js"'
+        )
+          hook.command =
+            entry.hooks?.[0]?.command ?? "pnpm --silent bps-no-bypass-hook";
+      }
+    }
     if (!hasHookEntry(settings, entry)) settings.hooks.PreToolUse.push(entry);
+  }
   await writeSafeSyncFile(
     canonicalRoot,
     root,

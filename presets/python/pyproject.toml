@@ -1,0 +1,17 @@
+[tool.ruff.lint]
+extend-select = ["TID251"]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"sqlite3".msg = "Use the shared storage adapter."
+"urllib.request".msg = "Use the shared HTTP client."
+"fcntl".msg = "Use portable coordination."
+"http.server.ThreadingHTTPServer".msg = "Use the service runtime."
+"google.generativeai".msg = "Use the Google Gen AI Interactions API."
+
+[tool.mypy]
+strict = true
+warn_unused_configs = true
+
+[tool.vulture]
+min_confidence = 80
+exclude = ["**/.venv/**", "**/tests/**"]
