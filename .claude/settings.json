@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "pnpm --silent bps-no-bypass-hook"
+            "command": "pnpm --silent run bps-no-bypass-hook"
           }
         ]
       }

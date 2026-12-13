@@ -3,6 +3,7 @@ import {
   hasHookEntry,
   migrateHook,
   verifyCopy,
+  settingsEntries,
 } from "./hook-settings.js";
 // The buildproveship-code-quality, buildproveship-rules, and optional specialized skills ship in this package under
 // skills/; every consumer repo keeps a byte-identical copy of its configured skills under skills/ plus a
@@ -102,14 +103,6 @@ async function rulesBlock() {
   const start = text.indexOf(RULES_HEADING);
   const end = text.indexOf("\n## ", start + 1);
   return `${text.slice(start, end === -1 ? undefined : end).trimEnd()}\n`;
-}
-
-/** @returns {Promise<NonNullable<NonNullable<ReturnType<typeof parseSettings>["hooks"]>["PreToolUse"]>>} */
-async function settingsEntries() {
-  return (
-    parseSettings(await packageFile("templates/claude-settings.json")).hooks
-      ?.PreToolUse ?? []
-  );
 }
 
 /**
@@ -257,7 +250,11 @@ export async function skillDrift(repo, config = {}) {
   const settings = present.has(settingsPath)
     ? parseSettings(repo.read(settingsPath))
     : {};
-  for (const entry of await settingsEntries()) {
+  for (const entry of settingsEntries(
+    await packageFile("templates/claude-settings.json"),
+    present.has("hooks/no-bypass.js") && present.has("guardrails/skill.js"),
+    present.has("package-lock.json"),
+  )) {
     if (!hasHookEntry(settings, entry)) {
       findings.push({
         rule: "skill-drift",
@@ -507,7 +504,14 @@ export async function syncSkill(root, options = {}) {
   const settings = existsSync(join(root, settingsPath))
     ? parseSettings(await readFile(join(root, settingsPath), "utf8"))
     : {};
-  migrateHook(settings, await settingsEntries());
+  migrateHook(
+    settings,
+    settingsEntries(
+      await packageFile("templates/claude-settings.json"),
+      canonicalRoot === packageRoot,
+      existsSync(join(root, "package-lock.json")),
+    ),
+  );
   await writeSafeSyncFile(
     canonicalRoot,
     root,

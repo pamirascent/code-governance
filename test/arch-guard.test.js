@@ -4,7 +4,13 @@
 // Scope: Architecture rule variants, baseline integrity and Git index behavior in a disposable repository.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs";
+import {
+  symlinkSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+  readFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -119,6 +125,14 @@ test("Git base rejects inflated ceilings, local check reads staged content", () 
     writeFileSync(baseline, "{}");
     assert.match(run("--staged").stderr, /exceeds/);
     assert.equal(run().status, 0);
+    writeFileSync(join(cwd, "new.ts"), "console.info(1)");
+    git("add", "new.ts");
+    writeFileSync(baseline, run("--baseline").stdout);
+    assert.match(run("--base", "HEAD").stderr, /new\.ts .*exceeds/);
+    symlinkSync("a.ts", join(cwd, "linked.ts"));
+    git("add", "linked.ts");
+    assert.match(run().stderr, /Symlinked source/);
+    assert.match(run("--staged").stderr, /Symlinked source/);
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }

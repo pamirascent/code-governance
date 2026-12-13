@@ -115,7 +115,7 @@ test("the settings template keeps the no-bypass PreToolUse hook on Bash", () => 
   assert.ok(
     entry.hooks.some(
       (/** @type {{ type: string; command: string }} */ h) =>
-        h.type === "command" && h.command.endsWith("bps-no-bypass-hook"),
+        h.type === "command" && h.command === "pnpm exec bps-no-bypass-hook",
     ),
     "the hook must use the package binary",
   );
@@ -127,9 +127,14 @@ test("this repo's own copies match what sync writes, so the hook really is activ
   const own = JSON.parse(
     readFileSync(join(root, ".claude/settings.json"), "utf8"),
   );
-  assert.deepEqual(
-    own.hooks.PreToolUse,
-    JSON.parse(readFileSync(TEMPLATE, "utf8")).hooks.PreToolUse,
+  assert.equal(
+    own.hooks.PreToolUse[0].hooks[0].command,
+    "pnpm --silent run bps-no-bypass-hook",
+  );
+  const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+  assert.equal(
+    manifest.scripts["bps-no-bypass-hook"],
+    "node hooks/no-bypass.js",
   );
 });
 
@@ -163,12 +168,12 @@ test("sync writes the hook, merges settings.json and adds the rule text; skill-d
     for (const path of [".claude/settings.json", "AGENTS.md", "CLAUDE.md"])
       assert.ok(paths.has(path), `no warning for ${path}`);
 
-    const legacy = join(root, ".claude/hooks/no-bypass.js");
+    const copiedHook = join(root, ".claude/hooks/no-bypass.js");
     mkdirSync(join(root, ".claude/hooks"));
-    writeFileSync(legacy, "custom");
+    writeFileSync(copiedHook, "custom");
     await assert.rejects(syncSkill(root), /customized/);
-    assert.equal(readFileSync(legacy, "utf8"), "custom");
-    writeFileSync(legacy, readFileSync(HOOK));
+    assert.equal(readFileSync(copiedHook, "utf8"), "custom");
+    writeFileSync(copiedHook, readFileSync(HOOK));
     writeFileSync(
       join(root, ".claude/settings.json"),
       JSON.stringify({

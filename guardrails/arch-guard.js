@@ -156,6 +156,13 @@ export function scan(staged, print, base) {
     .filter(Boolean);
   /** @type {Ledger} */
   const current = Object.create(null);
+  const links = new Set(
+    git(["ls-files", "--stage", "-z"])
+      .split("\0")
+      .filter((row) => row.startsWith("120000 "))
+      .map((row) => row.slice(row.indexOf("\t") + 1)),
+  );
+  if (links.has(ledger)) throw new Error("Symlinked baseline");
   for (const file of files) {
     if (file === ledger) continue;
     if (
@@ -163,7 +170,14 @@ export function scan(staged, print, base) {
       !/[.](?:sh|bash|yml|yaml|json|toml|md|ini|conf|npmrc)$/iu.test(file)
     )
       continue;
-    if (!staged && (!existsSync(file) || !lstatSync(file).isFile())) continue;
+    if (
+      links.has(file) ||
+      (!staged && lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink())
+    )
+      throw new Error("Symlinked source: " + file);
+    if (!staged && !existsSync(file)) continue;
+    if (!staged && !lstatSync(file).isFile())
+      throw new Error("Expected regular source file: " + file);
     if (!staged) {
       const rel = relative(root, realpathSync(resolve(file)));
       if (

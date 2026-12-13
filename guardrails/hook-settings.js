@@ -37,7 +37,7 @@ export function migrateHook(settings, entries) {
           'node "$CLAUDE_PROJECT_DIR/.claude/hooks/no-bypass.js"'
         )
           hook.command =
-            entry.hooks?.[0]?.command ?? "pnpm --silent bps-no-bypass-hook";
+            entry.hooks?.[0]?.command ?? "pnpm exec bps-no-bypass-hook";
       }
     }
     if (!hasHookEntry(settings, entry)) settings.hooks.PreToolUse.push(entry);
@@ -54,4 +54,21 @@ export function verifyCopy(content, canonical) {
     throw new Error(
       "Refusing to remove a customized no-bypass hook. Review the local changes before migrating.",
     );
+}
+
+/** @param {string} template @param {boolean} own @param {boolean} npm */
+export function settingsEntries(template, own, npm) {
+  const command = own
+    ? "pnpm --silent run"
+    : npm
+      ? "npx --no-install"
+      : "pnpm exec";
+  return (
+    parseSettings(
+      template.replace(
+        "pnpm exec bps-no-bypass-hook",
+        command + " bps-no-bypass-hook",
+      ),
+    ).hooks?.PreToolUse ?? []
+  );
 }

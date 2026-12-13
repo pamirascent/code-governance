@@ -68,7 +68,7 @@
     "retired-reference": 4
   },
   "guardrails/skill.js": {
-    "lines": 537,
+    "lines": 541,
     "retired-reference": 2
   },
   "hooks/check-lock.js": {
