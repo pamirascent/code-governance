@@ -117,7 +117,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
       - name: Publish to GitHub Packages
-        run: npm publish "$RUNNER_TEMP"/package/*.tgz --registry https://npm.pkg.github.com
+        run: |
+          cd "$RUNNER_TEMP/package"
+          npm publish ./*.tgz --registry https://npm.pkg.github.com
         env:
           NODE_AUTH_TOKEN: ${{ github.token }}
       # A private package cannot be installed by other organisations' CI (the 30 Nov 2026 release came out private

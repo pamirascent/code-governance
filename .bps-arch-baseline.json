@@ -1,0 +1,217 @@
+{
+  ".claude/skills/buildproveship-code-quality/SKILL.md": {
+    "retired-reference": 1
+  },
+  "docs/findings/README.md": {
+    "retired-reference": 4
+  },
+  "docs/findings/ReleaseReady.md": {
+    "retired-reference": 82
+  },
+  "docs/findings/VALIDATION.md": {
+    "retired-reference": 35
+  },
+  "docs/findings/frontend-ui.md": {
+    "retired-reference": 49
+  },
+  "docs/findings/observability.md": {
+    "retired-reference": 18
+  },
+  "docs/findings/releaseready-product-tests.md": {
+    "retired-reference": 72
+  },
+  "docs/findings/test-data-management.md": {
+    "retired-reference": 60
+  },
+  "docs/findings/test-management.md": {
+    "retired-reference": 83
+  },
+  "docs/findings/universal-api-framework.md": {
+    "retired-reference": 29
+  },
+  "docs/findings/universal-appium2-framework.md": {
+    "retired-reference": 30
+  },
+  "docs/findings/universal-playwright-framework.md": {
+    "retired-reference": 42
+  },
+  "docs/language-profiles.md": {
+    "retired-reference": 2
+  },
+  "docs/semgrep-partial-parsing.md": {
+    "retired-reference": 1
+  },
+  "dotenv.js": {
+    "environment": 2
+  },
+  "gates/default.json": {
+    "retired-reference": 1
+  },
+  "guardrails/ci-rules.js": {
+    "lines": 648
+  },
+  "guardrails/cli.js": {
+    "console": 3
+  },
+  "guardrails/index.js": {
+    "console": 6,
+    "environment": 2
+  },
+  "guardrails/merge-duplication.js": {
+    "console": 1
+  },
+  "guardrails/review-rules.js": {
+    "lines": 581
+  },
+  "guardrails/rules.js": {
+    "lines": 1000,
+    "retired-reference": 4
+  },
+  "guardrails/skill.js": {
+    "lines": 541,
+    "retired-reference": 2
+  },
+  "hooks/check-lock.js": {
+    "console": 1,
+    "environment": 5
+  },
+  "hooks/cli.js": {
+    "console": 10,
+    "environment": 2
+  },
+  "hooks/commit-msg.js": {
+    "console": 1
+  },
+  "hooks/hosted-check.js": {
+    "environment": 1
+  },
+  "hooks/husky-conflict.js": {
+    "environment": 2
+  },
+  "hooks/install.js": {
+    "console": 8,
+    "environment": 2
+  },
+  "hooks/lint.js": {
+    "console": 3
+  },
+  "hooks/no-bypass.js": {
+    "console": 1
+  },
+  "hooks/pre-push.js": {
+    "console": 11,
+    "environment": 1
+  },
+  "hooks/run.js": {
+    "console": 3
+  },
+  "hooks/verify-clean.js": {
+    "console": 5,
+    "environment": 1
+  },
+  "quality-exceptions.json": {
+    "retired-reference": 1
+  },
+  "rules/semgrep/child-process-shell-true.yaml": {
+    "retired-reference": 5
+  },
+  "rules/semgrep/document-write.yaml": {
+    "retired-reference": 5
+  },
+  "rules/semgrep/dynamic-require.yaml": {
+    "retired-reference": 5
+  },
+  "rules/semgrep/hardcoded-secret.yaml": {
+    "retired-reference": 5
+  },
+  "rules/semgrep/no-eval.yaml": {
+    "retired-reference": 5
+  },
+  "rules/semgrep/tls-verification-disabled.yaml": {
+    "retired-reference": 5
+  },
+  "rules/semgrep/unsafe-innerhtml.yaml": {
+    "retired-reference": 5
+  },
+  "scripts/check-release-policy.js": {
+    "console": 2
+  },
+  "scripts/check-renovate-policy.js": {
+    "console": 1
+  },
+  "scripts/check-runner-drift.js": {
+    "console": 2
+  },
+  "scripts/check-secret-expiry.js": {
+    "console": 1
+  },
+  "scripts/check-workflow-cost.js": {
+    "console": 1
+  },
+  "scripts/release-evidence.js": {
+    "console": 5,
+    "environment": 1
+  },
+  "scripts/rollout.js": {
+    "lines": 589,
+    "console": 11,
+    "environment": 1
+  },
+  "skills/buildproveship-code-quality/SKILL.md": {
+    "retired-reference": 1
+  },
+  "skills/buildproveship-code-quality/references/shared-sources.md": {
+    "retired-reference": 1
+  },
+  "skills/buildproveship-code-quality/references/smell-to-fix.md": {
+    "retired-reference": 2
+  },
+  "skills/catalog.json": {
+    "retired-reference": 1
+  },
+  "src/check-paths.ts": {
+    "console": 4,
+    "environment": 1
+  },
+  "src/committed-snapshot.ts": {
+    "lines": 534
+  },
+  "src/eslint-scan-config.ts": {
+    "retired-reference": 2
+  },
+  "src/eslint-unresolved-module.ts": {
+    "retired-reference": 2
+  },
+  "src/external-scanners.ts": {
+    "lines": 511
+  },
+  "src/lint-adapters.ts": {
+    "retired-reference": 1
+  },
+  "src/osv-database.ts": {
+    "lines": 513
+  },
+  "src/quality-manifest.ts": {
+    "retired-reference": 2
+  },
+  "src/quality-scan-cli.ts": {
+    "environment": 12
+  },
+  "src/quality-scan-run.ts": {
+    "lines": 1485,
+    "retired-reference": 3,
+    "environment": 2
+  },
+  "src/quality-scan.ts": {
+    "lines": 584
+  },
+  "src/scanner-process.ts": {
+    "environment": 1
+  },
+  "src/semgrep-adapter.ts": {
+    "retired-reference": 6
+  },
+  "src/trivy-adapter.ts": {
+    "lines": 560
+  }
+}

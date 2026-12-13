@@ -1,6 +1,6 @@
 {
-  "version": "14.31.2",
-  "baseCommit": "a65f61c2d6bf28623c882a5c5dda55d81a0e1b44",
+  "version": "14.32.0",
+  "baseCommit": "68e0ebd595ceff0a7a649aa5f3192c595ddba514",
   "classification": "routine",
-  "rationale": "RRDPLAT-567 isolates npm Trusted Publishing from token configuration and surfaces OIDC exchange diagnostics for releases and backfills."
+  "rationale": "RRDPLAT-565 adds a separate opt-in architecture CLI and presets. Existing guardrail thresholds and enforcement stay unchanged."
 }

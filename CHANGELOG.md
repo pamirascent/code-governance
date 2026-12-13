@@ -1,5 +1,9 @@
 # Changelog
 
+## 14.32.0 (2026-12-13)
+
+- RRDPLAT-565 / RRDPLAT-566 add the opt-in architecture ratchet, shared lint presets and agent guidance, and migrate hook sync to the package binary.
+
 ## 14.31.2 (2026-12-13)
 
 - RRDPLAT-567 clears inherited npm tokens, checks GitHub OIDC availability and enables verbose npm exchange diagnostics for both public publishing paths.

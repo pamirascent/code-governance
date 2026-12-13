@@ -1,0 +1,33 @@
+{
+  "linter": {
+    "rules": {
+      "suspicious": {
+        "noConsole": "error"
+      },
+      "style": {
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "paths": {
+              "axios": "Use the approved shared client or storage adapter.",
+              "node:sqlite": "Use the approved shared client or storage adapter.",
+              "@hey-api/openapi-ts": "Use the approved shared client or storage adapter.",
+              "@openapitools/openapi-generator-cli": "Use the approved shared client or storage adapter."
+            },
+            "patterns": [
+              {
+                "group": [
+                  "axios/**",
+                  "node:sqlite/**",
+                  "@hey-api/openapi-ts/**",
+                  "@openapitools/openapi-generator-cli/**"
+                ],
+                "message": "Use the approved shared client or storage adapter."
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

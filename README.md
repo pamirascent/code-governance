@@ -2,23 +2,17 @@
 
 One source for the code-quality settings every BuildProveShip repo uses: an ESLint flat config, a Prettier config, a strict
 tsconfig base, a Renovate preset, the `buildproveship-guardrails` checker, the `buildproveship-code-quality` skill and the `buildproveship-rules` skill.
-Published to GitHub Packages as `@pamirascent/code-governance`.
+Published to npmjs and GitHub Packages as `@pamirascent/code-governance`.
 
 ## Install
 
 Add the scope to the repo's `.npmrc`:
 
 ```ini
-@pamirascent:registry=https://npm.pkg.github.com
-//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}
+@pamirascent:registry=https://registry.npmjs.org
 ```
 
-Keep the environment-variable reference literal in `.npmrc`; never put a token value in the file.
-
-Then install it with its peers. Locally you need a token with `read:packages` (for example `gh auth refresh -s read:packages`
-and `export NODE_AUTH_TOKEN=$(gh auth token)`); in GitHub Actions `actions/setup-node` with
-`registry-url: https://npm.pkg.github.com` and `NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}` is enough, because the package is
-public.
+Install the public package anonymously with its peers.
 
 ```sh
 pnpm add --save-dev @pamirascent/code-governance eslint prettier typescript
@@ -113,12 +107,13 @@ Extend `pre-commit` without a custom `.husky/pre-commit` file: list shell comman
 wrapper makes `install` refuse (so a fresh worktree never gets `.husky/_`); one that still calls the shared hook is
 accepted and left alone.
 
-No agent may bypass a hook. `@pamirascent/code-governance` also exports the `bps-no-bypass-hook` CLI binary (`./hooks/no-bypass.js`) so sibling repositories that depend on `@pamirascent/code-governance` can invoke it directly in `.claude/settings.json` with a one-line command (`"command": "pnpm exec bps-no-bypass-hook"`, or `"npx --no-install bps-no-bypass-hook"` so a missing dependency fails closed; rolled out across sibling repos in `ARCH-31` / `RRDPLAT-565`). Until then, `buildproveship-guardrails sync` writes `.claude/hooks/no-bypass.js` and the hook entry in
-`.claude/settings.json` (from [`templates/claude-settings.json`](templates/claude-settings.json)): a Claude Code
-`PreToolUse` hook that refuses Bash commands using the hook-skip flags, `git commit -n`, the Husky off switch or a hooks-path
-override. It also adds the "Git hooks are the gate" section to `AGENTS.md` and `CLAUDE.md`, which Codex and Copilot read.
-`skill-drift` warns (warn-only in 14.1.0) when a repo's copies are missing or differ. A command that only mentions one of
-the words, such as a commit message, is refused too: rephrase it. Full E2E is never in a hook: run `pnpm run check:full`.
+Use the packaged `bps-no-bypass-hook` via the shared Claude settings template. Sync preserves unrelated settings. Remove the old copied hook after migrating.
+
+### Architecture ratchet
+
+Run `pnpm exec bps-arch-guard --staged` on the staged changes. In CI fetch the base commit and run `pnpm exec bps-arch-guard --base origin/main`.
+For initial adoption, review `pnpm exec bps-arch-guard --baseline > .bps-arch-baseline.json`. Each file and rule has its own ceiling. Commit reductions with the fix. The first comparison checks proposed debt against source on the trusted base.
+The opt-in server presets live under `presets/` (ESLint, Biome and Oxlint). Use the sections in `presets/python/pyproject.toml` with Ruff, Mypy and Vulture. The architecture scanner covers call patterns that import rules cannot detect.
 
 GitHub Actions Cloud CI + Branch Protection (`ci / ci`) is the single source of truth for merge enforcement. `npx buildproveship-hooks merge-proof [sha]` verifies merge readiness for `HEAD` or `[sha]`: on repos with `"hosted-status-check"` and `"push-policy": "hosted-merge-gate"`, it verifies green required Cloud CI on the commit SHA; elsewhere it checks `BPS_PREPUSH_PASSED_FILE`.
 

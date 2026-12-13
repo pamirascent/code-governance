@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -114,25 +115,26 @@ test("the settings template keeps the no-bypass PreToolUse hook on Bash", () => 
   assert.ok(
     entry.hooks.some(
       (/** @type {{ type: string; command: string }} */ h) =>
-        h.type === "command" &&
-        h.command.includes(".claude/hooks/no-bypass.js"),
+        h.type === "command" && h.command === "pnpm exec bps-no-bypass-hook",
     ),
-    "the hook must run .claude/hooks/no-bypass.js",
+    "the hook must use the package binary",
   );
 });
 
 test("this repo's own copies match what sync writes, so the hook really is active here", () => {
   const root = join(import.meta.dirname, "..");
-  assert.equal(
-    readFileSync(join(root, ".claude/hooks/no-bypass.js"), "utf8"),
-    readFileSync(HOOK, "utf8"),
-  );
+  assert.equal(existsSync(join(root, ".claude/hooks/no-bypass.js")), false);
   const own = JSON.parse(
     readFileSync(join(root, ".claude/settings.json"), "utf8"),
   );
-  assert.deepEqual(
-    own.hooks.PreToolUse,
-    JSON.parse(readFileSync(TEMPLATE, "utf8")).hooks.PreToolUse,
+  assert.equal(
+    own.hooks.PreToolUse[0].hooks[0].command,
+    "pnpm --silent run bps-no-bypass-hook",
+  );
+  const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+  assert.equal(
+    manifest.scripts["bps-no-bypass-hook"],
+    "node hooks/no-bypass.js",
   );
 });
 
@@ -163,19 +165,41 @@ test("sync writes the hook, merges settings.json and adds the rule text; skill-d
       (f) => f.rule === "skill-drift" && f.severity === "warning",
     );
     const paths = new Set(before.map((f) => f.path));
-    for (const path of [
-      ".claude/hooks/no-bypass.js",
-      ".claude/settings.json",
-      "AGENTS.md",
-      "CLAUDE.md",
-    ])
+    for (const path of [".claude/settings.json", "AGENTS.md", "CLAUDE.md"])
       assert.ok(paths.has(path), `no warning for ${path}`);
 
+    const copiedHook = join(root, ".claude/hooks/no-bypass.js");
+    mkdirSync(join(root, ".claude/hooks"));
+    writeFileSync(copiedHook, "custom");
+    await assert.rejects(syncSkill(root), /customized/);
+    assert.equal(readFileSync(copiedHook, "utf8"), "custom");
+    writeFileSync(copiedHook, readFileSync(HOOK));
+    writeFileSync(
+      join(root, ".claude/settings.json"),
+      JSON.stringify({
+        permissions: { allow: ["Bash(ls)"] },
+        hooks: {
+          PreToolUse: [
+            {
+              matcher: "Bash",
+              hooks: [
+                {
+                  type: "command",
+                  command:
+                    'node "$CLAUDE_PROJECT_DIR/.claude/hooks/no-bypass.js"',
+                },
+              ],
+            },
+          ],
+        },
+      }),
+    );
     await syncSkill(root);
     spawnSync("git", ["add", "-A"], { cwd: root });
     const settings = JSON.parse(
       readFileSync(join(root, ".claude/settings.json"), "utf8"),
     );
+    assert.equal(existsSync(join(root, ".claude/hooks/no-bypass.js")), false);
     assert.deepEqual(settings.permissions, { allow: ["Bash(ls)"] });
     assert.equal(settings.hooks.PreToolUse.length, 1);
     assert.match(
