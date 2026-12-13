@@ -1,7 +1,16 @@
+export { readPages } from "./scanner-pages.js";
+import { gateSchema, activeException } from "./gate-schema.js";
+export {
+  gateSchema,
+  activeException,
+  reviewedException,
+} from "./gate-schema.js";
+export { evaluateReport } from "./report-gate.js";
+export { evaluateLicenses } from "./sbom.js";
+export { changedFindings } from "./pr-findings.js";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
-  isSeverity,
   newFindings,
   normaliseSeverity,
   unknownText,
@@ -11,7 +20,6 @@ import {
   type EngineId,
   type EngineResult,
   type Severity,
-  engineIds,
 } from "./quality-scan.js";
 
 /** Missing measures never pass silently: `fail` blocks, `report` is shown but does not block. */
@@ -51,48 +59,6 @@ export const noMeasures: GateMeasures = {
 const fail = (message: string): never => {
   throw new Error(`invalid quality gate: ${message}`);
 };
-const record = (value: unknown, name: string): Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : fail(`${name} must be an object`);
-const exactKeys = (
-  value: Record<string, unknown>,
-  keys: readonly string[],
-  name: string,
-): void => {
-  for (const key of Object.keys(value))
-    if (!keys.includes(key)) fail(`unknown key ${name}.${key}`);
-  for (const key of keys)
-    if (!Object.hasOwn(value, key)) fail(`missing key ${name}.${key}`);
-};
-const percent = (value: unknown, name: string): number =>
-  typeof value === "number" && value >= 0 && value <= 100
-    ? value
-    : fail(`${name} must be a number from 0 to 100`);
-const onUnknown = (value: unknown, name: string): OnUnknown =>
-  value === "fail" || value === "report"
-    ? value
-    : fail(`${name} must be "fail" or "report"`);
-const text = (value: unknown, name: string): string =>
-  typeof value === "string" && value !== ""
-    ? value
-    : fail(`${name} must be a non-empty string`);
-
-const advisoryList = (value: unknown): EngineId[] => {
-  if (value === undefined) return [];
-  if (!Array.isArray(value)) return fail("advisoryEngines must be an array");
-  const out: EngineId[] = [];
-  for (const item of value as unknown[]) {
-    const id = engineIds.find((e) => e === item);
-    if (id === undefined)
-      return fail(`advisoryEngines has an unknown engine: ${String(item)}`);
-    if (out.includes(id)) return fail(`advisoryEngines repeats ${id}`);
-    out.push(id);
-  }
-  return out;
-};
-
-/** Strict parser: unknown or missing keys and out-of-range values are rejected, never defaulted. */
 export function parseGate(source: string): QualityGate {
   let raw: unknown;
   try {
@@ -100,70 +66,15 @@ export function parseGate(source: string): QualityGate {
   } catch {
     return fail("not valid JSON");
   }
-  const top = record(raw, "gate");
-  // `advisoryEngines` is the one optional key; every other key is mandatory.
-  const { advisoryEngines: advisoryRaw, ...required } = top;
-  exactKeys(
-    required,
-    [
-      "schemaVersion",
-      "name",
-      "version",
-      "basis",
-      "newIssues",
-      "secrets",
-      "requiredEnginesMustComplete",
-      "newCodeCoverage",
-      "newCodeDuplication",
-    ],
-    "gate",
-  );
-  if (top.schemaVersion !== 1) fail("schemaVersion must be 1");
-  const issues = record(top.newIssues, "newIssues");
-  exactKeys(issues, ["failOnSeverity"], "newIssues");
-  const severity = issues.failOnSeverity;
-  if (typeof severity !== "string" || !isSeverity(severity))
-    fail(
-      `newIssues.failOnSeverity must be one of ${severityLevels.join(", ")}`,
-    );
-  const secrets = record(top.secrets, "secrets");
-  exactKeys(secrets, ["maxFindings"], "secrets");
-  if (
-    !Number.isInteger(secrets.maxFindings) ||
-    (secrets.maxFindings as number) < 0
-  )
-    fail("secrets.maxFindings must be a non-negative integer");
-  const advisoryEngines = advisoryList(advisoryRaw);
-  if (typeof top.requiredEnginesMustComplete !== "boolean")
-    fail("requiredEnginesMustComplete must be a boolean");
-  const coverage = record(top.newCodeCoverage, "newCodeCoverage");
-  exactKeys(coverage, ["minPercent", "onUnknown"], "newCodeCoverage");
-  const duplication = record(top.newCodeDuplication, "newCodeDuplication");
-  exactKeys(duplication, ["maxPercent", "onUnknown"], "newCodeDuplication");
-  return {
-    schemaVersion: 1,
-    name: text(top.name, "name"),
-    version: text(top.version, "version"),
-    basis: text(top.basis, "basis"),
-    newIssues: { failOnSeverity: severity as Severity },
-    secrets: { maxFindings: secrets.maxFindings as number },
-    requiredEnginesMustComplete: top.requiredEnginesMustComplete as boolean,
-    ...(advisoryEngines.length > 0 ? { advisoryEngines } : {}),
-    newCodeCoverage: {
-      minPercent: percent(coverage.minPercent, "newCodeCoverage.minPercent"),
-      onUnknown: onUnknown(coverage.onUnknown, "newCodeCoverage.onUnknown"),
-    },
-    newCodeDuplication: {
-      maxPercent: percent(
-        duplication.maxPercent,
-        "newCodeDuplication.maxPercent",
-      ),
-      onUnknown: onUnknown(
-        duplication.onUnknown,
-        "newCodeDuplication.onUnknown",
-      ),
-    },
-  };
+  const parsed = gateSchema.safeParse(raw);
+  if (parsed.success) return parsed.data;
+  const issue = parsed.error.issues[0];
+  if (issue.code === "unrecognized_keys")
+    return fail("unknown key gate." + issue.keys[0]);
+  const path = "gate." + issue.path.join(".");
+  if (issue.code === "invalid_type" && issue.message.includes("undefined"))
+    return fail("missing key " + path);
+  return fail(path + " " + issue.message);
 }
 
 /** The gate shipped next to the compiled tooling (`dist/src` -> repository root). */
@@ -182,6 +93,7 @@ const rank = (severity: Severity): number => severityLevels.indexOf(severity);
 
 export interface GateDecision extends Decision {
   gate: { name: string; version: string };
+  exclusions?: ReturnType<typeof activeException>[];
 }
 
 /**
@@ -197,9 +109,29 @@ export function decideWithGate(
     gate: QualityGate;
     baseline?: Baseline | null;
     measures?: GateMeasures;
+    review?: {
+      tenantId: string;
+      repository: string;
+      reviewers: readonly string[];
+      now: Date;
+      exceptions: readonly unknown[];
+    };
   },
 ): GateDecision {
-  const { gate } = options;
+  const { gate, review } = options;
+  const approved =
+    review?.exceptions.map((input) => {
+      const value = activeException(input, review.now);
+      if (
+        value.gateVersion !== gate.version ||
+        value.tenantId !== review.tenantId ||
+        value.repository !== review.repository ||
+        !review.reviewers.includes(value.reviewedBy)
+      )
+        throw new Error("Unauthorized exception");
+      return value;
+    }) ?? [];
+  const exclusions: typeof approved = [];
   const measures = options.measures ?? noMeasures;
   const reasons: string[] = [];
   const broken = results
@@ -214,8 +146,19 @@ export function decideWithGate(
   for (const result of results) {
     if (result.status !== "completed" && result.status !== "incomplete")
       continue;
-    const fresh =
-      newFindings(result, options.baseline ?? null) ?? result.findings;
+    const fresh = (
+      newFindings(result, options.baseline ?? null) ?? result.findings
+    ).filter((finding) => {
+      const match = approved.find(
+        (e) =>
+          e.engine === result.engine &&
+          e.fingerprint === finding.fingerprint &&
+          e.path === finding.path &&
+          e.ruleId === finding.ruleId,
+      );
+      if (match) exclusions.push(match);
+      return !match;
+    });
     if (result.engine === "gitleaks") secrets += fresh.length;
     for (const finding of fresh)
       if (
@@ -264,6 +207,7 @@ export function decideWithGate(
   );
   const wouldFail = reasons.length > 0;
   return {
+    ...(exclusions.length ? { exclusions } : {}),
     mode: options.enforce ? "enforce" : "advisory",
     threshold: gate.newIssues.failOnSeverity,
     broken,

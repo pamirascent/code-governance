@@ -1,3 +1,4 @@
+import { paginate } from "./scanner-pages.js";
 import { createHash } from "node:crypto";
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -95,6 +96,10 @@ export interface ScannerAdapter {
    * Parse stdout (or the declared `outputFile` content) into findings. `partial` marks results the engine reported as
    * incomplete. Throw or return `undefined` for unusable output.
    */
+  stream?: (root: string) => {
+    consume: (chunk: Buffer) => void;
+    finish: (exitCode: number) => ParsedOutput;
+  };
   parse(
     stdout: string,
     context: { sourceRoot: string },
@@ -305,11 +310,13 @@ export async function runAdapter(
       version.stdout.toString("utf8").trim() !== adapter.versionOutput
     )
       return build("failed", "engine-version-mismatch");
+    const stream = adapter.stream?.(source);
     const run = await runScannerProcess({
       ...launch([...adapter.fixedArgs, ...args]),
       cwd: source,
       timeoutMs,
       outputLimit: adapterLimits.stdoutBytes,
+      consume: stream?.consume,
       signal: request.signal,
       systemPath: adapter.systemPath,
       home: adapter.privateHome ? workspace : undefined,
@@ -347,16 +354,18 @@ export async function runAdapter(
     }
     let parsed: ParsedOutput | undefined;
     try {
-      parsed = adapter.parse(output, {
-        sourceRoot: source,
-      });
+      parsed = stream
+        ? stream.finish(run.code)
+        : adapter.parse(output, {
+            sourceRoot: source,
+          });
     } catch {
       parsed = undefined;
     }
     if (!parsed) return build("failed", "invalid-output");
     let findings = parsed.findings;
     let partial = parsed.partial;
-    if (findings.length > envelopeLimits.findings) {
+    if (!stream && findings.length > envelopeLimits.findings) {
       findings = findings.slice(0, envelopeLimits.findings);
       partial ??= "finding-limit";
     }
@@ -364,6 +373,14 @@ export async function runAdapter(
       ? build("incomplete", partial, findings)
       : build("completed", undefined, findings);
     // Adapter output is untrusted until the shared validator accepts it.
+    if (stream) {
+      const pages = paginate(envelope);
+      return pages.every(
+        (page) => validateEnvelope(JSON.stringify(page), scope).ok,
+      )
+        ? envelope
+        : build("failed", "invalid-output");
+    }
     const checked = validateEnvelope(envelope, scope);
     return checked.ok ? checked.envelope : build("failed", "invalid-output");
   } catch {

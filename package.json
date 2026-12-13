@@ -56,6 +56,8 @@
       "types": "./types/allure.d.ts",
       "default": "./allure.js"
     },
+    "./templates/npmrc": "./templates/npmrc",
+    "./templates/renovate.json": "./templates/renovate.json",
     "./templates/AGENTS.md": "./templates/AGENTS.md",
     "./templates/CLAUDE.md": "./templates/CLAUDE.md",
     "./templates/copilot-instructions.md": "./templates/copilot-instructions.md",
@@ -185,7 +187,7 @@
     "test": "pnpm run build && node --test --test-concurrency=4 test/*.test.js dist/tests/*.test.js",
     "renovate:check": "pnpm --package=renovate@44.251.0 dlx sh -c 'renovate-config-validator --strict default.json renovate.json && pnpm run --silent renovate:policy -- --renovate-bin \"$(command -v renovate)\"'",
     "renovate:policy": "node scripts/check-renovate-policy.js",
-    "check": "pnpm run format:check && pnpm run typecheck && pnpm run lint && node --test --test-concurrency=4 test/*.test.js dist/tests/*.test.js && pnpm run check:guardrails && pnpm run check:workflow-cost",
+    "check": "pnpm run format:check && pnpm run typecheck && pnpm run lint && node --test --test-concurrency=4 test/*.test.js dist/tests/*.test.js && pnpm run check:guardrails && pnpm run check:workflow-cost && pnpm run check:metadata",
     "check:guardrails": "node guardrails/cli.js",
     "check:workflow-cost": "node scripts/check-workflow-cost.js",
     "prepare": "node hooks/cli.js install",
@@ -193,7 +195,8 @@
     "release:evidence": "node scripts/check-release-evidence.js",
     "release:check": "node scripts/check-release-policy.js",
     "bps-no-bypass-hook": "node hooks/no-bypass.js",
-    "check:arch": "node guardrails/arch-cli.js"
+    "check:arch": "node guardrails/arch-cli.js",
+    "check:metadata": "node scripts/repository-settings.js"
   },
   "peerDependencies": {
     "eslint": "^10.0.0",
@@ -232,7 +235,8 @@
     "ts-api-utils": "2.5.0",
     "typescript-eslint": "8.73.0",
     "yaml": "2.9.1",
-    "yauzl": "3.4.0"
+    "yauzl": "3.4.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "24.19.2",

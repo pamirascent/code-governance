@@ -1,3 +1,4 @@
+import { normaliseSeverity, severityLevels } from "./quality-scan.js";
 import { basename } from "node:path";
 import {
   type AdapterEnvelope,
@@ -286,7 +287,14 @@ export function parseOsvReport(
         const summary = cluster.find((c) => c.summary)?.summary;
         const base = {
           ruleId: id,
-          nativeSeverity: cluster[0]?.severity ?? "UNKNOWN",
+          nativeSeverity: cluster
+            .map((item) => item.severity)
+            .sort(
+              (a, b) =>
+                severityLevels.indexOf(normaliseSeverity("osv", b)) -
+                  severityLevels.indexOf(normaliseSeverity("osv", a)) ||
+                a.localeCompare(b, "en"),
+            )[0],
           path: artefactPath,
           range: { startLine: 1, startColumn: 1, endLine: 1, endColumn: 1 },
           message: redactMessage(

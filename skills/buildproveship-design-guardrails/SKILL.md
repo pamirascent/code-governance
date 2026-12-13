@@ -30,6 +30,10 @@ Design Studio inside BuildProveShip is always the source of truth for designs (o
 11. **Draft is not approved; merge is not approval.** Approval status lives in `docs/design/approvals.json` and Design Studio. Never build unapproved designs into shared app components; never press Approve for the owner.
 12. **Prove it before saying done.** Run the automated render, axe, narrow (`390px` / `24rem`), and guardrail checks in [testing and CI](references/testing-and-ci.md) and report exact counts.
 
+## List, table and repeated-card screens
+
+Show Empty, Many (1,000+ items) and Long text states, a total count, search or filtering and pagination or virtualization. Test 2,000 rows with 300-character titles at 390px. Wrap or truncate to two lines without overlap or horizontal scrolling. Include proposal JSON and UI copy in `designSystem.paths`. For each screen record `kind`, `states`, `totalCount`, `search` or `filter`, `pagination` or `virtualization`, and measured `stress` fields (`rows`, `titleLength`, `width`, `horizontalOverflow`, `maxLines`). Describe evidence and leave release approval to a person.
+
 ## Before you open a design PR or save a draft
 
 - [ ] No copied tokens or literal hex colours; generated files rebuilt, not hand-edited.

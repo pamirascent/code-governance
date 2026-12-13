@@ -7,6 +7,7 @@ export interface ProcessRequest {
   cwd: string;
   timeoutMs: number;
   outputLimit: number;
+  consume?: (chunk: Buffer) => void;
   /** Optional caller cancellation: stops the whole supervised group. */
   signal?: AbortSignal;
   /** Opt in to a fixed system PATH (`/usr/bin:/bin`) for engines that spawn base tools. */
@@ -166,6 +167,14 @@ export async function runScannerProcess(
         result = { state: message.state };
     });
     const receive = (chunk: Buffer, stdout: boolean) => {
+      if (stdout && request.consume && !oversized) {
+        try {
+          request.consume(chunk);
+          return;
+        } catch {
+          size = request.outputLimit;
+        }
+      }
       size += chunk.length;
       if (size > request.outputLimit) {
         if (!oversized && child.connected) child.send("stop", () => undefined);

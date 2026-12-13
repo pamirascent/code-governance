@@ -1,3 +1,4 @@
+import { screenPolicy } from "./screen-policy.js";
 // Static rules of buildproveship-guardrails. Each rule names the 18 Nov 2026 review findings it prevents; the skill
 // (skills/buildproveship-code-quality/SKILL.md) explains the fix. Every rule is a pure function of the repo's files.
 import { ciRules } from "./ci-rules.js";
@@ -236,4 +237,5 @@ export const rules = [
   trackedBuildOutput,
   oversizedSourceFile,
   designSystemBypass,
+  screenPolicy,
 ];
