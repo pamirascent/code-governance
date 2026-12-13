@@ -163,6 +163,32 @@ test("sync writes the hook, merges settings.json and adds the rule text; skill-d
     for (const path of [".claude/settings.json", "AGENTS.md", "CLAUDE.md"])
       assert.ok(paths.has(path), `no warning for ${path}`);
 
+    const legacy = join(root, ".claude/hooks/no-bypass.js");
+    mkdirSync(join(root, ".claude/hooks"));
+    writeFileSync(legacy, "custom");
+    await assert.rejects(syncSkill(root), /customized/);
+    assert.equal(readFileSync(legacy, "utf8"), "custom");
+    writeFileSync(legacy, readFileSync(HOOK));
+    writeFileSync(
+      join(root, ".claude/settings.json"),
+      JSON.stringify({
+        permissions: { allow: ["Bash(ls)"] },
+        hooks: {
+          PreToolUse: [
+            {
+              matcher: "Bash",
+              hooks: [
+                {
+                  type: "command",
+                  command:
+                    'node "$CLAUDE_PROJECT_DIR/.claude/hooks/no-bypass.js"',
+                },
+              ],
+            },
+          ],
+        },
+      }),
+    );
     await syncSkill(root);
     spawnSync("git", ["add", "-A"], { cwd: root });
     const settings = JSON.parse(

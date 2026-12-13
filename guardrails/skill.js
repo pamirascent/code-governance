@@ -1,4 +1,9 @@
-import { parseSettings, hasHookEntry } from "./hook-settings.js";
+import {
+  parseSettings,
+  hasHookEntry,
+  migrateHook,
+  verifyCopy,
+} from "./hook-settings.js";
 // The buildproveship-code-quality, buildproveship-rules, and optional specialized skills ship in this package under
 // skills/; every consumer repo keeps a byte-identical copy of its configured skills under skills/ plus a
 // .claude/skills loader stub, and names the two core skills in AGENTS.md and CLAUDE.md. `buildproveship-guardrails
@@ -451,6 +456,18 @@ export async function syncSkill(root, options = {}) {
       dir === "skills" ? canonicalPackageSkills : undefined,
     );
   }
+  const copy = ".claude/hooks/no-bypass.js";
+  const oldHook = join(root, copy);
+  const checkCopy = async () => {
+    await assertSafeSyncPath(canonicalRoot, root, copy);
+    if (!existsSync(oldHook)) return false;
+    verifyCopy(
+      await readFile(oldHook, "utf8"),
+      await packageFile("hooks/no-bypass.js"),
+    );
+    return true;
+  };
+  const migrating = await checkCopy();
   const isSelf =
     canonicalRoot === packageRoot ||
     canonicalRootSkills === canonicalPackageSkills;
@@ -490,22 +507,7 @@ export async function syncSkill(root, options = {}) {
   const settings = existsSync(join(root, settingsPath))
     ? parseSettings(await readFile(join(root, settingsPath), "utf8"))
     : {};
-  settings.hooks ??= {};
-  settings.hooks.PreToolUse ??= [];
-  for (const entry of await settingsEntries()) {
-    for (const group of settings.hooks.PreToolUse) {
-      if (group.matcher !== entry.matcher) continue;
-      for (const hook of group.hooks ?? []) {
-        if (
-          hook.command ===
-          'node "$CLAUDE_PROJECT_DIR/.claude/hooks/no-bypass.js"'
-        )
-          hook.command =
-            entry.hooks?.[0]?.command ?? "pnpm --silent bps-no-bypass-hook";
-      }
-    }
-    if (!hasHookEntry(settings, entry)) settings.hooks.PreToolUse.push(entry);
-  }
+  migrateHook(settings, await settingsEntries());
   await writeSafeSyncFile(
     canonicalRoot,
     root,
@@ -513,6 +515,7 @@ export async function syncSkill(root, options = {}) {
     `${JSON.stringify(settings, null, 2)}\n`,
   );
   written.push(settingsPath);
+  if (migrating && (await checkCopy())) await rm(oldHook);
   const block = await rulesBlock();
   for (const doc of ["AGENTS.md", "CLAUDE.md"]) {
     await assertSafeSyncPath(canonicalRoot, root, doc);

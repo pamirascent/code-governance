@@ -138,3 +138,13 @@ test("anonymous resolution cannot redirect the GitHub Packages publication", () 
   );
   assert.match(publish.run, /cd "\$RUNNER_TEMP\/package"\s+npm publish/);
 });
+
+test("Biome bans subpaths with pattern objects for every banned package", () => {
+  const options = JSON.parse(
+    readFileSync(join(import.meta.dirname, "../presets/biome.json"), "utf8"),
+  ).linter.rules.style.noRestrictedImports.options;
+  assert.deepEqual(
+    options.patterns[0].group,
+    Object.keys(options.paths).map((name) => name + "/**"),
+  );
+});
