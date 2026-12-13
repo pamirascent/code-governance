@@ -109,6 +109,7 @@ const workflowLicenses = new Map<string, string>([
     id,
     pin.license,
   ]),
+  ["ast-grep", "MIT"],
   ["prettier", "MIT"],
   ["osv", osvPin.license],
   ["trivy", trivyPin.license],

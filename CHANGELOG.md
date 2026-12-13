@@ -1,5 +1,9 @@
 # Changelog
 
+## 14.35.0 (2026-12-13)
+
+- BPSCQ-17 and RRDPLAT-525 add verified review suggestions and three SCM adapters. BPSCQ-21 adds five language profiles and rejects mixed Semgrep bundles. BPSCQ-13 and BPSCQ-16 add scoped, advisory symbol comparison.
+
 ## 14.34.0 (2026-12-13)
 
 - BPSCQ-2, BPSCQ-4, BPSCQ-5, BPSCQ-7, BPSCQ-8, BPSCQ-9, BPSCQ-10, BPSCQ-11, BPSCQ-12, BPSCQ-15 add scoped scanner imports, a pinned runner, paged Python evidence, multi-engine comparisons and LCOV, Cobertura and V8 gate inputs. Customer Semgrep use is blocked pending BPSCQ-14.

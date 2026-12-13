@@ -1,0 +1,15 @@
+quality:
+  image: node:24
+  variables:
+    GIT_DEPTH: "0"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+  script:
+    - npm ci --ignore-scripts
+    - ./node_modules/.bin/bps-quality-scan run --scanners eslint --base "${CI_MERGE_REQUEST_DIFF_BASE_SHA:?}" --enforce true
+    - node -e 'const r=require("./quality-scan/report.json"); if (!r.engines.some(e=>e.engine==="eslint" && e.status==="completed")) process.exit(1)'
+  artifacts:
+    when: always
+    paths:
+      - quality-scan/annotations.json
+      - quality-scan/report.json

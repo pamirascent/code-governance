@@ -1,6 +1,6 @@
 {
-  "version": "14.34.0",
-  "baseCommit": "514de7479cbfded327bdcb5e939925eb22a9b55a",
+  "version": "14.35.0",
+  "baseCommit": "c5ee97c10080de3c266c8546d1e1380635b3fe37",
   "classification": "routine",
-  "rationale": "Adds scoped scanner imports, pinned local execution, run comparisons and coverage formats. Restricts customer scanner admission pending BPSCQ-14. No new consumer lint rules."
+  "rationale": "Adds opt-in quality adapters and advisory analysis. Rejects incomplete Semgrep manifests. No new consumer lint rules."
 }

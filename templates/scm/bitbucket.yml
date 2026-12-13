@@ -1,0 +1,20 @@
+image: node:24
+clone:
+  depth: full
+pipelines:
+  pull-requests:
+    "**":
+      - step:
+          name: Quality
+          script:
+            - npm ci --ignore-scripts
+            - ./node_modules/.bin/bps-quality-scan run --scanners eslint --base "${BITBUCKET_PR_DESTINATION_COMMIT:?}" --enforce true
+            - node -e 'const r=require("./quality-scan/report.json"); if (!r.engines.some(e=>e.engine==="eslint" && e.status==="completed")) process.exit(1)'
+          artifacts:
+            upload:
+              - name: quality
+                type: shared
+                capture-on: always
+                paths:
+                  - quality-scan/annotations.json
+                  - quality-scan/report.json
