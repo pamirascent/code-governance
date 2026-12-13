@@ -76,18 +76,19 @@ export function prePush(root, refs, remote = "", url = "") {
   }
 
   if (tagPushes.length > 0) {
-    const fetched = run("git", ["fetch", "--quiet", "origin", "main"], {
+    const targetRemote = remote || "origin";
+    const fetched = run("git", ["fetch", "--quiet", targetRemote, "main"], {
       cwd: root,
     });
     if (fetched !== 0) {
       console.error(
-        "pre-push: could not fetch origin/main, so release-tag ancestry cannot be verified.",
+        `pre-push: could not fetch ${targetRemote}/main, so release-tag ancestry cannot be verified.`,
       );
       return 1;
     }
     const remoteTags = capture(
       "git",
-      ["ls-remote", "--tags", "--refs", "origin"],
+      ["ls-remote", "--tags", "--refs", targetRemote],
       { cwd: root },
     );
     if (remoteTags.status !== 0) {
@@ -103,7 +104,7 @@ export function prePush(root, refs, remote = "", url = "") {
     for (const { localSha, remoteRef } of tagPushes) {
       const onMain = capture(
         "git",
-        ["merge-base", "--is-ancestor", `${localSha}^{commit}`, "origin/main"],
+        ["merge-base", "--is-ancestor", `${localSha}^{commit}`, "FETCH_HEAD"],
         { cwd: root },
       );
       if (onMain.status !== 0) {

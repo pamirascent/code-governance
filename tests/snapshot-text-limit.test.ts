@@ -2,10 +2,10 @@
 // Review status: Not Reviewed
 // Evidence: synthetic
 // Scope: the 4 MiB text-blob snapshot limit, the jscpd pre-scan bounds aligned to it, trivy content-based JSON input selection and the cause breakdown in report rows, against synthetic local Git fixtures and temp directories; no real scanner binary is run and no hosted service is involved.
+import { createGitSandbox } from "./test-fixtures-common.js";
 import { requireSupportedGit } from "./git-requirement.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { execFileSync } from "node:child_process";
 import { mkdtemp, mkdir, writeFile, rm, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -31,19 +31,7 @@ import { isIacContent } from "../src/trivy-adapter.js";
 import type { EngineResult } from "../src/quality-scan.js";
 
 async function fixture(files: Record<string, string | Buffer>) {
-  const root = await mkdtemp(join(tmpdir(), "text-limit-"));
-  const git = (...args: string[]) =>
-    execFileSync(requireSupportedGit(), args, {
-      cwd: root,
-      encoding: "utf8",
-      env: {
-        PATH: "/usr/bin",
-        HOME: root,
-        GIT_CONFIG_NOSYSTEM: "1",
-        GIT_CONFIG_GLOBAL: "/dev/null",
-      },
-    }).trim();
-  git("init", "-q");
+  const { root, git } = await createGitSandbox("text-limit-");
   await writeFile(join(root, "source.ts"), "const value: number = 1;\n");
   for (const [name, content] of Object.entries(files))
     await writeFile(join(root, name), content);

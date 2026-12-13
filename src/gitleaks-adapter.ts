@@ -5,9 +5,9 @@ import {
   type EnvelopeReason,
   type EnvelopeStatus,
   envelopeLimits,
-  findingFingerprint,
   isSafeRelativePath,
 } from "./adapter-envelope.js";
+import { assembleFindings } from "./finding-assembly.js";
 import { externalPins } from "./scanner-pins.js";
 import type { ParsedOutput, ScannerAdapter } from "./scanner-adapter.js";
 
@@ -134,29 +134,7 @@ export function parseGitleaksReport(
       ),
     });
   }
-  candidates.sort(
-    (a, b) =>
-      a.path.localeCompare(b.path, "en") ||
-      a.range.startLine - b.range.startLine ||
-      a.range.startColumn - b.range.startColumn ||
-      a.ruleId.localeCompare(b.ruleId, "en"),
-  );
-  if (candidates.length > envelopeLimits.findings) {
-    candidates.length = envelopeLimits.findings;
-    partial ??= "finding-limit";
-  }
-  const seen = new Map<string, number>();
-  // Identity is rule + path + location only: no secret-derived value at all.
-  const findings = candidates.map((c): AdapterFinding => {
-    const key = findingFingerprint("gitleaks", c);
-    const n = seen.get(key) ?? 0;
-    seen.set(key, n + 1);
-    return {
-      ...c,
-      fingerprint: n === 0 ? key : findingFingerprint("gitleaks", c, n),
-    };
-  });
-  return partial ? { findings, partial } : { findings };
+  return assembleFindings("gitleaks", candidates, partial);
 }
 
 /**

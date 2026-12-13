@@ -1,4 +1,8 @@
-import { isAbsolute, relative, sep } from "node:path";
+import {
+  isJsonRecord,
+  parseBoundedJson,
+  readNonNegativeInt,
+} from "./import-parse-helpers.js";
 import {
   type AdapterEnvelope,
   type AdapterFinding,
@@ -24,6 +28,8 @@ const adapterByteCeiling = 4194304;
 
 export type EslintImport =
   { status: "parsed"; findingCount: number } | { status: "invalid" };
+import { isAbsolute, relative, sep } from "node:path";
+
 /** Parsing is not producer completion, execution proof, or a quality gate. */
 export function parseEslintJson(
   raw: unknown,
@@ -31,40 +37,20 @@ export function parseEslintJson(
 ): EslintImport {
   const invalid: EslintImport = { status: "invalid" };
   if (
-    typeof raw !== "string" ||
     !Number.isSafeInteger(maxBytes) ||
     maxBytes < 1 ||
-    maxBytes > adapterByteCeiling ||
-    raw.length > maxBytes ||
-    new TextEncoder().encode(raw).length > maxBytes
+    maxBytes > adapterByteCeiling
   )
     return invalid;
-  let root: unknown;
-  try {
-    root = JSON.parse(raw);
-  } catch {
-    return invalid;
-  }
-  const isRecord = (value: unknown): value is Record<string, unknown> =>
-    typeof value === "object" && value !== null && !Array.isArray(value);
-  const ownCount = (
-    item: Record<string, unknown>,
-    key: string,
-  ): number | null => {
-    if (!Object.hasOwn(item, key)) return null;
-    const value = item[key];
-    return typeof value === "number" &&
-      Number.isSafeInteger(value) &&
-      value >= 0
-      ? value
-      : null;
-  };
+  const parsed = parseBoundedJson(raw, maxBytes);
+  if (!parsed.ok) return invalid;
+  const root = parsed.root;
   if (!Array.isArray(root) || root.length > 1000) return invalid;
   let findingCount = 0;
   let messageCount = 0;
   for (const file of root) {
     if (
-      !isRecord(file) ||
+      !isJsonRecord(file) ||
       !Object.hasOwn(file, "messages") ||
       !Object.hasOwn(file, "suppressedMessages") ||
       !Array.isArray(file.messages) ||
@@ -73,11 +59,11 @@ export function parseEslintJson(
       return invalid;
     messageCount += file.messages.length + file.suppressedMessages.length;
     if (messageCount > 10000) return invalid;
-    const errors = ownCount(file, "errorCount");
-    const warnings = ownCount(file, "warningCount");
-    const fatals = ownCount(file, "fatalErrorCount");
-    const fixableErrors = ownCount(file, "fixableErrorCount");
-    const fixableWarnings = ownCount(file, "fixableWarningCount");
+    const errors = readNonNegativeInt(file, "errorCount");
+    const warnings = readNonNegativeInt(file, "warningCount");
+    const fatals = readNonNegativeInt(file, "fatalErrorCount");
+    const fixableErrors = readNonNegativeInt(file, "fixableErrorCount");
+    const fixableWarnings = readNonNegativeInt(file, "fixableWarningCount");
     if (
       errors === null ||
       warnings === null ||
@@ -93,7 +79,7 @@ export function parseEslintJson(
     let derivedFatals = 0;
     for (const message of file.messages) {
       if (
-        !isRecord(message) ||
+        !isJsonRecord(message) ||
         !Object.hasOwn(message, "severity") ||
         (message.severity !== 1 && message.severity !== 2)
       )

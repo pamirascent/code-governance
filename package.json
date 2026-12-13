@@ -1,6 +1,6 @@
 {
   "name": "@pamirascent/code-governance",
-  "version": "14.32.0",
+  "version": "14.33.0",
   "description": "Shared ESLint flat config, Prettier config, strict tsconfig base, Renovate preset, buildproveship-guardrails, buildproveship-hooks, reusable quality-scan workflow, Semgrep rules, scanner pins, and TypeScript quality scanner engine/CLI for BuildProveShip repos.",
   "license": "Apache-2.0",
   "type": "module",
@@ -185,7 +185,7 @@
     "test": "pnpm run build && node --test --test-concurrency=4 test/*.test.js dist/tests/*.test.js",
     "renovate:check": "pnpm --package=renovate@44.251.0 dlx sh -c 'renovate-config-validator --strict default.json renovate.json && pnpm run --silent renovate:policy -- --renovate-bin \"$(command -v renovate)\"'",
     "renovate:policy": "node scripts/check-renovate-policy.js",
-    "check": "pnpm run format:check && pnpm run typecheck && pnpm run lint && pnpm test && pnpm run check:guardrails && pnpm run check:workflow-cost",
+    "check": "pnpm run format:check && pnpm run typecheck && pnpm run lint && node --test --test-concurrency=4 test/*.test.js dist/tests/*.test.js && pnpm run check:guardrails && pnpm run check:workflow-cost",
     "check:guardrails": "node guardrails/cli.js",
     "check:workflow-cost": "node scripts/check-workflow-cost.js",
     "prepare": "node hooks/cli.js install",

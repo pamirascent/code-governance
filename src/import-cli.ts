@@ -135,18 +135,7 @@ async function main(): Promise<void> {
     return;
   }
   try {
-    const chunks: Uint8Array[] = [];
-    let size = 0;
-    for await (const chunk of process.stdin) {
-      if (!(chunk instanceof Uint8Array)) throw new Error();
-      size += chunk.byteLength;
-      if (size > 262144) throw new Error();
-      chunks.push(chunk);
-    }
-    const raw = new TextDecoder("utf-8", {
-      fatal: true,
-      ignoreBOM: true,
-    }).decode(Buffer.concat(chunks));
+    const raw = await readStdin();
     if (command === "aggregate") {
       const input: unknown = JSON.parse(raw);
       const report = aggregateScanReport(commitSha, input);

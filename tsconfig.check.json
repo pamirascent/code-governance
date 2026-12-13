@@ -9,14 +9,10 @@
     "types": ["node"]
   },
   "include": [
-    "*.js",
+    "eslint.config.js",
     "modules.d.ts",
-    "guardrails/*.js",
-    "hooks/*.js",
     "scripts/*.js",
-    "test/**/*.js",
-    "src/**/*.ts",
-    "tests/**/*.ts"
+    "test/**/*.js"
   ],
   "exclude": [
     "test/fixtures/**",

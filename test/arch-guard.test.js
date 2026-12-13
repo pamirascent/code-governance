@@ -63,6 +63,9 @@ test("inventory, hook copies, retired owners and host-specific paths", () => {
     "scripts/repository-inventory/generated/a.json",
     "scripts/source-inventory/a.json",
     ".claude/hooks/no-bypass.js",
+    `skills/${"release" + "ready-code-quality"}/SKILL.md`,
+    `.claude/skills/${"release" + "ready-code-quality"}/SKILL.md`,
+    "release" + "ready-guardrails.json",
   ])
     assert.equal(measure(path, "")["forbidden-file"], 1);
   assert.deepEqual(measure("scripts/source-inventory/generate.ts", ""), {});

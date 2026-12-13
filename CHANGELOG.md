@@ -1,5 +1,13 @@
 # Changelog
 
+## 14.33.0 (2026-12-13)
+
+- RRDPLAT-150, RRDPLAT-156, RRDPLAT-167, RRDPLAT-278, RRDPLAT-287, RRDPLAT-320, RRDPLAT-323, RRDPLAT-460:
+  - Added warn-only TS program & memory guardrails (`tsconfig-overlap`, `duplicate-typecheck`, `generated-ts-in-program`, `memory-budget`), PR gate & package-manager pin guardrails (`package-manager-pin`, `workflow-missing-security-scan`, `workflow-missing-guardrails`), and Nov 2026 defect guardrails (`ts-nocheck`, `unexplained-any`, `python-suppression-without-reason`).
+  - Updated `hooks/pre-push.js` tag ancestry checks to use the target remote's `main` (`FETCH_HEAD`) with regression tests for tag-only and mixed branch+tag pushes.
+  - Strengthened retired alias/config detection (`releaseready-code-quality`, `legacy-guardrails-config`) in `skillDrift`, `old-code-rules.js`, and `arch-guard.js`.
+  - Decomposed `src/quality-scan-run.ts`, `guardrails/rules.js`, `guardrails/ci-rules.js`, and `guardrails/skill.js` below 500 LOC, eliminated internal code clones, and lowered `buildproveship-guardrails.json` `jscpd.threshold` to `0.25%` (measured `0.17%`).
+
 ## 14.32.0 (2026-12-13)
 
 - RRDPLAT-565 / RRDPLAT-566 add the opt-in architecture ratchet, shared lint presets and agent guidance, and migrate hook sync to the package binary.

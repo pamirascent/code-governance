@@ -1,0 +1,80 @@
+// Classification: integration; synthetic git repo fixtures; Not Reviewed.
+// Scope: automated guardrails for Nov 2026 "defects we don't create" gaps (RRDPLAT-323).
+import assert from "node:assert/strict";
+import { describe, test } from "node:test";
+import { findAll } from "../guardrails/index.js";
+import { repo } from "./guardrails-repo.js";
+
+const defectRuleSet = new Set([
+  "ts-nocheck",
+  "unexplained-any",
+  "python-suppression-without-reason",
+]);
+
+/** @param {Record<string, string>} files */
+async function hits(files) {
+  return (await findAll(await repo(files)))
+    .filter((f) => defectRuleSet.has(f.rule))
+    .map((f) => `${f.rule} ${f.path}:${String(f.line)}`);
+}
+
+describe("Nov 2026 defect-prevention rules (RRDPLAT-323)", () => {
+  test("ts-nocheck flags directive comments while ignoring string literals and prose comments", async () => {
+    assert.deepEqual(
+      await hits({
+        "src/msg.ts":
+          '// `@ts-nocheck` is banned here.\nexport const note = "Mention @ts-nocheck in prose";\n',
+        "src/bad.ts": "// @ts-nocheck\nexport const x = 1;\n",
+      }),
+      ["ts-nocheck src/bad.ts:1"],
+    );
+  });
+
+  test("unexplained-any flags bare any types and allows explained same-line or line-above reasons and .d.ts", async () => {
+    const anyType = ["a", "n", "y"].join("");
+    assert.deepEqual(
+      await hits({
+        "src/types.d.ts": `export declare const d: ${anyType};\n`,
+        "src/strings.ts": `export const s = "tree digest: ${anyType} entry";\n`,
+        "src/explained.ts":
+          [
+            `export const ok1: ${anyType} = 1; // required by third-party callback signature`,
+            "// external JSON schema payload verified by Ajv at runtime",
+            `export function ok2(v: unknown) { return v as ${anyType}; }`,
+          ].join("\n") + "\n",
+        "src/bad.ts":
+          [
+            `export function f(x: ${anyType}) {`,
+            `  return x as ${anyType};`,
+            "}",
+          ].join("\n") + "\n",
+      }),
+      ["unexplained-any src/bad.ts:1", "unexplained-any src/bad.ts:2"],
+    );
+  });
+
+  test("python-suppression-without-reason flags bare # type: ignore and # noqa and allows explained ones", async () => {
+    assert.deepEqual(
+      await hits({
+        "src/ok.py":
+          [
+            "x = foo()  # type: ignore[attr-defined] -- third-party stub omits property",
+            "# generated client skips line wrapping",
+            "y = 'long'  # noqa: E501",
+            "z = bar()  # noqa -- dynamic plugin hook",
+          ].join("\n") + "\n",
+        "src/bad.py":
+          [
+            "a = foo()  # type: ignore",
+            "b = bar()  # type: ignore[misc]",
+            "c = baz()  # noqa: E501",
+          ].join("\n") + "\n",
+      }),
+      [
+        "python-suppression-without-reason src/bad.py:1",
+        "python-suppression-without-reason src/bad.py:2",
+        "python-suppression-without-reason src/bad.py:3",
+      ],
+    );
+  });
+});

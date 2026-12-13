@@ -525,19 +525,24 @@ function main() {
       throw new Error("pass an explicit rollout branch name");
   }
   console.log(`Rollout branch: ${branch}`);
+  /** @param {Repo} repo */
+  const skipPr = (repo) => {
+    const existing = values.apply
+      ? existingRollout(repo, branch, defaultBranch)
+      : null;
+    if (existing) {
+      console.log(`${repo.name}: existing PR (not updated): ${existing}`);
+      return true;
+    }
+    return false;
+  };
+  if (values["dry-run"] === values.apply)
+    throw new Error("pass exactly one of --dry-run and --apply");
   if (values.task === "delivery-rules") {
-    if (values["dry-run"] === values.apply)
-      throw new Error("pass exactly one of --dry-run and --apply");
     const work = mkdtempSync(join(tmpdir(), "rollout-"));
     for (const repo of loadRepos().repos) {
       if (values.repo && !values.repo.includes(repo.name)) continue;
-      const existing = values.apply
-        ? existingRollout(repo, branch, defaultBranch)
-        : null;
-      if (existing) {
-        console.log(`${repo.name}: existing PR (not updated): ${existing}`);
-        continue;
-      }
+      if (skipPr(repo)) continue;
       const dir = clone(repo.name, work);
       const changes = planDeliveryRules(dir);
       console.log(
@@ -548,8 +553,6 @@ function main() {
     }
     return;
   }
-  if (values["dry-run"] === values.apply)
-    throw new Error("pass exactly one of --dry-run and --apply");
   const { release, repos } = loadRepos();
   const sha = releaseSha(release);
   const work = mkdtempSync(join(tmpdir(), "rollout-"));
@@ -561,13 +564,7 @@ function main() {
         console.log(`skipped: ${repo.skip}`);
         continue;
       }
-      const existing = values.apply
-        ? existingRollout(repo, branch, defaultBranch)
-        : null;
-      if (existing) {
-        console.log(`${repo.name}: existing PR (not updated): ${existing}`);
-        continue;
-      }
+      if (skipPr(repo)) continue;
       const dir = clone(repo.name, work);
       const { changes, warnings, actions } = planRepo(dir, repo, sha);
       for (const { path, before } of changes)

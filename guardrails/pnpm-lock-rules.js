@@ -2,8 +2,8 @@ import { minimatch } from "minimatch";
 import { posix } from "node:path";
 import { parseAllDocuments } from "yaml";
 
-/** @typedef {import("./rules.js").Finding} Finding */
-/** @typedef {import("./rules.js").RepoFiles} RepoFiles */
+/** @typedef {import("./shared.js").Finding} Finding */
+/** @typedef {import("./shared.js").RepoFiles} RepoFiles */
 
 export const lockfileNonRegistryMessage =
   "lockfile resolves a package from git or a file: depend on a published registry version";

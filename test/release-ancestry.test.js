@@ -1,43 +1,27 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
-import {
-  chmodSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { spawnSync } from "node:child_process";
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { parse } from "yaml";
+import {
+  loadWorkflowYaml,
+  makeWorkflowSandbox,
+} from "./release-workflow-helpers.js";
 
 /** @type {{ jobs: { publish: { steps: { name?: string, uses?: string, run?: string, with?: Record<string, unknown> }[] } } }} */
-const workflow = parse(
-  readFileSync(
-    new URL("../.github/workflows/release.yml", import.meta.url),
-    "utf8",
-  ),
-);
+const workflow = loadWorkflowYaml("../.github/workflows/release.yml");
 
 test("release provenance shell accepts main history and fails closed on missing ancestry", (t) => {
-  const root = mkdtempSync(join(tmpdir(), "release ancestry "));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
-  const env = Object.fromEntries(
-    Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")),
-  );
+  const {
+    root,
+    env,
+    git: gitIn,
+    initRepo,
+  } = makeWorkflowSandbox(t, "release ancestry ");
   /** @param {string[]} args */
-  const git = (args) =>
-    execFileSync("git", args, {
-      cwd: root,
-      env,
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-    }).trim();
-  git(["init", "-q"]);
-  git(["config", "user.name", "Fixture"]);
-  git(["config", "user.email", "fixture@example.invalid"]);
+  const git = (args) => gitIn(root, args);
+  initRepo(root);
   writeFileSync(join(root, "source.txt"), "ancestor\n");
   git(["add", "."]);
   git(["commit", "-qm", "fixture: ancestor"]);

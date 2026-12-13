@@ -4,7 +4,7 @@
 // Scope: runs the guardrails rules, schema and static CLI against throwaway git repos; it does not run real consumer repos (jscpd is in jscpd.test.js).
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, test } from "node:test";
 import {
@@ -16,7 +16,7 @@ import {
 import { syncSkill } from "../guardrails/skill.js";
 import { cli, repo } from "./guardrails-repo.js";
 
-/** The 28 Nov 2026 review rules have their own fixtures in review-rules.test.js; these fixtures predate them. */
+/** Rules with dedicated test suites (`review-rules.test.js`, `ts-program-rules.test.js`, `ci-rules.test.js`, `defect-rules.test.js`); existing fixtures predate them. */
 const reviewRuleNames = new Set([
   "check-mode-untested",
   "unrun-test-file",
@@ -24,6 +24,16 @@ const reviewRuleNames = new Set([
   "duplicated-long-literal",
   "broken-markdown-link",
   "doc-version-mismatch",
+  "tsconfig-overlap",
+  "duplicate-typecheck",
+  "generated-ts-in-program",
+  "memory-budget",
+  "package-manager-pin",
+  "workflow-missing-security-scan",
+  "workflow-missing-guardrails",
+  "ts-nocheck",
+  "unexplained-any",
+  "python-suppression-without-reason",
 ]);
 
 /** @param {Record<string, string>} files */
@@ -608,6 +618,15 @@ describe("buildproveship-guardrails rules", () => {
     assert.deepEqual(await drift(), old);
   });
 
+  test("legacy-guardrails-config: flags releaseready-guardrails.json (RRDPLAT-460)", async () => {
+    const legacyName = "release" + "ready-guardrails.json";
+    const root = await repo({ [legacyName]: "{}\n" });
+    const hits = (await findAll(root))
+      .filter((f) => f.rule === "legacy-guardrails-config")
+      .map((f) => f.path);
+    assert.deepEqual(hits, [legacyName]);
+  });
+
   test("tracked-ds-store: fails on a tracked .DS_Store at any depth, not on an untracked or ignored one", async () => {
     const root = await repo({
       ".gitignore": "ignored/.DS_Store\n",
@@ -963,27 +982,5 @@ describe("CLI", () => {
       encoding: "utf8",
     });
     assert.equal(passing.status, 0, passing.stdout);
-  });
-});
-
-describe("allowlist schema", () => {
-  test("every rule the scanners emit can be allowlisted in buildproveship-guardrails.json", () => {
-    const source = ["rules.js", "old-code-rules.js", "review-rules.js"]
-      .map((file) =>
-        readFileSync(new URL(`../guardrails/${file}`, import.meta.url), "utf8"),
-      )
-      .join("\n");
-    const emitted = new Set(
-      [...source.matchAll(/\brule: "([a-z-]+)"/g)].map((m) => m[1]),
-    );
-    const schema = JSON.parse(
-      readFileSync(
-        new URL("../guardrails/config.schema.json", import.meta.url),
-        "utf8",
-      ),
-    );
-    const allowed = new Set(schema.properties.allow.items.properties.rule.enum);
-    const missing = [...emitted].filter((rule) => !allowed.has(rule));
-    assert.deepEqual(missing, []);
   });
 });

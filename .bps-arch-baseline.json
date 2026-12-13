@@ -47,9 +47,6 @@
   "gates/default.json": {
     "retired-reference": 1
   },
-  "guardrails/ci-rules.js": {
-    "lines": 648
-  },
   "guardrails/cli.js": {
     "console": 3
   },
@@ -64,11 +61,9 @@
     "lines": 581
   },
   "guardrails/rules.js": {
-    "lines": 1000,
-    "retired-reference": 4
+    "retired-reference": 2
   },
   "guardrails/skill.js": {
-    "lines": 541,
     "retired-reference": 2
   },
   "hooks/check-lock.js": {
@@ -153,8 +148,8 @@
     "environment": 1
   },
   "scripts/rollout.js": {
-    "lines": 589,
-    "console": 11,
+    "lines": 586,
+    "console": 10,
     "environment": 1
   },
   "skills/buildproveship-code-quality/SKILL.md": {
@@ -198,7 +193,6 @@
     "environment": 12
   },
   "src/quality-scan-run.ts": {
-    "lines": 1485,
     "retired-reference": 3,
     "environment": 2
   },

@@ -1,38 +1,24 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { spawnSync } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { test } from "node:test";
-import { parse } from "yaml";
+import {
+  loadWorkflowYaml,
+  makeWorkflowSandbox,
+} from "./release-workflow-helpers.js";
 
 /** @type {{ jobs: { e2e: { steps: { name?: string, uses?: string, run?: string, with?: Record<string, unknown> }[] } } }} */
-const workflow = parse(
-  readFileSync(
-    new URL("../.github/workflows/reusable-nightly.yml", import.meta.url),
-    "utf8",
-  ),
-);
+const workflow = loadWorkflowYaml("../.github/workflows/reusable-nightly.yml");
 
 test("nightly full-check shell sees deleted historical content with configured checkout depth", (t) => {
-  const root = mkdtempSync(join(tmpdir(), "nightly history "));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
-  const env = Object.fromEntries(
-    Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")),
+  const { root, env, git, initRepo } = makeWorkflowSandbox(
+    t,
+    "nightly history ",
   );
-  /** @param {string} cwd @param {string[]} args */
-  const git = (cwd, args) =>
-    execFileSync("git", args, {
-      cwd,
-      env,
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-    });
   const source = join(root, "source");
-  git(root, ["init", "-q", source]);
-  git(source, ["config", "user.name", "Fixture"]);
-  git(source, ["config", "user.email", "fixture@example.invalid"]);
+  initRepo(source);
   writeFileSync(join(source, "history.txt"), "HISTORY_AUDIT_SENTINEL\n");
   git(source, ["add", "."]);
   git(source, ["commit", "-qm", "fixture: historical marker"]);
