@@ -57,6 +57,7 @@ import {
 import { treeMatches } from "./tree-install.js";
 
 export interface RunOptions {
+  audience?: "internal" | "customer";
   repo: string;
   scope: EnvelopeScope;
   selected: readonly EngineId[];

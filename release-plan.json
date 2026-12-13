@@ -1,6 +1,6 @@
 {
-  "version": "14.33.0",
-  "baseCommit": "a58f50a0f7ff5d2f8414b4a135cdd019766ed57b",
+  "version": "14.34.0",
+  "baseCommit": "514de7479cbfded327bdcb5e939925eb22a9b55a",
   "classification": "routine",
-  "rationale": "Adds warn-only CI-cost, PR-workflow, packageManager, and Nov 2026 defect guardrails, fixes tag-only pre-push handling, strengthens retired skill/config guards, decomposes oversized internal modules below 500 LOC, and ratchets internal jscpd duplication without tightening error-level consumer rules."
+  "rationale": "Adds scoped scanner imports, pinned local execution, run comparisons and coverage formats. Restricts customer scanner admission pending BPSCQ-14. No new consumer lint rules."
 }

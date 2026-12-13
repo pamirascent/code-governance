@@ -1,4 +1,8 @@
 import {
+  additionalCoverage,
+  type AdditionalFormat,
+} from "./coverage-formats.js";
+import {
   type Ratio,
   compareText,
   exclusionMatcher,
@@ -23,7 +27,8 @@ export const coverageInputLimits = Object.freeze({
   files: 5000,
   entries: 500000,
 });
-export type CoverageFormat = "json-summary" | "coverage-final";
+export type CoverageFormat =
+  AdditionalFormat | "json-summary" | "coverage-final";
 /**
  * `missing`: no report supplied. `unsupported`: not a readable Istanbul report
  * of the declared dialect. `invalid`: malformed or inconsistent numbers.
@@ -44,12 +49,14 @@ export interface FileCoverage {
   path: string;
   lines: Ratio;
   branches: Ratio;
-  /** Executable line -> hit count; only for `coverage-final`. */
+  /** Executable line -> hit count; when available. */
   lineHits?: Record<number, number>;
-  /** One entry per branch location; only for `coverage-final`. */
+  /** One entry per branch location; when available. */
   branchHits?: { line: number; hits: number }[];
 }
 export interface CoverageContext {
+  /** Exact source snapshot required for native V8 offsets. */
+  sources?: Readonly<Record<string, string>>;
   /** Commit the measures are for. */
   commitSha: string;
   /** Commit the customer says produced the report (reports carry none). */
@@ -123,39 +130,54 @@ export function parseCoverageDetail(
     Buffer.byteLength(raw, "utf8") > limit
   )
     return result("invalid");
-  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- exported API: JS callers can pass any format at runtime.
-  if (format !== "json-summary" && format !== "coverage-final")
-    return result("unsupported");
-  if (/^\s*(TN:|SF:)/.test(raw) || !/^\s*\{/.test(raw))
-    return result("unsupported");
-  let root: unknown;
-  try {
-    root = JSON.parse(raw);
-  } catch {
-    return result("invalid");
-  }
-  if (!isRecord(root)) return result("unsupported");
-  const keys = Object.keys(root).filter((k) => k !== "total");
-  if (keys.length > coverageInputLimits.files) return result("invalid");
-  const entries: { key: string; value: unknown }[] = keys.map((key) => ({
-    key,
-    value: root[key],
-  }));
-  // Dialect check before any numbers are trusted.
-  if (format === "json-summary") {
-    if (!Object.hasOwn(root, "total") || !isRecord(root.total))
+  let additional: Map<string, FileCoverage> | undefined;
+  let entries: { key: string; value: unknown }[];
+  if (format === "lcov" || format === "cobertura" || format === "v8") {
+    try {
+      additional = additionalCoverage(
+        raw,
+        format,
+        ctx,
+        coverageInputLimits.entries,
+      );
+      entries = Array.from(additional.keys(), (key) => ({ key, value: null }));
+    } catch {
+      return result("invalid");
+    }
+  } else {
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- exported API: JS callers can pass any format at runtime.
+    if (format !== "json-summary" && format !== "coverage-final")
       return result("unsupported");
-  } else if (
-    Object.hasOwn(root, "total") ||
-    entries.some(
-      (e) =>
-        !isRecord(e.value) ||
-        !isRecord(e.value.statementMap) ||
-        !isRecord(e.value.s),
+    if (/^\s*(TN:|SF:)/.test(raw) || !/^\s*\{/.test(raw))
+      return result("unsupported");
+    let root: unknown;
+    try {
+      root = JSON.parse(raw);
+    } catch {
+      return result("invalid");
+    }
+    if (!isRecord(root)) return result("unsupported");
+    const keys = Object.keys(root).filter((k) => k !== "total");
+    if (keys.length > coverageInputLimits.files) return result("invalid");
+    entries = keys.map((key) => ({
+      key,
+      value: root[key],
+    }));
+    // Dialect check before any numbers are trusted.
+    if (format === "json-summary") {
+      if (!Object.hasOwn(root, "total") || !isRecord(root.total))
+        return result("unsupported");
+    } else if (
+      Object.hasOwn(root, "total") ||
+      entries.some(
+        (e) =>
+          !isRecord(e.value) ||
+          !isRecord(e.value.statementMap) ||
+          !isRecord(e.value.s),
+      )
     )
-  )
-    return result("unsupported");
-
+      return result("unsupported");
+  }
   if (!isCommit(ctx.reportCommitSha) || ctx.reportCommitSha !== ctx.commitSha)
     return result("stale");
 
@@ -184,8 +206,10 @@ export function parseCoverageDetail(
       continue;
     }
     seen.add(path);
-    const parsed =
-      format === "json-summary"
+    const report = additional?.get(key);
+    const parsed = report
+      ? { ...report, path }
+      : format === "json-summary"
         ? summaryEntry(path, value)
         : finalEntry(path, value, budget.take);
     if (!parsed || budget.exhausted()) return result("invalid");

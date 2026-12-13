@@ -65,14 +65,14 @@ export function parseShellcheckReport(
     const endColumn = positive(item.endColumn) ?? startColumn;
     const level = item.level;
     const code =
-      typeof item.code === "number" ? `SC${String(item.code)}` : undefined;
+      positive(item.code) !== undefined ? `SC${String(item.code)}` : undefined;
     if (
       path === undefined ||
       startLine === undefined ||
       endLine === undefined ||
       endLine < startLine ||
       typeof level !== "string" ||
-      !severityOk.test(level) ||
+      !["error", "warning", "info", "style"].includes(level) ||
       code === undefined ||
       !ruleOk.test(code)
     ) {

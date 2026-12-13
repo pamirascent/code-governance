@@ -37,6 +37,13 @@ export function parseDetektSarif(
   text: string,
   sourceRoot?: string,
 ): ParsedOutput {
+  return parseSarif("detekt", text, sourceRoot);
+}
+export function parseSarif(
+  engine: "detekt" | "ktlint" | "spotbugs" | "checkstyle" | "semgrep",
+  text: string,
+  sourceRoot?: string,
+): ParsedOutput {
   const root: unknown = JSON.parse(text);
   if (!isRecord(root) || !Array.isArray(root.runs))
     throw new TypeError("not a SARIF log");
@@ -71,7 +78,7 @@ export function parseDetektSarif(
       });
     }
   }
-  return assembleDrafts("detekt", drafts, sourceRoot, invalid);
+  return assembleDrafts(engine, drafts, sourceRoot, invalid);
 }
 
 /**

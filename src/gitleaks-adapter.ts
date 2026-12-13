@@ -79,7 +79,13 @@ export function parseGitleaksReport(
   /** Absolute scan root to strip when the engine reports absolute paths. */
   pathRoot?: string,
 ): ParsedOutput | undefined {
-  const root: unknown = JSON.parse(stdout);
+  let root: unknown;
+  try {
+    root = JSON.parse(stdout);
+  } catch {
+    // SyntaxError can contain excerpts of the input.
+    return undefined;
+  }
   if (!Array.isArray(root)) return undefined;
   const candidates: Omit<AdapterFinding, "fingerprint">[] = [];
   let partial: EnvelopeReason | undefined = incompleteHistory

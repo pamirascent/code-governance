@@ -8,7 +8,10 @@ import { maxStreamPages } from "./scanner-process.js";
 import { adapterLimits, type ParsedOutput } from "./scanner-adapter.js";
 
 /** Ruff json-lines has one diagnostic per line. Keep only normalized findings between records. */
-export function ruffStream(parse: (line: string) => ParsedOutput) {
+export function ruffStream(
+  parse: (line: string) => ParsedOutput,
+  engine = "ruff",
+) {
   const decoder = new TextDecoder("utf-8", { fatal: true });
   let pending = "";
   let partial: EnvelopeReason | undefined;
@@ -29,7 +32,7 @@ export function ruffStream(parse: (line: string) => ParsedOutput) {
     const occurrence = seen.get(item.fingerprint) ?? 0;
     seen.set(item.fingerprint, occurrence + 1);
     if (occurrence)
-      item.fingerprint = findingFingerprint("ruff", item, occurrence);
+      item.fingerprint = findingFingerprint(engine, item, occurrence);
     findings.push(item);
   }
   return {

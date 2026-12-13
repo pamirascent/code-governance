@@ -1,3 +1,5 @@
+import { bundlePath, pinnedRules, verifySast } from "./sast-registry.js";
+import { legalDenial, sastBundle } from "./scanner-policy.js";
 import { isAbsolute } from "node:path";
 import {
   type AdapterEnvelope,
@@ -18,19 +20,8 @@ import {
   runAdapter,
 } from "./scanner-adapter.js";
 
-/**
- * Semgrep CE adapter (RRDSCRUM-133), bounded by docs/scanner-licensing.md:
- * - The engine (LGPL-2.1) is a customer- or operator-installed binary at a
- *   trusted absolute path. This code never downloads, bundles or ships it.
- * - Semgrep-maintained registry rules (Semgrep Rules License v1.0) are for
- *   ReleaseReady's own internal repositories only, never customers. They are
- *   only usable from a pinned local snapshot, and only when the caller marks
- *   the scope `internal`.
- * - ReleaseReady-authored rules live in `rules/semgrep/`.
- * - CodeQL and Sonar analyzers are not used. Results are Semgrep CE findings
- *   from a small starter ruleset; they are not Sonar-equivalent or complete.
- */
-export const semgrepVersion = "1.185.0";
+/** Semgrep CE stays internal pending legal approval. The package ships only first-party rules. */
+export const semgrepVersion = sastBundle.engine.version;
 export const releaseReadyRulesVersion = "2026.11.1";
 export const semgrepConfigVersion = `reviewed-args-${semgrepVersion}`;
 export const semgrepCoverageNotice =
@@ -58,7 +49,7 @@ export interface SemgrepOptions {
   audience?: "internal" | "customer";
 }
 export type SemgrepRefusal =
-  | "internal-only-ruleset"
+  | typeof legalDenial
   | "registry-config"
   | "unapproved-ruleset"
   | "unsupported-language"
@@ -340,6 +331,15 @@ export function semgrepRefusal(
     !isEnvelopeVersion(r.version)
   )
     return { refusal: "invalid-options", message: "Invalid semgrep options" };
+  if (
+    options.audience !== "internal" &&
+    (!sastBundle.customerApproval ||
+      typeof r.source !== "string" ||
+      !approvedSources.includes(r.source) ||
+      internalOnlySources.includes(r.source) ||
+      r.version !== sastBundle.version)
+  )
+    return { refusal: legalDenial, message: legalDenial };
   if (!isLocalRulesPath(r.path))
     return {
       refusal: "registry-config",
@@ -352,21 +352,19 @@ export function semgrepRefusal(
       message:
         "Ruleset source is not approved; no other ruleset is substituted",
     };
-  if (internalOnlySources.includes(r.source) && options.audience !== "internal")
-    return {
-      refusal: "internal-only-ruleset",
-      message:
-        "Semgrep-maintained rules are internal-only (Semgrep Rules License v1.0) and never run for customer scopes",
-    };
+  if (internalOnlySources.includes(r.source))
+    return { refusal: legalDenial, message: legalDenial };
+  if (r.path !== bundlePath || r.version !== sastBundle.version)
+    return { refusal: legalDenial, message: legalDenial };
+  try {
+    pinnedRules();
+  } catch {
+    return { refusal: legalDenial, message: legalDenial };
+  }
   return undefined;
 }
 
-/**
- * Fixed arguments only; callers pass none. `--metrics=off` and
- * `--disable-version-check` stop telemetry and version pings, `--config` is the
- * local pinned path, and `.` scans the adapter workspace. Semgrep runs no
- * build or install step. It is not network-enforced: see runAdapter.
- */
+/** Fixed local config, telemetry disabled. No builds or dependency installs. */
 export function createSemgrepAdapter(options: SemgrepOptions): ScannerAdapter {
   const problem = semgrepRefusal(options);
   if (problem) throw new TypeError(problem.message);
@@ -391,12 +389,15 @@ export function createSemgrepAdapter(options: SemgrepOptions): ScannerAdapter {
     allowedArgs: [],
     // Semgrep exits 0 with or without findings unless --error is passed.
     successExitCodes: [0],
-    parse: (stdout) => parseSemgrepReport(stdout),
+    parse: (stdout) => {
+      verifySast(JSON.parse(stdout), options.ruleset.version);
+      return parseSemgrepReport(stdout);
+    },
   };
 }
 
 const reasonFor: Record<SemgrepRefusal, EnvelopeReason> = {
-  "internal-only-ruleset": "customer-config-rejected",
+  [legalDenial]: "customer-config-rejected",
   "registry-config": "customer-config-rejected",
   "unapproved-ruleset": "customer-config-rejected",
   "unsupported-language": "no-supported-files",

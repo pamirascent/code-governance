@@ -1,3 +1,4 @@
+import { legalDenial, customerEngineAllowed } from "./scanner-policy.js";
 import { execFile } from "node:child_process";
 import { resolve } from "node:path";
 import { promisify } from "node:util";
@@ -101,6 +102,13 @@ export function scopeFromEnvironment(
   return scope;
 }
 
+/** Repository flags identify evidence but cannot authorize internal tools. */
+export function workflowAudience(env: Record<string, string | undefined>) {
+  return env.GITHUB_ACTIONS === "true" &&
+    env.GITHUB_REPOSITORY_OWNER === "pamirascent"
+    ? "internal"
+    : "customer";
+}
 /** Run every selected engine against the checked-out commit. Never throws. */
 export async function runEngines(options: RunOptions): Promise<EngineResult[]> {
   const paths = await trackedPaths(options.repo);
@@ -114,6 +122,14 @@ export async function runEngines(options: RunOptions): Promise<EngineResult[]> {
     const a = applicability[engine];
     if (!a.applicable) {
       out.set(engine, skipped(engine, "not-applicable", a.reason ?? "n/a"));
+      return false;
+    }
+    if (
+      options.audience !== "internal" &&
+      engine !== "spotbugs" &&
+      !customerEngineAllowed(engine)
+    ) {
+      out.set(engine, failed(engine, legalDenial));
       return false;
     }
     return true;
@@ -150,10 +166,11 @@ export async function runEngines(options: RunOptions): Promise<EngineResult[]> {
           path: options.rulesDirectory,
           version: releaseReadyRulesVersion,
         },
-        audience: "customer",
+        audience: options.audience ?? "customer",
       },
       { scope: options.scope, files },
     );
+    if (result.refusal === legalDenial) return failed("semgrep", legalDenial);
     const base = fromEnvelope("semgrep", result.envelope);
     return applyOmitted(
       result.refusal

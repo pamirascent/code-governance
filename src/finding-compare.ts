@@ -9,8 +9,12 @@ import {
 const snippetChars = 200;
 
 /** Source text of a range with whitespace collapsed, bounded and never stored. */
-export function normalisedSnippet(source: string, range: FindingRange): string {
-  const lines = source.split(/\r\n|\r|\n/);
+export function normalisedSnippet(
+  source: string | readonly string[],
+  range: FindingRange,
+): string {
+  const lines =
+    typeof source === "string" ? source.split(/\r\n|\r|\n/) : source;
   const start = range.startLine - 1;
   const end = range.endLine - 1;
   let text = "";

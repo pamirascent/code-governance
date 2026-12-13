@@ -1,4 +1,9 @@
 import {
+  gateSchema,
+  decideWithGate,
+  gateMeasuresFrom,
+} from "./quality-gate.js";
+import {
   type EnvelopeScope,
   isSafeRelativePath,
   isValidScope,
@@ -382,4 +387,16 @@ export function evaluateThreshold(
   if (threshold.max !== undefined && measure.percent > threshold.max)
     return "fail";
   return "pass";
+}
+
+/** Apply the same versioned policy as the PR gate to imported new-code evidence. */
+export function evaluateMeasureGate(policy: unknown, input: NewCodeInput) {
+  const gate = gateSchema.parse(policy);
+  const measures = newCodeMeasures(input);
+  const decision = decideWithGate([], {
+    gate,
+    enforce: true,
+    measures: gateMeasuresFrom(measures),
+  });
+  return { measures, decision };
 }

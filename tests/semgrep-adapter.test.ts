@@ -40,7 +40,7 @@ const scope: EnvelopeScope = {
 };
 // Synthetic; looks like a secret to prove matched source is never copied.
 const dummyCode = 'const apiKey = "dummy-not-real-0123456789abcdef";';
-const rulesPath = "/opt/releaseready/rules/semgrep";
+const rulesPath = join(import.meta.dirname, "../../rules/semgrep");
 const loc = (ln: number) => ({
   path: "src/a.ts",
   start: { line: ln, col: 1, offset: 0 },
@@ -129,6 +129,7 @@ await chmod(executable, 0o755);
 const modeFile = join(dir, "mode.txt");
 await writeFile(modeFile, "safe");
 const options: SemgrepOptions = {
+  audience: "internal",
   executable,
   ruleset: {
     source: "releaseready-authored",
@@ -154,7 +155,6 @@ const ran = () =>
     () => false,
   );
 const linuxOnly = { skip: process.platform !== "linux" };
-
 await test("parser keeps rule, CWE, severity, confidence, range, flow locations and remediation", () => {
   const { findings, details, partial } = parseSemgrepReport(json(vulnerable));
   assert.equal(partial, undefined);
@@ -184,7 +184,6 @@ await test("parser keeps rule, CWE, severity, confidence, range, flow locations 
     /dummy-not-real|apiKey/,
   );
 });
-
 await test("low-confidence findings are review-required hotspots, not vulnerabilities", () => {
   const { findings, details } = parseSemgrepReport(json(vulnerable));
   const hotspot = findings.find((f) => f.path === "src/b.ts");
@@ -210,7 +209,6 @@ await test("low-confidence findings are review-required hotspots, not vulnerabil
   );
   assert.equal(Object.values(bare.details)[0]?.kind, "review-required-hotspot");
 });
-
 await test("safe report yields no findings; unusable or partial reports are flagged", () => {
   assert.deepEqual(parseSemgrepReport(json(safe)), {
     findings: [],
@@ -239,7 +237,6 @@ await test("safe report yields no findings; unusable or partial reports are flag
   assert.equal(bad.findings.length, 0);
   assert.equal(bad.partial, "invalid-output");
 });
-
 await test("adapter pins version and fixes a local-config allowlist with no caller args", () => {
   const adapter = createSemgrepAdapter(options);
   assert.equal(adapter.engine.version, "1.185.0");
@@ -278,7 +275,7 @@ await test(
 );
 
 await test(
-  "internal-only ruleset is refused unless the scope is explicitly internal",
+  "an unpinned registry snapshot is refused even for internal use",
   linuxOnly,
   async () => {
     await reset();
@@ -291,18 +288,16 @@ await test(
         ...internal,
         audience: audience as never,
       });
-      assert.equal(result.refusal, "internal-only-ruleset");
+      assert.equal(result.refusal, "BPSCQ-14-legal-approval-required");
       assert.equal(result.envelope.status, "skipped");
       assert.deepEqual(result.envelope.findings, []);
     }
     assert.equal(await ran(), false);
-    const allowed = await run("safe", { ...internal, audience: "internal" });
-    assert.equal(allowed.refusal, undefined);
-    assert.equal(allowed.envelope.status, "completed");
-    assert.equal(
-      allowed.envelope.rulesetVersion,
-      `semgrep-maintained-snapshot-${releaseReadyRulesVersion}`,
-    );
+    const refused = await run("safe", internal);
+    assert.equal(refused.refusal, "BPSCQ-14-legal-approval-required");
+    assert.equal(await ran(), false);
+    const pinned = await run("safe", options);
+    assert.equal(pinned.envelope.status, "completed");
   },
 );
 

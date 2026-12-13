@@ -234,9 +234,7 @@ export function gateMeasuresFrom(
   const coverage = pick("coverage.lines");
   const duplication = pick("duplication.lines");
   const value = (m: ReturnType<typeof pick>): number | null =>
-    m?.state === "known" && m.percent !== undefined
-      ? Math.round(m.percent * 100) / 100
-      : null;
+    m?.state === "known" && m.percent !== undefined ? m.percent : null;
   return {
     newCodeCoveragePercent: value(coverage),
     newCodeDuplicationPercent: value(duplication),
