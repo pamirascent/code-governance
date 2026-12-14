@@ -27,11 +27,15 @@ jobs:
       - id: scope
         name: Classify changed files
         env:
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
           BASE_REF: ${{ github.base_ref }}
         run: |
           set -euo pipefail
           changed=$(git diff --name-only "origin/${BASE_REF}...HEAD")
-          if [[ -n "$changed" ]] && ! grep -qvE '(^|/)(README|CHANGELOG|LICENSE)(\.md)?$|\.md$|^docs/' <<<"$changed"; then
+          if grep -qE '^(default\.json|renovate\.json|guardrails/.*|scripts/check-renovate-policy\.js|\.github/workflows/pr\.yml|package\.json)$' <<<"$changed"; then
+            echo "renovate=true" >> "$GITHUB_OUTPUT"
+          fi
+          if [[ "$PR_AUTHOR" != 'renovate[bot]' && -n "$changed" ]] && ! grep -qvE '(^|/)(README|CHANGELOG|LICENSE)(\.md)?$|\.md$|^docs/' <<<"$changed"; then
             echo "docs_only=true" >> "$GITHUB_OUTPUT"
             echo "Docs-only PR: running secret scan, format check, and static guardrails only."
           else
@@ -74,3 +78,6 @@ jobs:
             pnpm run release:check
           fi
           pnpm run check
+      - name: Validate the preset with the pinned Renovate engine
+        if: steps.scope.outputs.renovate == 'true'
+        run: pnpm run renovate:check

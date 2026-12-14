@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "buildproveship shared Renovate preset: monthly (security fixes weekly), grouped, never automerged (there is no pull-request CI). Check each PR out on the Mac and run `npm run check` before merging. Use it with: { \"extends\": [\"github>pamirascent/code-governance\"] }",
+  "description": "Extend github>pamirascent/code-governance for monthly dependency updates and weekly security fixes. Only audited repositories with required Linux CI can automerge eligible PRs.",
   "extends": [
     "config:recommended",
     ":semanticCommitsDisabled",
@@ -16,7 +16,7 @@
   "rebaseWhen": "conflicted",
   "rangeStrategy": "pin",
   "labels": ["dependencies"],
-  "npmrc": "@buildproveship:registry=https://npm.pkg.github.com/\n@pamirascent:registry=https://npm.pkg.github.com/",
+  "npmrc": "@buildproveship:registry=https://npm.pkg.github.com/",
   "hostRules": [
     {
       "matchHost": "npm.pkg.github.com",
@@ -25,19 +25,13 @@
     }
   ],
   "vulnerabilityAlerts": {
-    "description": "Security fixes come weekly, not monthly, and are never automerged: check the PR out on the Mac and run `npm run check` before merging (owner decision, 2 Dec 2026).",
+    "description": "Weekly security updates. The repository allowlist below also gates security automerge.",
     "enabled": true,
     "schedule": ["before 6am on monday"],
     "minimumReleaseAge": null,
-    "automerge": false,
     "labels": ["security"]
   },
   "packageRules": [
-    {
-      "description": "Never automerge: no pull-request CI check exists, so every Renovate PR is checked out on the Mac and run through `npm run check` before it is merged (owner CI decision, 1 Dec 2026, RRDPLAT-187).",
-      "matchPackageNames": ["*"],
-      "automerge": false
-    },
     {
       "description": "Cost: one PR a month per repo for every non-major update (all dependency types).",
       "matchUpdateTypes": ["minor", "patch", "digest", "pin", "pinDigest"],
@@ -49,19 +43,17 @@
       "groupName": "GitHub Actions"
     },
     {
-      "description": "All @buildproveship/* updates in one PR, never automerged.",
+      "description": "Group internal packages and preserve caret ranges.",
       "matchPackageNames": ["@buildproveship/*"],
       "groupName": "@buildproveship packages",
-      "rangeStrategy": "bump",
-      "automerge": false
+      "rangeStrategy": "bump"
     },
     {
-      "description": "Design system: ui-web and tokens updates in their own PR, never automerged (no pull-request CI exists): check the PR out on the Mac and run `npm run check` before merging (RRDSCRUM-682, RRDPLAT-187).",
+      "description": "Group design system packages separately without a release age delay.",
       "matchPackageNames": ["@buildproveship/ui-web", "@buildproveship/tokens"],
       "groupName": "design system",
       "minimumReleaseAge": null,
       "rangeStrategy": "bump",
-      "automerge": false,
       "labels": ["dependencies", "design-system"]
     },
     {
@@ -89,7 +81,7 @@
       "schedule": ["before 6am on the first day of the month"]
     },
     {
-      "description": "Node.js runtime pins (.nvmrc, engines) are an owner decision: one PR, never automerged.",
+      "description": "Group Node.js runtime updates.",
       "matchDepNames": ["node"],
       "groupName": "Node.js runtime"
     },
@@ -100,7 +92,7 @@
       "rangeStrategy": "replace"
     },
     {
-      "description": "Our own releases reach consumers at once (RRDPLAT-40, owner, 5 Dec 2026: automate the release path): a new @pamirascent/code-governance package or shared-workflow tag opens its update PR as soon as release.yml publishes it, majors included, in its own group. The package keeps a caret range and a workflow tag stays a tag (RRDPLAT-483: an exact pin broke consumers' own guards; AGENTS.md: published ^ versions only). Never automerged: check the PR out on the Mac and run `npm run check` before merging. Last, so the monthly and digest schedules above do not hold it back.",
+      "description": "Open governance release PRs immediately, preserving package ranges and shared workflow tags. Major releases need manual review.",
       "matchPackageNames": [
         "@pamirascent/code-governance",
         "pamirascent/code-governance"
@@ -111,13 +103,43 @@
       "schedule": ["at any time"],
       "minimumReleaseAge": null,
       "dependencyDashboardApproval": false,
-      "automerge": false,
       "labels": ["dependencies", "code-governance"]
+    },
+    {
+      "matchPackageNames": ["typescript"],
+      "allowedVersions": "<6.1.0"
+    },
+    {
+      "matchUpdateTypes": ["major"],
+      "automerge": false
+    },
+    {
+      "description": "Require GitHub Actions ci / ci on main before adding a repository. Include security majors only for vulnerability alerts.",
+      "matchRepositories": [
+        "buildproveship/buildproveship",
+        "buildproveship/frontend-ui",
+        "buildproveship/test-management",
+        "buildproveship/test-data-management",
+        "buildproveship/universal-api-framework",
+        "buildproveship/universal-playwright-framework",
+        "buildproveship/buildproveship-product-tests",
+        "buildproveship/continuous-deployment",
+        "buildproveship/universal-appium-framework"
+      ],
+      "matchJsonata": [
+        "isVulnerabilityAlert = true",
+        "updateType in [\"minor\", \"patch\", \"pin\", \"digest\", \"pinDigest\"]"
+      ],
+      "rebaseWhen": "behind-base-branch",
+      "automerge": true
     }
   ],
   "major": {
     "dependencyDashboardApproval": true
   },
   "automerge": false,
-  "platformAutomerge": false
+  "platformAutomerge": true,
+  "automergeType": "pr",
+  "automergeStrategy": "squash",
+  "ignoreTests": false
 }
