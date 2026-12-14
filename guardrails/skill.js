@@ -7,14 +7,20 @@ import {
 } from "./hook-settings.js";
 import { assertSafeSyncPath, writeSafeSyncFile } from "./sync-fs.js";
 // The buildproveship-code-quality, buildproveship-rules, and optional specialized skills ship in this package under
-// skills/; every consumer repo keeps a byte-identical copy of its configured skills under skills/ plus a
-// .claude/skills loader stub, and names the two core skills in AGENTS.md and CLAUDE.md. `buildproveship-guardrails
-// sync` writes the copies; the `skill-drift` rule fails when one differs.
-import { readdir, readFile, realpath, rm } from "node:fs/promises";
+// skills/; every consumer repo keeps a byte-identical copy of its configured skills under skills/ and names the two
+// core skills in AGENTS.md and CLAUDE.md. `buildproveship-guardrails sync` writes the copies into skills/ and cleans
+// duplicate .claude/skills/ copies; the `skill-drift` rule fails when a copy differs or a duplicate remains.
+import {
+  lstat,
+  readdir,
+  readFile,
+  realpath,
+  rm,
+  rmdir,
+} from "node:fs/promises";
 import { existsSync, realpathSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parse as parseYaml } from "yaml";
 
 const packageRoot = realpathSync(fileURLToPath(new URL("..", import.meta.url)));
 const skillName = "buildproveship-code-quality";
@@ -121,47 +127,7 @@ async function publishedSkill(name) {
 }
 
 /**
- * @param {string} name
- * @param {string} description the skill's frontmatter description
- */
-function stub(name, description) {
-  return `---
-name: ${name}
-description: ${JSON.stringify(description)}
----
-
-This is a loader stub. The skill lives at \`skills/${name}/SKILL.md\` (from the repo root), copied from
-\`@pamirascent/code-governance\`. Read that file and its \`references/\` and follow them. Never edit the copy here or there:
-change it in the config repo and run \`npx buildproveship-guardrails sync\`.
-`;
-}
-
-/**
- * @param {Map<string, string>} skill
- * @param {string} name
- */
-function descriptionOf(skill, name) {
-  const text = skill.get(`skills/${name}/SKILL.md`) ?? "";
-  const match = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text);
-  if (!match?.[1]) return "";
-  try {
-    const parsed = parseYaml(match[1]);
-    if (
-      typeof parsed === "object" &&
-      parsed !== null &&
-      "description" in parsed &&
-      typeof parsed.description === "string"
-    ) {
-      return parsed.description.replace(/\s+/g, " ").trim();
-    }
-  } catch {
-    // Fall back to line scan if frontmatter is malformed.
-  }
-  return /^description: (.*)$/m.exec(text)?.[1]?.trim() ?? "";
-}
-
-/**
- * The files every repo must hold, with their exact content.
+ * The canonical skill files every repo must hold under `skills/`.
  *
  * @param {readonly string[]} selectedSkills
  * @returns {Promise<Map<string, string>>}
@@ -172,13 +138,47 @@ async function expectedFiles(selectedSkills) {
   for (const name of selectedSkills) {
     const skill = await publishedSkill(name);
     for (const [path, content] of skill) files.set(path, content);
-    files.set(
-      `.claude/skills/${name}/SKILL.md`,
-      stub(name, descriptionOf(skill, name)),
-    );
   }
 
   return files;
+}
+
+/**
+ * Recursively verify a managed `.claude/skills/<name>` directory has no symlinks before removing it.
+ *
+ * @param {string} canonicalRoot
+ * @param {string} root
+ * @param {string} relDir
+ */
+async function removeSafeClaudeSkillDir(canonicalRoot, root, relDir) {
+  await assertSafeSyncPath(canonicalRoot, root, relDir);
+  const full = join(root, relDir);
+  let stats;
+  try {
+    stats = await lstat(full);
+  } catch (error) {
+    if (
+      error &&
+      typeof error === "object" &&
+      "code" in error &&
+      error.code === "ENOENT"
+    ) {
+      return;
+    }
+    throw error;
+  }
+  if (stats.isDirectory()) {
+    const entries = await readdir(full, {
+      recursive: true,
+      withFileTypes: true,
+    });
+    for (const entry of entries) {
+      const entryFull = join(entry.parentPath, entry.name);
+      const entryRel = relative(root, entryFull).split(sep).join("/");
+      await assertSafeSyncPath(canonicalRoot, root, entryRel);
+    }
+  }
+  await rm(full, { recursive: true, force: true });
 }
 
 /**
@@ -221,6 +221,21 @@ export async function skillDrift(repo, config = {}) {
           "not in the published skill: change the skill in the config repo, then run `npx buildproveship-guardrails sync`",
       });
     }
+  }
+  const catalog = await loadCatalog();
+  const managedClaudePrefixes = catalog.skills.map(
+    (entry) => `.claude/skills/${entry.name}/`,
+  );
+  for (const path of repo.paths.filter((p) =>
+    managedClaudePrefixes.some((prefix) => p.startsWith(prefix)),
+  )) {
+    const skillFolder = path.slice(".claude/skills/".length).split("/")[0];
+    findings.push({
+      rule: "skill-drift",
+      path,
+      line: 0,
+      message: `duplicate .claude/skills copy: canonical skill lives at skills/${skillFolder}/; run \`npx buildproveship-guardrails sync\` to remove it`,
+    });
   }
   for (const path of repo.paths.filter((p) =>
     oldSkillPrefixes.some((prefix) => p.startsWith(prefix)),
@@ -348,6 +363,21 @@ export async function syncSkill(root, options = {}) {
   const isSelf =
     canonicalRoot === packageRoot ||
     canonicalRootSkills === canonicalPackageSkills;
+  const catalog = await loadCatalog();
+  for (const dir of [
+    ...catalog.skills.map((entry) => `.claude/skills/${entry.name}`),
+    `.claude/skills/${oldSkillName}`,
+    `.claude/skills/${oldDesignSkillName}`,
+  ]) {
+    await removeSafeClaudeSkillDir(canonicalRoot, root, dir);
+  }
+  const claudeSkillsDir = join(root, ".claude/skills");
+  if (existsSync(claudeSkillsDir)) {
+    await assertSafeSyncPath(canonicalRoot, root, ".claude/skills");
+    if ((await readdir(claudeSkillsDir)).length === 0) {
+      await rmdir(claudeSkillsDir);
+    }
+  }
   if (!isSelf) {
     for (const name of selectedSkills) {
       await assertSafeSyncPath(
@@ -360,9 +390,7 @@ export async function syncSkill(root, options = {}) {
     }
     for (const dir of [
       `skills/${oldSkillName}`,
-      `.claude/skills/${oldSkillName}`,
       `skills/${oldDesignSkillName}`,
-      `.claude/skills/${oldDesignSkillName}`,
     ]) {
       await assertSafeSyncPath(
         canonicalRoot,

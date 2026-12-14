@@ -1,0 +1,114 @@
+// Test classification: integration
+// Review status: Not Reviewed
+// Evidence: synthetic
+// Scope: CI curl Authorization: Bearer pinning and hardening checks against throwaway git repos.
+import assert from "node:assert/strict";
+import { describe, test } from "node:test";
+import { findAll, loadConfig } from "../guardrails/index.js";
+import { repo } from "./guardrails-repo.js";
+
+/** @param {Record<string, string>} files */
+async function hits(files) {
+  return (await findAll(await repo(files)))
+    .filter((f) => f.rule === "ci-curl-unpinned-bearer")
+    .map((f) => `${f.rule} ${f.path}:${String(f.line)}`)
+    .sort();
+}
+
+describe("ci-curl-unpinned-bearer (RRDPLAT-608)", () => {
+  test("flags parameterized bearer curl URLs missing --disable --globoff or pinned HTTPS hosts", async () => {
+    assert.deepEqual(
+      await hits({
+        "products/releases/Jenkinsfile.runs-1": [
+          "sh '''",
+          "  curl --proto '=https' -fsS \\",
+          '    -H "Authorization: Bearer ${BPS_TOKEN}" \\',
+          '    "${BPS_UPLOAD_URL}/api/results"',
+          "'''",
+        ].join("\n"),
+        "scripts/unpinned.sh": [
+          "#!/usr/bin/env bash",
+          'curl --disable --globoff --proto "=https" -fsS \\',
+          '  -H "Authorization: Bearer $TOKEN" \\',
+          '  "$UPLOAD_URL"',
+        ].join("\n"),
+        "scripts/missing-flags.sh": [
+          "#!/usr/bin/env bash",
+          'case "$UPLOAD_URL" in',
+          "  https://uploads.buildproveship.example/*) ;;",
+          "  *) exit 1 ;;",
+          "esac",
+          'curl --proto "=https" -fsS -H "Authorization: Bearer $TOKEN" "$UPLOAD_URL"',
+        ].join("\n"),
+        "scripts/scheme-only-regex.sh": [
+          "#!/usr/bin/env bash",
+          '[[ "$UPLOAD_URL" =~ ^https:// ]] || exit 1',
+          'curl --disable --globoff -fsS -H "Authorization: Bearer $TOKEN" "$UPLOAD_URL"',
+        ].join("\n"),
+        ".github/workflows/upload.yml": [
+          "on: workflow_dispatch",
+          "jobs:",
+          "  upload:",
+          "    runs-on: ubuntu-24.04",
+          "    steps:",
+          "      - run: |",
+          '          curl -fsS -H "Authorization: Bearer ${{ secrets.TOKEN }}" --url "${{ inputs.upload_url }}"',
+        ].join("\n"),
+      }),
+      [
+        "ci-curl-unpinned-bearer .github/workflows/upload.yml:7",
+        "ci-curl-unpinned-bearer products/releases/Jenkinsfile.runs-1:2",
+        "ci-curl-unpinned-bearer scripts/missing-flags.sh:6",
+        "ci-curl-unpinned-bearer scripts/scheme-only-regex.sh:3",
+        "ci-curl-unpinned-bearer scripts/unpinned.sh:2",
+      ],
+    );
+  });
+
+  test("allows pinned HTTPS host checks with --disable --globoff, hardcoded hosts, and non-bearer curl", async () => {
+    assert.deepEqual(
+      await hits({
+        "scripts/pinned-case.sh": [
+          "#!/usr/bin/env bash",
+          'case "$BPS_UPLOAD_URL" in',
+          "  https://uploads.buildproveship.example/*) ;;",
+          "  *) exit 1 ;;",
+          "esac",
+          'curl --disable --globoff --proto "=https" --tlsv1.2 -fsS \\',
+          '  -H "Authorization: Bearer $BPS_TOKEN" \\',
+          '  "$BPS_UPLOAD_URL"',
+        ].join("\n"),
+        ".github/workflows/pinned-regex.yml": [
+          "on: workflow_dispatch",
+          "jobs:",
+          "  upload:",
+          "    runs-on: ubuntu-24.04",
+          "    steps:",
+          "      - run: |",
+          '          [[ "$UPLOAD_URL" =~ ^https://uploads\\.buildproveship\\.example(/|$) ]] || exit 1',
+          '          curl --disable -g --proto "=https" -fsS -H "Authorization: Bearer $TOKEN" "$UPLOAD_URL"',
+        ].join("\n"),
+        "scripts/literal-host.sh":
+          'curl -fsS -H "Authorization: Bearer $TOKEN" "https://api.github.com/repos/$OWNER/$REPO"\n',
+        "scripts/no-bearer.sh": 'curl -fsS -o /dev/null "$ORIGIN/"\n',
+      }),
+      [],
+    );
+  });
+
+  test("ci-curl-unpinned-bearer is accepted by guardrails config schema allowlist", async () => {
+    const root = await repo({
+      "buildproveship-guardrails.json": JSON.stringify({
+        allow: [
+          {
+            rule: "ci-curl-unpinned-bearer",
+            path: "scripts/upload.sh",
+            reason:
+              "Synthetic allowlist validation for approved internal runner destination",
+          },
+        ],
+      }),
+    });
+    assert.equal(loadConfig(root).allow?.length, 1);
+  });
+});

@@ -186,3 +186,78 @@ export function explicitAnyLocations(source, path) {
   }
   return { anyLines: [...lines], commentsByLine };
 }
+
+const timerPromiseModules = new Set([
+  "node:timers/promises",
+  "timers/promises",
+]);
+const timerHostObjects = new Set([
+  "globalThis",
+  "window",
+  "self",
+  "timers",
+  "timersPromises",
+]);
+const sleepHostObjects = new Set([
+  "timers",
+  "timersPromises",
+  "helpers",
+  "utils",
+]);
+
+/**
+ * 1-based lines of real-time waits (`setTimeout` / `sleep`) in a component test file.
+ *
+ * @param {string} source
+ * @param {string} path
+ * @returns {number[]}
+ */
+export function realtimeWaitLines(source, path) {
+  if (!/\b(?:setTimeout|sleep)\b|timers\/promises/.test(source)) return [];
+  const file = parse(source, path);
+  /** @type {Set<string>} */
+  const timerAliases = new Set();
+  for (const stmt of file.statements) {
+    if (
+      !ts.isImportDeclaration(stmt) ||
+      !ts.isStringLiteral(stmt.moduleSpecifier) ||
+      !timerPromiseModules.has(stmt.moduleSpecifier.text)
+    )
+      continue;
+    const bindings = stmt.importClause?.namedBindings;
+    if (bindings && ts.isNamedImports(bindings)) {
+      for (const spec of bindings.elements) {
+        const imported = (spec.propertyName ?? spec.name).text;
+        if (imported === "setTimeout") timerAliases.add(spec.name.text);
+      }
+    }
+  }
+  /** @type {Set<number>} */
+  const lines = new Set();
+  walk(file, (node) => {
+    if (!ts.isCallExpression(node)) return;
+    const callee = node.expression;
+    let hit = false;
+    if (ts.isIdentifier(callee)) {
+      hit =
+        callee.text === "setTimeout" ||
+        callee.text === "sleep" ||
+        timerAliases.has(callee.text);
+    } else if (
+      ts.isPropertyAccessExpression(callee) &&
+      ts.isIdentifier(callee.expression)
+    ) {
+      hit =
+        (callee.name.text === "setTimeout" &&
+          timerHostObjects.has(callee.expression.text)) ||
+        (callee.name.text === "sleep" &&
+          sleepHostObjects.has(callee.expression.text));
+    }
+    if (hit) {
+      lines.add(
+        file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1,
+      );
+    }
+  });
+  return [...lines].sort((a, b) => a - b);
+}

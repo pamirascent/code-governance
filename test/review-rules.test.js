@@ -162,4 +162,101 @@ describe("28 Nov 2026 review rules", () => {
       ["README.md:1", "README.md:4"],
     );
   });
+
+  test("unbounded-replay-cache catches uncapped Map/Set stores in handlers and allows bounded or local ones", async () => {
+    assert.deepEqual(
+      (
+        await hits("unbounded-replay-cache", {
+          "src/webhook.ts":
+            "const seen = new Set<string>();\nexport function handle(id: string) {\n  seen.add(id);\n}\n",
+          "src/subscription.ts":
+            "export function subscription() {\n  const sent = new Set<string>();\n  return {\n    deliver(id: string) {\n      sent.add(id);\n    },\n  };\n}\n",
+          "src/replay-service.ts":
+            "export class ReplayService {\n  private readonly cache = new Map<string, number>();\n  record(k: string) {\n    this.cache.set(k, Date.now());\n  }\n}\n",
+          "src/bounded-evict.ts":
+            "const seen = new Set<string>();\nexport function handle(id: string) {\n  if (seen.size >= 100) {\n    const first = seen.values().next().value;\n    if (first !== undefined) seen.delete(first);\n  }\n  seen.add(id);\n}\n",
+          "src/bounded-clear.ts":
+            "const cache = new Map<string, string>();\nexport function put(k: string, v: string) {\n  if (cache.size >= 100) cache.clear();\n  cache.set(k, v);\n}\n",
+          "src/local-reader.ts":
+            'export function repoFiles() {\n  const cache = new Map<string, string>();\n  return { read(p: string) { cache.set(p, "x"); } };\n}\n',
+          "src/sync-mapper.ts":
+            "export function fingerprint(items: string[]) {\n  const seen = new Map<string, number>();\n  return items.map((k) => { const n = seen.get(k) ?? 0; seen.set(k, n + 1); return n; });\n}\n",
+          "src/stream-parser.ts":
+            "export function parseStream() {\n  const seen = new Map<string, number>();\n  function record(k: string) { seen.set(k, (seen.get(k) ?? 0) + 1); }\n  return { consume(lines: string[]) { lines.forEach(record); } };\n}\n",
+          "src/readonly.ts":
+            'const allowed = new Set(["a", "b"]);\nexport function ok(x: string) {\n  return allowed.has(x);\n}\n',
+          "src/webhook.test.ts":
+            "const sent = new Set<string>();\nsent.add('x');\n",
+        })
+      ).sort(),
+      ["src/replay-service.ts:2", "src/subscription.ts:2", "src/webhook.ts:1"],
+    );
+  });
+
+  test("non-atomic-config-write catches broken swap rollbacks, pre-deletes, and direct config writes", async () => {
+    assert.deepEqual(
+      (
+        await hits("non-atomic-config-write", {
+          "src/bad-swap.ts": [
+            'import { existsSync, renameSync } from "node:fs";',
+            "export function swap(paths: string[]) {",
+            "  const replaced: string[] = [];",
+            "  try {",
+            "    for (const p of paths) {",
+            "      if (existsSync(p)) renameSync(p, `${p}.backup`);",
+            "      replaced.push(p);",
+            "      renameSync(`${p}.next`, p);",
+            "    }",
+            "  } catch {",
+            "    throw new Error('fail');",
+            "  }",
+            "}",
+          ].join("\n"),
+          "src/bad-direct.ts": [
+            'import { writeFileSync } from "node:fs";',
+            "export function save(configPath: string, data: string) {",
+            "  writeFileSync(configPath, data);",
+            "}",
+          ].join("\n"),
+          "src/bad-unlink.ts": [
+            'import { renameSync, unlinkSync } from "node:fs";',
+            "export function replace(membershipsPath: string) {",
+            "  unlinkSync(membershipsPath);",
+            "  renameSync(`${membershipsPath}.next`, membershipsPath);",
+            "}",
+          ].join("\n"),
+          "src/ok-swap.ts": [
+            'import { existsSync, renameSync } from "node:fs";',
+            "export function swap(paths: string[]) {",
+            "  const replaced: string[] = [];",
+            "  try {",
+            "    for (const p of paths) {",
+            "      replaced.push(p);",
+            "      if (existsSync(p)) renameSync(p, `${p}.backup`);",
+            "      renameSync(`${p}.next`, p);",
+            "    }",
+            "  } catch {",
+            "    throw new Error('fail');",
+            "  }",
+            "}",
+          ].join("\n"),
+          "src/ok-atomic.ts": [
+            'import { renameSync, writeFileSync } from "node:fs";',
+            "export function save(configPath: string, data: string) {",
+            "  const tmp = `${configPath}.tmp`;",
+            '  writeFileSync(tmp, data, { flag: "wx", mode: 0o600 });',
+            "  renameSync(tmp, configPath);",
+            "}",
+          ].join("\n"),
+          "src/ok-wx.ts": [
+            'import { writeFileSync } from "node:fs";',
+            "export function init(configPath: string) {",
+            '  writeFileSync(configPath, "{}", { flag: "wx", mode: 0o600 });',
+            "}",
+          ].join("\n"),
+        })
+      ).sort(),
+      ["src/bad-direct.ts:3", "src/bad-swap.ts:6", "src/bad-unlink.ts:3"],
+    );
+  });
 });

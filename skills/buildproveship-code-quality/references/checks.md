@@ -9,7 +9,7 @@ GitHub still blocks pushes to `main` and force pushes.
 ```sh
 pnpm exec buildproveship-guardrails            # every check (what `pnpm run check` runs): static rules, knip, jscpd
 pnpm exec buildproveship-guardrails --static   # the fast file rules only
-pnpm exec buildproveship-guardrails sync       # sync core skills + configured skills.include + .claude stubs into the repo
+pnpm exec buildproveship-guardrails sync       # sync canonical skills to skills/ + configured skills.include and clean duplicate .claude/skills/ copies
 pnpm exec buildproveship-guardrails sync --pack agents --skills buildproveship-design-guardrails  # opt-in skill packs/skills
 pnpm exec buildproveship-guardrails baseline   # print allow entries for today's findings (reasons left empty)
 ```
@@ -62,6 +62,11 @@ caret range and lockfile, and run `pnpm exec buildproveship-guardrails` next to 
 | `ts-nocheck`                         | `@ts-nocheck` directive suppressing type-checking across an entire JS/TS file (warning in 14.33.0)                                                                                                                         | RRDPLAT-323                   |
 | `unexplained-any`                    | explicit `any` type in TypeScript without a reason on the same line or line above (warning in 14.33.0)                                                                                                                     | RRDPLAT-323                   |
 | `python-suppression-without-reason`  | `# type: ignore` or `# noqa` in Python without a reason (warning in 14.33.0)                                                                                                                                               | RRDPLAT-323                   |
+| `e2e-test-classification`            | `*.e2e.test.*` missing `// Test classification: e2e` or declaring `integration`/`unit`/`component`/`contract`                                                                                                              | PR #1167, #1171, RRDPLAT-608  |
+| `component-test-realtime-wait`       | `setTimeout` / `sleep` real-time wait inside a `*.component.test.*` file (use fake timers or observable UI/promise assertions)                                                                                             | PR #1173, #1176, RRDPLAT-608  |
+| `ci-curl-unpinned-bearer`            | CI script (`Jenkinsfile*`, `.sh`, `.yml`) sending `Authorization: Bearer` to a parameter-controlled `curl` URL without `--disable --globoff` and pinned HTTPS host validation                                              | PR #1172, RRDPLAT-608         |
+| `unbounded-replay-cache`             | uncapped in-memory `Map`/`Set` cache or replay store in a long-lived handler without `.delete()`, `.clear()`, or `.size` bounds                                                                                            | PR #1172, RRDPLAT-608         |
+| `non-atomic-config-write`            | direct live-config `writeFile` overwrite without temp+rename, pre-delete before replace, or moving live originals before recording rollback paths                                                                          | PR #1174, RRDPLAT-608         |
 | `tracked-ds-store`                   | a `.DS_Store` in the git index (`git ls-files`), at any depth; untracked or ignored ones pass                                                                                                                              | standard 7                    |
 | `tracked-build-output`               | a tracked `dist/` or `build/` folder at any depth (one finding per folder, from `git ls-files`)                                                                                                                            | Nov 2026 review               |
 | `oversized-source-file`              | a non-generated source file (JS/TS/Python) over the line limit (default 1,000; `fileLength.maxLines`); `generated/`, `generated.*`, `*.generated.*`, `*.gen.*`, `*.min.js` and `fileLength.generated` globs do not count   | Nov 2026 review               |

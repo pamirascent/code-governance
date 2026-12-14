@@ -1,7 +1,4 @@
 {
-  ".claude/skills/buildproveship-code-quality/SKILL.md": {
-    "retired-reference": 1
-  },
   "docs/findings/README.md": {
     "retired-reference": 4
   },
@@ -53,9 +50,6 @@
   },
   "guardrails/merge-duplication.js": {
     "console": 1
-  },
-  "guardrails/review-rules.js": {
-    "lines": 581
   },
   "guardrails/rules.js": {
     "retired-reference": 2

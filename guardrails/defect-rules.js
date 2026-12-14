@@ -1,7 +1,13 @@
-// Nov 2026 "defects we don't create" enforcement gaps (RRDPLAT-323): @ts-nocheck, unexplained explicit `any`,
-// and unexplained Python suppressions (`# type: ignore` / `# noqa`).
+// Nov 2026 "defects we don't create" enforcement gaps (RRDPLAT-323) and anti-repeat defect guards (RRDPLAT-608):
+// TS suppression (`@ts-nocheck`), unexplained explicit `any`, unexplained Python suppressions, `.e2e.test.*`
+// classification, and real-time waits in `.component.test.*` files.
 import { alwaysExcluded, matches, skillCopies } from "./shared.js";
-import { commentsOf, explicitAnyLocations, lineLocator } from "./syntax.js";
+import {
+  commentsOf,
+  explicitAnyLocations,
+  lineLocator,
+  realtimeWaitLines,
+} from "./syntax.js";
 
 /** @typedef {import("./shared.js").Finding} Finding */
 /** @typedef {import("./shared.js").RepoFiles} RepoFiles */
@@ -150,9 +156,107 @@ function pythonSuppressionWithoutReason(repo) {
   return findings;
 }
 
-/** Missing Nov 2026 "defects we don't create" rules (RRDPLAT-323). */
+const e2eTestGlob = "**/*.e2e.{test,spec}.{ts,tsx,mts,cts,js,jsx,mjs,cjs}";
+const componentTestGlob =
+  "**/*.component.{test,spec}.{tsx,ts,jsx,js,mts,cts,mjs,cjs}";
+const classificationHeader =
+  /^\s*(?:\/\/|\/\*+|\*)?\s*(?:(?:Test\s+)?[Cc]lassification|Runs)\s*:\s*([^\n*]+)/;
+const nonE2eClassMarker = /\b(?:integration|unit|component|contract)\b/i;
+
+/**
+ * RRDPLAT-608: `.e2e.test.*` files must declare `e2e` classification (never `integration` or `unit`).
+ *
+ * @param {RepoFiles} repo
+ * @returns {Finding[]}
+ */
+function e2eTestClassification(repo) {
+  /** @type {Finding[]} */
+  const findings = [];
+  for (const path of repo.paths.filter(
+    (p) =>
+      matches(p, e2eTestGlob) &&
+      !matches(p, [...alwaysExcluded, ...fixtureGlobs, ...skillCopies]),
+  )) {
+    const source = repo.read(path).replace(/\r\n|[\r\u2028\u2029]/g, "\n");
+    if (source.trim() === "") continue;
+    const lines = source.split("\n");
+    const headerLines = lines.slice(0, 30);
+    let foundLine = 0;
+    let foundRaw = "";
+    let foundValue = "";
+    for (let i = 0; i < headerLines.length; i += 1) {
+      const raw = headerLines[i] ?? "";
+      const trimmed = raw.trim();
+      if (!/^(?:\/\/|\/\*|\*)/.test(trimmed)) continue;
+      const match = classificationHeader.exec(trimmed);
+      if (match) {
+        foundLine = i + 1;
+        foundRaw = trimmed;
+        foundValue = (match[1] ?? "").split(";")[0] ?? "";
+        break;
+      }
+    }
+    if (foundLine === 0) {
+      findings.push({
+        rule: "e2e-test-classification",
+        path,
+        line: 1,
+        message:
+          "*.e2e test file is missing a `// Test classification: e2e` header",
+        text: (lines[0] ?? "").trim(),
+      });
+    } else if (
+      !/\be2e\b/i.test(foundValue) ||
+      nonE2eClassMarker.test(foundValue)
+    ) {
+      findings.push({
+        rule: "e2e-test-classification",
+        path,
+        line: foundLine,
+        message:
+          "*.e2e test classification must specify `e2e` (never integration, unit, component, or contract)",
+        text: foundRaw,
+      });
+    }
+  }
+  return findings;
+}
+
+/**
+ * RRDPLAT-608: `.component.test.*` files must not call real-time waits (`setTimeout` / `sleep`).
+ *
+ * @param {RepoFiles} repo
+ * @returns {Finding[]}
+ */
+function componentTestRealtimeWait(repo) {
+  /** @type {Finding[]} */
+  const findings = [];
+  for (const path of repo.paths.filter(
+    (p) =>
+      matches(p, componentTestGlob) &&
+      !matches(p, [...alwaysExcluded, ...fixtureGlobs, ...skillCopies]),
+  )) {
+    const source = repo.read(path).replace(/\r\n|[\r\u2028\u2029]/g, "\n");
+    const lines = source.split("\n");
+    for (const line of realtimeWaitLines(source, path)) {
+      findings.push({
+        rule: "component-test-realtime-wait",
+        path,
+        line,
+        message:
+          "prohibited real-time wait (setTimeout / sleep) in .component.test file: use fake timers or observable UI/promise assertions",
+        text: (lines[line - 1] ?? "").trim(),
+      });
+    }
+  }
+  return findings;
+}
+
+/** Missing Nov 2026 "defects we don't create" rules (RRDPLAT-323) and anti-repeat guards (RRDPLAT-608). */
 export const defectRules = [
   tsNocheck,
   unexplainedAny,
   pythonSuppressionWithoutReason,
+  e2eTestClassification,
+  componentTestRealtimeWait,
 ];

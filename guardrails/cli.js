@@ -4,7 +4,7 @@
 //   buildproveship-guardrails            run every check from the repo root (what pr.yml runs)
 //   buildproveship-guardrails --static   only the fast file rules (no knip, no jscpd)
 //   buildproveship-guardrails --static --only a.ts --only b.tf   report only findings about those files
-//   buildproveship-guardrails sync       write the published skill and its .claude stub into this repo
+//   buildproveship-guardrails sync       write canonical skills into skills/ and clean duplicate .claude/skills/ copies
 //   buildproveship-guardrails baseline   print allow entries (with `max`, empty reasons) for today's findings
 import { parseArgs } from "node:util";
 import { baseline, check, findAll } from "./index.js";

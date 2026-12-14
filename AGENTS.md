@@ -24,8 +24,8 @@ The check command is `pnpm run check`; it runs `pnpm run check:guardrails` in Cl
 ## Working here
 
 - Git hooks (`.husky/`, from `hooks/`) run on every commit and push. Never use `--no-verify`, never edit a hook to get past it, never push to `main`.
-- The canonical skill library lives in `skills/`. Edit it there, then run `node guardrails/cli.js sync` so
-  this repo's `.claude/skills/` loader stubs match; consumers get it with `pnpm exec buildproveship-guardrails sync`
+- The canonical skill library lives in `skills/`. Edit it there and keep `skills/` as the single source of truth (no
+  duplicate `.claude/skills/` copies); consumers get updates with `pnpm exec buildproveship-guardrails sync`
   (add `--pack <core|design|lessons|agents|all>` or `--skills <csv>` for opt-in packs) after upgrading.
 - A new error-level rule (ESLint or guardrails) is a major release; a fix or a narrower rule is a minor or patch.
   Measure a new rule against every consumer repo before releasing it, and list the counts in the PR.
