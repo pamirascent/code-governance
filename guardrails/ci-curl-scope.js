@@ -99,48 +99,6 @@ export function nonEchoTerminates(snippet) {
   });
 }
 
-/** @param {string} stmt */
-export function splitPipesOutsideQuotes(stmt) {
-  /** @type {string[]} */
-  const parts = [];
-  let start = 0;
-  /** @type {string | null} */
-  let quote = null;
-  for (let i = 0; i < stmt.length; i += 1) {
-    const ch = stmt[i] ?? "";
-    if (quote) {
-      if (ch === "\\" && quote === '"' && i + 1 < stmt.length) i += 1;
-      else if (ch === quote) quote = null;
-      continue;
-    }
-    if (ch === "'" || ch === '"') quote = ch;
-    else if (ch === "|") {
-      parts.push(stmt.slice(start, i));
-      start = i + 1;
-    }
-  }
-  parts.push(stmt.slice(start));
-  return parts;
-}
-
-/** @param {string} source @returns {{ line: number; text: string }[]} */
-export function joinContinuations(source) {
-  const rawLines = source.split("\n");
-  /** @type {{ line: number; text: string }[]} */
-  const logicalLines = [];
-  for (let i = 0; i < rawLines.length; i += 1) {
-    const startLine = i + 1;
-    let combined = rawLines[i] ?? "";
-    while (/\\\s*$/.test(combined) && i + 1 < rawLines.length) {
-      i += 1;
-      combined =
-        combined.replace(/\\\s*$/, " ") + (rawLines[i] ?? "").trimStart();
-    }
-    logicalLines.push({ line: startLine, text: combined });
-  }
-  return logicalLines;
-}
-
 /**
  * Count block `{` and `}` outside quotes, `[[ ... ]]`, and `${...}`/`${{...}}` parameter expansions.
  *
@@ -441,4 +399,70 @@ export function inspectCurlArgs(cmd, tokens, stringVars, bearerHeaderVars) {
     /Authorization\s*:\s*Bearer\b/i.test(expandedCmd) ||
     tokens.some((t) => extractVars(t).some((v) => bearerHeaderVars.has(v)));
   return { urls, sendsBearer };
+}
+
+/**
+ * @typedef {{ preValidated: Set<string>; kind: "positive" | "negated" | "other" | "else"; vars: string[]; sawExit: boolean; hasElif: boolean; hasElse: boolean; commonValidated: Set<string> | null }} IfFrame
+ */
+
+/** @param {IfFrame} frame @param {Set<string>} validatedVars */
+export function closeIfBranch(frame, validatedVars) {
+  if (!frame.sawExit) {
+    if (frame.commonValidated === null) {
+      frame.commonValidated = new Set(validatedVars);
+    } else {
+      for (const v of [...frame.commonValidated]) {
+        if (!validatedVars.has(v)) frame.commonValidated.delete(v);
+      }
+    }
+  }
+  validatedVars.clear();
+  for (const v of frame.preValidated) validatedVars.add(v);
+}
+
+/**
+ * Update `ifStack` and `validatedVars` on `else`, `fi`, or body exit statements.
+ *
+ * @param {string} trimmed
+ * @param {IfFrame[]} ifStack
+ * @param {Set<string>} validatedVars
+ */
+export function stepIfControl(trimmed, ifStack, validatedVars) {
+  if (/^else\b/.test(trimmed) && ifStack.length > 0) {
+    const top = ifStack.at(-1);
+    if (!top) return;
+    const prevNeg = !top.hasElif && top.kind === "negated";
+    const prevVars = top.vars;
+    closeIfBranch(top, validatedVars);
+    top.hasElse = true;
+    top.kind = "else";
+    top.vars = [];
+    top.sawExit = nonEchoTerminates(trimmed.replace(/^else\b/, ""));
+    if (prevNeg) for (const v of prevVars) validatedVars.add(v);
+    if (!/;\s*fi\b/.test(trimmed)) return;
+  }
+  if (/^(?:else\b.*;\s*)?fi\b/.test(trimmed) && ifStack.length > 0) {
+    const top = ifStack.pop();
+    if (!top) return;
+    const singleNegExit =
+      !top.hasElif && !top.hasElse && top.kind === "negated" && top.sawExit;
+    const negVars = top.vars;
+    closeIfBranch(top, validatedVars);
+    if (singleNegExit) {
+      for (const v of negVars) validatedVars.add(v);
+    } else if (top.hasElse && top.commonValidated !== null) {
+      for (const v of top.commonValidated) validatedVars.add(v);
+    } else if (!top.hasElse && top.commonValidated !== null) {
+      for (const v of [...validatedVars]) {
+        if (!top.commonValidated.has(v)) validatedVars.delete(v);
+      }
+    }
+  } else if (
+    ifStack.length > 0 &&
+    !/^(?:if|elif|else|fi)\b/.test(trimmed) &&
+    nonEchoTerminates(trimmed)
+  ) {
+    const top = ifStack.at(-1);
+    if (top) top.sawExit = true;
+  }
 }

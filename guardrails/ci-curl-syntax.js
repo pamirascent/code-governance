@@ -1,19 +1,28 @@
 // Syntax and host-boundary validation helpers for the `ci-curl-unpinned-bearer` guardrail.
 
 const pinnedHttpsRegexPrefix =
-  /^\^https:(?:\/|\\\/){2}([A-Za-z0-9_-]+(?:\\\.[A-Za-z0-9_-]+)+)(?::(?:[0-9]+|\\d\+|\[0-9\]\+))?(.*)$/i;
+  /^\^https:(?:\/|\\\/){2}([A-Za-z0-9_-]+(?:\\\.[A-Za-z0-9_-]+)+)(?::([0-9]{1,5}))?(.*)$/i;
 const regexHostBoundary =
   /^(?:\\?\/|\$|\[(?=\/|\$|\\\/)[^\]*+?]*\]|\((?:\?:)?(?:\\?\/[^|*+?\]]*|\$)(?:\|(?:\\?\/[^|*+?\]]*|\$))*\))/;
 const pinnedBoundaryUrl =
-  /^https:\/\/([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)(?::[0-9]+)?(.*)$/i;
+  /^https:\/\/([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)(?::([0-9]{1,5}))?(.*)$/i;
+
+/** @param {string} portText */
+function isValidPort(portText) {
+  const port = Number(portText);
+  return Number.isInteger(port) && port >= 1 && port <= 65535;
+}
 
 /**
- * Reject localhost, `.local`/`.internal` suffixes, userinfo, and IPv4/IPv6 addresses.
+ * Reject localhost, `.local`/`.internal` suffixes, userinfo, invalid ports, and IPv4/IPv6 addresses.
  *
  * @param {string} rawHost
  */
 function isSafePublicHost(rawHost) {
-  const host = rawHost.toLowerCase().replace(/:\d+$/, "");
+  const lower = rawHost.toLowerCase();
+  const portMatch = /:([0-9]+)$/.exec(lower);
+  if (portMatch && !isValidPort(portMatch[1] ?? "")) return false;
+  const host = portMatch ? lower.slice(0, portMatch.index) : lower;
   if (
     !host ||
     host.includes("@") ||
@@ -40,12 +49,12 @@ function isSafePublicHost(rawHost) {
  * @param {readonly string[] | undefined} allowedHosts
  */
 function isApprovedHost(rawHost, allowedHosts) {
-  const host = rawHost.toLowerCase();
-  if (!isSafePublicHost(host) || !allowedHosts || allowedHosts.length === 0) {
+  const origin = rawHost.toLowerCase();
+  if (!isSafePublicHost(origin) || !allowedHosts || allowedHosts.length === 0) {
     return false;
   }
   const allowed = new Set(allowedHosts.map((h) => h.toLowerCase()));
-  return allowed.has(host) || allowed.has(host.replace(/:\d+$/, ""));
+  return allowed.has(origin);
 }
 
 /**
@@ -155,6 +164,86 @@ export function shellTokens(segment) {
   return tokens;
 }
 
+/**
+ * Detect Jenkins/Groovy triple-quoted shell block boundaries (`'''` or `"""`) across lines.
+ *
+ * @param {string} line
+ * @param {"'''" | '"""' | null} activeQuote
+ * @returns {{ nextQuote: "'''" | '"""' | null; entered: boolean; exited: boolean }}
+ */
+export function scanTripleQuoteBoundaries(line, activeQuote) {
+  let current = activeQuote;
+  let entered = false;
+  let exited = false;
+  /** @type {string | null} */
+  let singleOrDouble = null;
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i] ?? "";
+    if (current) {
+      if (line.startsWith(current, i)) {
+        current = null;
+        exited = true;
+        i += 2;
+      }
+      continue;
+    }
+    if (singleOrDouble) {
+      if (ch === "\\" && singleOrDouble === '"' && i + 1 < line.length) i += 1;
+      else if (ch === singleOrDouble) singleOrDouble = null;
+      continue;
+    }
+    const three = line.slice(i, i + 3);
+    if (three === "'''" || three === '"""') {
+      current = /** @type {"'''" | '"""'} */ (three);
+      entered = true;
+      i += 2;
+    } else if (ch === "'" || ch === '"') singleOrDouble = ch;
+  }
+  return { nextQuote: current, entered, exited };
+}
+
+/** @param {string} stmt */
+export function splitPipesOutsideQuotes(stmt) {
+  /** @type {string[]} */
+  const parts = [];
+  let start = 0;
+  /** @type {string | null} */
+  let quote = null;
+  for (let i = 0; i < stmt.length; i += 1) {
+    const ch = stmt[i] ?? "";
+    if (quote) {
+      if (ch === "\\" && quote === '"' && i + 1 < stmt.length) i += 1;
+      else if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === "'" || ch === '"') quote = ch;
+    else if (ch === "|") {
+      parts.push(stmt.slice(start, i));
+      start = i + 1;
+    }
+  }
+  parts.push(stmt.slice(start));
+  return parts;
+}
+
+/** @param {string} source @returns {{ line: number; text: string }[]} */
+export function joinContinuations(source) {
+  const rawLines = source.split("\n");
+  /** @type {{ line: number; text: string }[]} */
+  const logicalLines = [];
+  for (let i = 0; i < rawLines.length; i += 1) {
+    const startLine = i + 1;
+    let combined = rawLines[i] ?? "";
+    while (/\\\s*$/.test(combined) && i + 1 < rawLines.length) {
+      i += 1;
+      combined =
+        combined.replace(/\\\s*$/, " ") + (rawLines[i] ?? "").trimStart();
+    }
+    logicalLines.push({ line: startLine, text: combined });
+  }
+  return logicalLines;
+}
+
 /** @param {string} url */
 export function isParameterizedOrigin(url) {
   const cleaned = url.replace(/^["']|["']$/g, "");
@@ -233,9 +322,10 @@ export function isPinnedRegexPattern(pattern, allowedHosts) {
     const match = pinnedHttpsRegexPrefix.exec(branch.trim());
     if (!match) return false;
     const host = (match[1] ?? "").replace(/\\\./g, ".");
+    const origin = match[2] ? `${host}:${match[2]}` : host;
     return (
-      isApprovedHost(host, allowedHosts) &&
-      regexHostBoundary.test(match[2] ?? "")
+      isApprovedHost(origin, allowedHosts) &&
+      regexHostBoundary.test(match[3] ?? "")
     );
   });
 }
@@ -253,10 +343,13 @@ export function isPinnedBoundaryPattern(pattern, opts = {}) {
     if (/(?<!\\)\$/.test(rawAlt)) return false;
     const cleaned = rawAlt.replace(/["']/g, "").trim();
     const match = pinnedBoundaryUrl.exec(cleaned);
-    if (!match || !isApprovedHost(match[1] ?? "", opts.allowedHosts)) {
+    const origin = match?.[1]
+      ? `${match[1]}${match[2] ? `:${match[2]}` : ""}`
+      : "";
+    if (!match || !isApprovedHost(origin, opts.allowedHosts)) {
       return false;
     }
-    const rest = match[2] ?? "";
+    const rest = match[3] ?? "";
     return opts.requireSlash
       ? rest.startsWith("/")
       : rest === "" || rest.startsWith("/");

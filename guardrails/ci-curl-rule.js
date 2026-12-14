@@ -1,25 +1,28 @@
 // CI curl rule: require `--disable --globoff --proto '=https'` and approved HTTPS host pinning on bearer curl URLs.
 import {
+  closeIfBranch,
   countBlockBraces,
   evalSingleConditionPart,
   extractWithCredentialsVars,
   hasHardenedCurlFlags,
   inspectCurlArgs,
-  joinContinuations,
   nonEchoTerminates,
   propagateHeaderFixpoint,
   recordCredentialUrlGuards,
-  splitPipesOutsideQuotes,
   splitShellStatements,
   splitTopLevelBooleans,
+  stepIfControl,
 } from "./ci-curl-scope.js";
 import {
   combineClauseResults,
   extractVars,
   isParameterizedOrigin,
   isPinnedBoundaryPattern,
+  joinContinuations,
   originVars,
+  scanTripleQuoteBoundaries,
   shellTokens,
+  splitPipesOutsideQuotes,
 } from "./ci-curl-syntax.js";
 import { alwaysExcluded, matches, skillCopies } from "./shared.js";
 
@@ -43,8 +46,11 @@ const emptyValidation = {
   vars: /** @type {string[]} */ ([]),
   failFast: false,
   sameLineAndVars: /** @type {string[]} */ ([]),
+  isElif: false,
+  isOtherIf: false,
   isNegatedIf: false,
   isPositiveIf: false,
+  elifExits: false,
 };
 
 /**
@@ -60,13 +66,14 @@ function lineValidationInfo(trimmed, allowedHosts) {
       o,
     );
   if (/^(?:if|elif)\b/.test(trimmed)) {
+    const isElif = /^elif\b/.test(trimmed);
     const raw = trimmed.replace(/^(?:if|elif)\s+/, "");
     const thenMatch = /^(.*?)(?:;\s*|\s+)then\b(.*)$/.exec(raw);
     const condExpr = (thenMatch ? (thenMatch[1] ?? "") : raw).trim();
     const thenTail = thenMatch ? (thenMatch[2] ?? "") : "";
     const { parts, ops } = splitTopLevelBooleans(condExpr);
     const cond = combine(parts, ops);
-    if (!cond || cond.vars.length === 0) return emptyValidation;
+    const vars = cond ? cond.vars : [];
     const hasFi = /\bfi\b/.test(thenTail);
     const elseMatch = /^(.*?)\belse\b(.*)$/.exec(thenTail);
     const thenBody = (elseMatch ? (elseMatch[1] ?? "") : thenTail).replace(
@@ -77,17 +84,35 @@ function lineValidationInfo(trimmed, allowedHosts) {
       ? (elseMatch[2] ?? "").replace(/\bfi\b.*$/, "")
       : "";
     if (hasFi) {
+      if (isElif || /\belif\b/.test(thenTail) || vars.length === 0 || !cond) {
+        return emptyValidation;
+      }
       const failFast = cond.hasNegation
         ? nonEchoTerminates(thenBody)
         : Boolean(elseMatch && nonEchoTerminates(elseBody));
-      return { ...emptyValidation, vars: cond.vars, failFast };
+      return { ...emptyValidation, vars, failFast };
+    }
+    const isNegated = Boolean(cond && vars.length > 0 && cond.hasNegation);
+    const isPositive = Boolean(
+      cond && vars.length > 0 && !cond.hasNegation && !elseMatch,
+    );
+    if (isElif) {
+      return {
+        ...emptyValidation,
+        vars,
+        isElif: true,
+        isOtherIf: !isNegated && !isPositive,
+        isNegatedIf: isNegated,
+        isPositiveIf: isPositive,
+        elifExits: nonEchoTerminates(thenBody),
+      };
     }
     return {
-      vars: cond.vars,
-      failFast: false,
-      sameLineAndVars: [],
-      isNegatedIf: cond.hasNegation,
-      isPositiveIf: !cond.hasNegation && !elseMatch,
+      ...emptyValidation,
+      vars,
+      isOtherIf: vars.length === 0 && !elseMatch,
+      isNegatedIf: isNegated,
+      isPositiveIf: isPositive,
     };
   }
   const { parts, ops } = splitTopLevelBooleans(trimmed);
@@ -109,11 +134,10 @@ function lineValidationInfo(trimmed, allowedHosts) {
   const cond = combine(parts, ops);
   if (!cond || cond.vars.length === 0) return emptyValidation;
   return {
+    ...emptyValidation,
     vars: cond.vars,
     failFast: hasOrExit && !cond.hasNegation,
     sameLineAndVars: hasAndCmd && !cond.hasNegation ? cond.vars : [],
-    isNegatedIf: false,
-    isPositiveIf: false,
   };
 }
 
@@ -161,6 +185,41 @@ function applyAssignment(
   } else validatedVars.delete(lhs);
 }
 
+/** @typedef {import("./ci-curl-scope.js").IfFrame} IfFrame */
+
+/** @param {IfFrame[]} ifStack @param {{ vars: string[]; isElif: boolean; isOtherIf: boolean; isNegatedIf: boolean; isPositiveIf: boolean; elifExits: boolean }} v @param {Set<string>} validatedVars */
+function pushOrSwitchIf(ifStack, v, validatedVars) {
+  const kind = v.isPositiveIf
+    ? "positive"
+    : v.isNegatedIf
+      ? "negated"
+      : "other";
+  if (v.isElif) {
+    const top = ifStack.at(-1);
+    if (!top) return;
+    closeIfBranch(top, validatedVars);
+    top.hasElif = true;
+    top.kind = kind;
+    top.vars = v.vars;
+    top.sawExit = v.elifExits;
+    if (v.isPositiveIf) for (const name of v.vars) validatedVars.add(name);
+    return;
+  }
+  if (!v.isPositiveIf && !v.isNegatedIf && !(ifStack.length > 0 && v.isOtherIf))
+    return;
+  const preValidated = new Set(validatedVars);
+  if (v.isPositiveIf) for (const name of v.vars) validatedVars.add(name);
+  ifStack.push({
+    preValidated,
+    kind,
+    vars: v.vars,
+    sawExit: false,
+    hasElif: false,
+    hasElse: false,
+    commonValidated: null,
+  });
+}
+
 /**
  * RRDPLAT-608: CI scripts (`Jenkinsfile*`, `.sh`, workflows) sending `Authorization: Bearer` to parameter-controlled
  * `curl` URLs must pass `--disable --globoff --proto '=https'` and validate destination variables against approved HTTPS hosts.
@@ -177,6 +236,7 @@ export function ciCurlUnpinnedBearer(repo, config) {
     const source = repo.read(path).replace(/\r\n|\r/g, "\n");
     if (!/\bcurl\b/.test(source)) continue;
     const isYaml = /\.ya?ml$/i.test(path);
+    const isJenkins = /(?:^|\/)Jenkinsfile/i.test(path);
     /** @type {Set<string>} */
     const validatedVars = new Set();
     /** @type {Set<string>} */
@@ -191,9 +251,11 @@ export function ciCurlUnpinnedBearer(repo, config) {
     const credChecks = new Map();
     /** @type {{ vars: string[]; pinnedMatched: boolean; wildcardSeen: boolean; wildcardExits: boolean; inWildcard: boolean } | null} */
     let caseState = null;
-    /** @type {{ kind: "positive" | "negated"; vars: string[]; sawExit: boolean; sawElseExit: boolean; inElse: boolean }[]} */
+    /** @type {IfFrame[]} */
     const ifStack = [];
     let braceDepth = 0;
+    /** @type {"'''" | '"""' | null} */
+    let activeTripleQuote = null;
     /** @type {{ entryDepth: number; sawOpen: boolean; outerValidated: Set<string>; outerRaw: Map<string, string>; outerCredVars: Set<string> }[]} */
     const fnStack = [];
 
@@ -212,9 +274,23 @@ export function ciCurlUnpinnedBearer(repo, config) {
       ifStack.length = 0;
     };
 
+    const resetShellBlockScope = () => {
+      const savedCreds = [...credentialVars];
+      resetScope(false);
+      for (const v of savedCreds) credentialVars.add(v);
+    };
+
     for (const { line, text } of joinContinuations(source)) {
       const trimmed = text.trim();
       if (!trimmed || /^(?:#|\/\/)/.test(trimmed)) continue;
+
+      /** @type {{ nextQuote: "'''" | '"""' | null; entered: boolean; exited: boolean }} */
+      const tq =
+        isJenkins || activeTripleQuote || /\bsh\b/.test(trimmed)
+          ? scanTripleQuoteBoundaries(trimmed, activeTripleQuote)
+          : { nextQuote: activeTripleQuote, entered: false, exited: false };
+      activeTripleQuote = tq.nextQuote;
+      if (tq.entered) resetShellBlockScope();
 
       if (
         isYaml &&
@@ -250,36 +326,7 @@ export function ciCurlUnpinnedBearer(repo, config) {
         validatedVars,
       );
 
-      if (/^else\b/.test(trimmed) && ifStack.length > 0) {
-        const top = ifStack.at(-1);
-        if (top) {
-          top.inElse = true;
-          if (top.kind === "positive") {
-            for (const v of top.vars) validatedVars.delete(v);
-          }
-          if (nonEchoTerminates(trimmed.replace(/^else\b/, ""))) {
-            top.sawElseExit = true;
-          }
-        }
-      } else if (/^fi\b/.test(trimmed) && ifStack.length > 0) {
-        const top = ifStack.pop();
-        if (top) {
-          if (
-            (top.kind === "negated" && top.sawExit) ||
-            (top.kind === "positive" && top.inElse && top.sawElseExit)
-          ) {
-            for (const v of top.vars) validatedVars.add(v);
-          } else if (top.kind === "positive") {
-            for (const v of top.vars) validatedVars.delete(v);
-          }
-        }
-      } else if (ifStack.length > 0 && nonEchoTerminates(trimmed)) {
-        const top = ifStack.at(-1);
-        if (top) {
-          if (top.inElse) top.sawElseExit = true;
-          else top.sawExit = true;
-        }
-      }
+      stepIfControl(trimmed, ifStack, validatedVars);
 
       const caseStart = /^case\s+(.+?)\s+in\b(.*)$/.exec(trimmed);
       let lineToScan = trimmed;
@@ -338,17 +385,8 @@ export function ciCurlUnpinnedBearer(repo, config) {
       const validation = lineValidationInfo(trimmed, allowedHosts);
       if (validation.failFast) {
         for (const v of validation.vars) validatedVars.add(v);
-      } else if (validation.isPositiveIf || validation.isNegatedIf) {
-        if (validation.isPositiveIf) {
-          for (const v of validation.vars) validatedVars.add(v);
-        }
-        ifStack.push({
-          kind: validation.isPositiveIf ? "positive" : "negated",
-          vars: validation.vars,
-          sawExit: false,
-          sawElseExit: false,
-          inElse: false,
-        });
+      } else {
+        pushOrSwitchIf(ifStack, validation, validatedVars);
       }
 
       for (const stmt of splitShellStatements(trimmed)) {
@@ -414,6 +452,7 @@ export function ciCurlUnpinnedBearer(repo, config) {
         for (const v of topFn.outerCredVars) credentialVars.add(v);
         propagateHeaderFixpoint(rawAssignments, stringVars, bearerHeaderVars);
       }
+      if (tq.exited) resetShellBlockScope();
     }
   }
   return findings;
