@@ -872,6 +872,7 @@ describe("allowlist", () => {
       { allow: [{ rule: "hardcoded-tmp", path: "src/tmp.ts" }] },
       { allow: [{ rule: "hardcoded-tmp", path: "src/tmp.ts", reason: "" }] },
       { allow: [{ rule: "oversized-source-file", path: "src/big.ts" }] },
+      { enforce: ["unknown-rule"] },
       { allow: [{ rule: "hand-written-xml-parser", path: "src/x.ts" }] },
       { allow: [{ rule: "legacy-path-name", path: "src/v1/**", reason: "" }] },
       { contractPaths: [{ path: "src/contract/**" }] },

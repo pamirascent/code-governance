@@ -1,4 +1,5 @@
-// Source-pattern guardrails: copied shared primitives, scanner patterns, suppressions, argv, skipped tests, ESLint overrides.
+// Source-pattern guardrails: copied shared primitives, scanner patterns, suppressions, argv, skipped tests, ESLint overrides, and CI curl bearer guards.
+import { ciCurlUnpinnedBearer } from "./ci-curl-rule.js";
 import { dependencyFields, isRecord, readJsonc } from "./dependency-rules.js";
 import {
   matches,
@@ -274,4 +275,5 @@ export const codePatternRules = [
   suppressionsAndArgv,
   skippedTests,
   eslintConfigOverrides,
+  ciCurlUnpinnedBearer,
 ];

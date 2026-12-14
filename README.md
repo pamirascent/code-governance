@@ -191,7 +191,7 @@ Agents and vendors also read [docs/defects-we-dont-create.md](docs/defects-we-do
 ```sh
 pnpm exec buildproveship-guardrails            # static rules + knip + jscpd; what pr.yml runs (wrap it in pnpm run check:guardrails)
 pnpm exec buildproveship-guardrails --static   # static rules only
-pnpm exec buildproveship-guardrails sync       # copy both skills to skills/ and their stubs to .claude/skills/
+pnpm exec buildproveship-guardrails sync       # copy canonical skills to skills/ and clean duplicate .claude/skills/ copies
 pnpm exec buildproveship-guardrails baseline   # allow entries for today's findings, reasons left empty
 ```
 
