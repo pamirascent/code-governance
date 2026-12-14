@@ -158,14 +158,16 @@ function applyAssignment(
   stringVars,
 ) {
   const assign =
-    /^(?:(?:export|local|readonly|declare(?:\s+-[a-zA-Z]+)*)\s+)?([A-Za-z_][A-Za-z0-9_]*)=([^=].*|$)/.exec(
+    /^(?:(?:export|local|readonly|declare(?:\s+-[a-zA-Z]+)*)\s+)?([A-Za-z_][A-Za-z0-9_]*)(\+?=)(.*)/.exec(
       stmt,
     );
   if (!assign || stmt.startsWith("[[") || stmt.startsWith("[")) return;
   const lhs = assign[1] ?? "";
-  const rhs = (assign[2] ?? "").trim();
+  const append = assign[2] === "+=";
+  const rhs = (assign[3] ?? "").trim();
   const rhsClean = rhs.replace(/^["']|["']$/g, "");
-  if (/\$\(|`/.test(rhsClean) || !rhsClean) rawAssignments.delete(lhs);
+  if (append || /\$\(|`/.test(rhsClean) || !rhsClean)
+    rawAssignments.delete(lhs);
   else {
     if (!rawAssignments.has(lhs) && rawAssignments.size >= 256) {
       const oldest = rawAssignments.keys().next().value;
@@ -180,7 +182,12 @@ function applyAssignment(
       rhsClean,
     );
   const baseVar = safeRhs?.[1] ?? safeRhs?.[2];
-  if (baseVar && !/\$\(/.test(rhsClean) && validatedVars.has(baseVar)) {
+  if (
+    !append &&
+    baseVar &&
+    !/\$\(/.test(rhsClean) &&
+    validatedVars.has(baseVar)
+  ) {
     validatedVars.add(lhs);
   } else validatedVars.delete(lhs);
 }
@@ -247,8 +254,7 @@ export function ciCurlUnpinnedBearer(repo, config) {
     const stringVars = new Map();
     /** @type {Set<string>} */
     const credentialVars = new Set();
-    /** @type {Map<string, { https: boolean; noUnsafe: boolean; path: boolean }>} */
-    const credChecks = new Map();
+
     /** @type {{ vars: string[]; pinnedMatched: boolean; wildcardSeen: boolean; wildcardExits: boolean; inWildcard: boolean } | null} */
     let caseState = null;
     /** @type {IfFrame[]} */
@@ -269,7 +275,7 @@ export function ciCurlUnpinnedBearer(repo, config) {
       rawAssignments.clear();
       stringVars.clear();
       credentialVars.clear();
-      credChecks.clear();
+
       caseState = null;
       ifStack.length = 0;
     };
@@ -322,7 +328,7 @@ export function ciCurlUnpinnedBearer(repo, config) {
       recordCredentialUrlGuards(
         trimmed,
         credentialVars,
-        credChecks,
+        allowedHosts,
         validatedVars,
       );
 
@@ -390,6 +396,22 @@ export function ciCurlUnpinnedBearer(repo, config) {
       }
 
       for (const stmt of splitShellStatements(trimmed)) {
+        const braces = countBlockBraces(stmt);
+        if (fnStack.length > 0) {
+          const topFn = fnStack.at(-1);
+          if (topFn && braces.opens > 0) topFn.sawOpen = true;
+        }
+        braceDepth = Math.max(0, braceDepth + braces.delta);
+        while (fnStack.length > 0) {
+          const topFn = fnStack.at(-1);
+          if (!topFn || !topFn.sawOpen || braceDepth > topFn.entryDepth) break;
+          fnStack.pop();
+          resetScope(false);
+          for (const v of topFn.outerValidated) validatedVars.add(v);
+          for (const [k, v] of topFn.outerRaw) rawAssignments.set(k, v);
+          for (const v of topFn.outerCredVars) credentialVars.add(v);
+          propagateHeaderFixpoint(rawAssignments, stringVars, bearerHeaderVars);
+        }
         applyAssignment(
           stmt,
           validatedVars,
@@ -403,7 +425,7 @@ export function ciCurlUnpinnedBearer(repo, config) {
           if (curlAt === -1) continue;
           const cmd = seg.slice(curlAt);
           const tokens = shellTokens(cmd);
-          const { urls, sendsBearer } = inspectCurlArgs(
+          const { insecure, args, urls, sendsBearer } = inspectCurlArgs(
             cmd,
             tokens,
             stringVars,
@@ -411,7 +433,7 @@ export function ciCurlUnpinnedBearer(repo, config) {
           );
           if (!sendsBearer) continue;
           const paramUrls = urls.filter(isParameterizedOrigin);
-          if (paramUrls.length === 0) continue;
+          if (!insecure && paramUrls.length === 0) continue;
           const allPinned = paramUrls.every((u) => {
             const vars = originVars(u);
             return (
@@ -423,35 +445,20 @@ export function ciCurlUnpinnedBearer(repo, config) {
               )
             );
           });
-          if (hasHardenedCurlFlags(tokens) && allPinned) continue;
+          if (!insecure && hasHardenedCurlFlags(args) && allPinned) continue;
           findings.push({
             rule: "ci-curl-unpinned-bearer",
             path,
             line,
             severity: "warning",
-            message:
-              "curl sends Authorization: Bearer to a parameter-controlled URL without `--disable --globoff --proto '=https'` and approved HTTPS host boundary validation",
-            text: cmd.slice(0, 120),
+            message: insecure
+              ? "Remove -k or --insecure from credentialed curl"
+              : "curl sends Authorization: Bearer to a parameter-controlled URL without `--disable --globoff --proto '=https'` and approved HTTPS host boundary validation",
+            text: "curl [redacted]",
           });
         }
       }
 
-      const braces = countBlockBraces(trimmed);
-      if (fnStack.length > 0) {
-        const topFn = fnStack.at(-1);
-        if (topFn && braces.opens > 0) topFn.sawOpen = true;
-      }
-      braceDepth = Math.max(0, braceDepth + braces.delta);
-      while (fnStack.length > 0) {
-        const topFn = fnStack.at(-1);
-        if (!topFn || !topFn.sawOpen || braceDepth > topFn.entryDepth) break;
-        fnStack.pop();
-        resetScope(false);
-        for (const v of topFn.outerValidated) validatedVars.add(v);
-        for (const [k, v] of topFn.outerRaw) rawAssignments.set(k, v);
-        for (const v of topFn.outerCredVars) credentialVars.add(v);
-        propagateHeaderFixpoint(rawAssignments, stringVars, bearerHeaderVars);
-      }
       if (tq.exited) resetShellBlockScope();
     }
   }

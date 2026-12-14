@@ -5,12 +5,12 @@ import { iterateComments } from "ts-api-utils";
  * @param {string} source
  * @param {string} path
  */
-function parse(source, path) {
+export function parse(source, path) {
   return ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true);
 }
 
 /** @param {ts.Node} node @param {(node: ts.Node) => void} visit */
-function walk(node, visit) {
+export function walk(node, visit) {
   visit(node);
   ts.forEachChild(node, (child) => walk(child, visit));
 }

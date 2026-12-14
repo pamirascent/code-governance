@@ -124,6 +124,7 @@ test("Git base rejects inflated ceilings, local check reads staged content", () 
     git("add", "a.ts");
     writeFileSync(baseline, run("--baseline").stdout);
     assert.match(run("--base", "HEAD").stderr, /exceeds/);
+    assert.match(run("--", "--base", "HEAD").stderr, /exceeds/);
     writeFileSync(path, "");
     writeFileSync(baseline, "{}");
     assert.match(run("--staged").stderr, /exceeds/);

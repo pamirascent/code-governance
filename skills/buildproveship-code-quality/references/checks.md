@@ -144,3 +144,21 @@ helper; import shared code from `@buildproveship/test-management`, TDM `dev-fixt
 a lint rule, test or guard to go green, and give every disable comment a reason; READMEs describe today's code.
 The check command is `<command>`; it runs `pnpm run check:guardrails` in Cloud CI.
 ```
+
+## Wave 2 verification (RRDPLAT-612)
+
+The four syntax rules warn by default. Add their IDs to `enforce` to make them errors. Review the remaining behavior manually. For credentialed curl, reject insecure TLS, revalidate after appends and across function boundaries, and check Jenkins credentials against `ciCurl.allowedHosts`.
+
+- AR-014 / BPS-LESSON-011 — `then-two-arg-mount-handler`. Reject import and render separately under strict CSP and verify the fallback in both cases.
+
+- AR-015 / BPS-LESSON-012 — Manual review. Expire a sender across rollover, reclaim once and reject stale settlement.
+
+- AR-016 / BPS-LESSON-013 — `catch-all-client-error-status`. Inject a database outage and a malformed request. Only the malformed request should receive 400.
+
+- AR-017 / BPS-LESSON-014 — `non-canonical-digest-stringify`. Permute object keys, replay a delivery and reject a tampered signature.
+
+- AR-018 / BPS-LESSON-015 — Manual review. Reject a stale commit, global endpoint and missing human decision independently.
+
+- AR-019 / BPS-LESSON-016 — `sync-revoke-object-url`. Exercise each audience, click Retry and verify download completion before cleanup.
+
+- AR-020 / BPS-LESSON-017 — Manual review. Compile exhaustively and test rollback with one transaction owner and observable completion.

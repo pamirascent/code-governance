@@ -48,7 +48,7 @@ function isSafePublicHost(rawHost) {
  * @param {string} rawHost
  * @param {readonly string[] | undefined} allowedHosts
  */
-function isApprovedHost(rawHost, allowedHosts) {
+export function isApprovedHost(rawHost, allowedHosts) {
   const origin = rawHost.toLowerCase();
   if (!isSafePublicHost(origin) || !allowedHosts || allowedHosts.length === 0) {
     return false;

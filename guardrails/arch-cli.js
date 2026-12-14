@@ -1,7 +1,11 @@
 #!/usr/bin/env node
 import { parseArgs } from "node:util";
 import { scan } from "./arch-guard.js";
+// pnpm forwards the optional separator before the actual options.
+const args = process.argv.slice(2);
+if (args.at(0) === "--") args.shift();
 const { values } = parseArgs({
+  args,
   options: {
     staged: { type: "boolean" },
     baseline: { type: "boolean" },
