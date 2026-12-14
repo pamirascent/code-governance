@@ -18,7 +18,7 @@ or compatibility code without a named consumer; search npm, the SDK, the framewo
 helper; import shared code from `@buildproveship/test-management`, TDM `dev-fixtures`, `@pamirascent/code-governance`,
 `@buildproveship/ui-web` or `@buildproveship/tokens`, never copy it; depend on published `^` versions only; never weaken
 a lint rule, test or guard to go green, and give every disable comment a reason; READMEs describe today's code.
-An app takes its colours and components only from `@buildproveship/tokens` and `@buildproveship/ui-web`: no literal colour, no re-declared palette variable and no local copy of a ui-web component. List the app's source globs in `designSystem.paths` in `buildproveship-guardrails.json` and `check:guardrails` fails on any of them. Renovate opens ui-web and tokens updates at once and never automerges them: check each PR out on the Mac, run `pnpm run check`, then merge, so keep up with them.
+An app takes its colours and components only from `@buildproveship/tokens` and `@buildproveship/ui-web`: no literal colour, no re-declared palette variable and no local copy of a ui-web component. List the app's source globs in `designSystem.paths` in `buildproveship-guardrails.json` and `check:guardrails` fails on any of them. Renovate groups ui-web and tokens in a dedicated PR.
 The check command is `pnpm run check`; it runs `pnpm run check:guardrails` in Cloud CI.
 
 ## Working here
@@ -46,7 +46,7 @@ The check command is `pnpm run check`; it runs `pnpm run check:guardrails` in Cl
 - Never bypass a hook: no `--no-verify`, no `git commit -n`, no `HUSKY=0`, no `core.hooksPath` override. Claude Code refuses these commands through `.claude/settings.json`; every other agent (Codex, Copilot, local models) follows the same rule. If a hook fails, fix the cause; if the hook itself looks wrong, stop and say so.
 - Merge your own PR only after Cloud CI (`ci / ci`) + `buildproveship-hooks merge-proof` pass and the recursive GitHub Copilot PR review loop is clean (0 findings, 0 unresolved threads). Hold it with the `do-not-merge` label until then. A history-preserving move uses a merge commit (`needs-merge-commit`).
 - Agents push and merge their own work (RRDPLAT-191, owner, 5 Dec 2026): push your own short-lived branch and merge your own PR with `gh pr merge` once the rule above holds; do not hand the push or merge to Rahul. Never merge with `--admin`, never force-push or push to `main`, never commit a secret, and never run `terraform apply` or `terraform destroy`. The one-tap human gate stays only for Prod deploys and Terraform applies, and an agent never approves either: no GitHub environment review, no `approve` comment on a Terraform approval issue, no Prod `workflow_dispatch`. Run `pnpm install --frozen-lockfile --ignore-scripts` (optionally adding `--store-dir "$PNPM_STORE_DIR"` when using a shared cache) and `pnpm run prepare` in a fresh clone or worktree before committing (`.npmrc` sets `ignore-scripts=true`, never use `shamefully-hoist`). On Rahul's Mac the Claude Code auto-mode rules live in `~/.claude/settings.json` (`autoMode`), which only Rahul edits.
-- Renovate runs once a month, and security fixes once a week. Check its PR against green Cloud CI and run targeted local verification before merging; it never automerges.
+- Renovate opens monthly updates and weekly security fixes. Only allowlisted repositories with required green Linux CI automerge eligible non-major and security PRs. Other majors and all code-governance repository PRs require manual merge.
 
 ## Working without Claude (all agents)
 

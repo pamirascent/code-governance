@@ -19,7 +19,7 @@ or compatibility code without a named consumer; search npm, the SDK, the framewo
 helper; import shared code from `@buildproveship/test-management`, TDM `dev-fixtures`, `@pamirascent/code-governance`,
 `@buildproveship/ui-web` or `@buildproveship/tokens`, never copy it; depend on published `^` versions only; never weaken
 a lint rule, test or guard to go green, and give every disable comment a reason; READMEs describe today's code.
-An app takes its colours and components only from `@buildproveship/tokens` and `@buildproveship/ui-web`: no literal colour, no re-declared palette variable and no local copy of a ui-web component. List the app's source globs in `designSystem.paths` in `buildproveship-guardrails.json` and `check:guardrails` fails on any of them. Renovate opens ui-web and tokens updates at once and never automerges them: check each PR out on the Mac, run `pnpm run check`, then merge, so keep up with them.
+An app takes its colours and components only from `@buildproveship/tokens` and `@buildproveship/ui-web`: no literal colour, no re-declared palette variable and no local copy of a ui-web component. List the app's source globs in `designSystem.paths` in `buildproveship-guardrails.json` and `check:guardrails` fails on any of them. Renovate groups ui-web and tokens in a dedicated PR.
 The check command is `<command>`; it runs `pnpm run check:guardrails` in Cloud CI.
 
 ## Git hooks are the gate (all agents)
@@ -28,4 +28,4 @@ The check command is `<command>`; it runs `pnpm run check:guardrails` in Cloud C
 - Trunk-based development (RRDPLAT-190): `main` is the only long-lived branch. One short-lived branch per Jira ticket (`feature/<KEY>-<n>-<name>`, `bugfix/`, `hotfix/`) merges into `main`; unfinished work hides behind a feature flag. Never create `dev`, `uat`, `prod`, `develop`, `staging` or `release/*` branches. Releases are tags on `main` (`vX.Y.Z` or `<package>@X.Y.Z`) that never move; environments deploy a tag.
 - Never bypass a hook: no `--no-verify`, no `git commit -n`, no `HUSKY=0`, no `core.hooksPath` override. Claude Code refuses these commands through `.claude/settings.json`; every other agent (Codex, Copilot, local models) follows the same rule. If a hook fails, fix the cause; if the hook itself looks wrong, stop and say so.
 - Merge your own PR only after Cloud CI (`ci / ci`) + `buildproveship-hooks merge-proof` pass and the recursive GitHub Copilot PR review loop is clean (0 findings, 0 unresolved threads). Hold it with the `do-not-merge` label until then. A history-preserving move uses a merge commit (`needs-merge-commit`).
-- Renovate runs once a month. Check its PR against green Cloud CI and run targeted local verification before merging; it never automerges.
+- Renovate opens monthly updates and weekly security fixes. Only allowlisted repositories with required green Linux CI automerge eligible non-major and security PRs. Other majors and all code-governance repository PRs require manual merge.

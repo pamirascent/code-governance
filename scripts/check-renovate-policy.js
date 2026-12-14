@@ -114,7 +114,7 @@ for (const { manager, depType, currentValue, newVersion } of runtimeCases) {
     `node ${currentValue} still covers ${newVersion}`,
   );
 }
-// Our own releases (RRDPLAT-40): the package and the shared-workflow tag open their pin PR at once, never automerged.
+// Our own releases (RRDPLAT-40): the package and the shared-workflow tag open their pin PR at once.
 for (const [manager, datasource, name] of [
   ["npm", "npm", "@pamirascent/code-governance"],
   ["github-actions", "github-tags", "pamirascent/code-governance"],
@@ -127,16 +127,62 @@ for (const [manager, datasource, name] of [
       depType: manager === "npm" ? "devDependencies" : "action",
       manager,
       datasource,
+      repository: "buildproveship/buildproveship",
       updateType,
     });
     const where = `${name} (${manager}, ${updateType})`;
     assert.equal(effective.groupName, "code-governance release", where);
     assert.deepEqual(effective.schedule, ["at any time"], where);
     assert.equal(effective.minimumReleaseAge, null, where);
-    assert.equal(effective.automerge, false, where);
+    assert.equal(effective.automerge, updateType !== "major", where);
     assert.equal(effective.dependencyDashboardApproval, false, where);
     // A shared-workflow tag stays a tag (`@vX.Y.Z`) where the caller wrote a tag: consumers guard that form.
     assert.equal(effective.pinDigests, false, where);
+  }
+}
+// Exercise rule order with the pinned engine. Security alerts are marked by Renovate
+// before the final update-type pass. A global vulnerabilityAlerts.automerge would
+// force that value even for unprotected consumers and governance itself.
+for (const repository of [
+  "buildproveship/frontend-ui",
+  "buildproveship/package-publisher",
+  "pamirascent/code-governance",
+  "unknown/consumer",
+]) {
+  const audited = repository === "buildproveship/frontend-ui";
+  for (const updateType of [
+    "minor",
+    "patch",
+    "pin",
+    "digest",
+    "pinDigest",
+    "major",
+    "lockFileMaintenance",
+  ]) {
+    for (const isVulnerabilityAlert of [false, true]) {
+      const action = updateType.includes("igest");
+      const name = action ? "actions/checkout" : "typescript";
+      const result = await applyPackageRules({
+        ...config,
+        repository,
+        updateType,
+        isVulnerabilityAlert,
+        packageName: name,
+        depName: name,
+        manager: action ? "github-actions" : "npm",
+        datasource: action ? "github-tags" : "npm",
+        force: isVulnerabilityAlert ? config.vulnerabilityAlerts : {},
+      });
+      const eligible =
+        isVulnerabilityAlert ||
+        !["major", "lockFileMaintenance"].includes(updateType);
+      assert.equal(
+        result.automerge,
+        audited && eligible,
+        JSON.stringify({ repository, updateType, isVulnerabilityAlert }),
+      );
+      if (!action) assert.equal(result.allowedVersions, "<6.1.0");
+    }
   }
 }
 console.log(

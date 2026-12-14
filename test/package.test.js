@@ -52,8 +52,8 @@ test("the Renovate preset pins actions and groups tooling", async () => {
   );
 });
 
-test("the Renovate preset groups ui-web and tokens updates and never automerges them (no pull-request CI), and the whole preset is monthly with automerge off", async () => {
-  /** @type {{ schedule: string[]; automerge: boolean; platformAutomerge: boolean; extends: string[]; packageRules: { groupName?: string; schedule?: string[]; automerge?: boolean; matchPackageNames?: string[] }[] }} */
+test("the Renovate preset groups ui-web and tokens updates and defaults to manual merges outside audited repositories", async () => {
+  /** @type {{ schedule: string[]; automerge: boolean; platformAutomerge: boolean; automergeType: string; automergeStrategy: string; ignoreTests: boolean; npmrc: string; extends: string[]; packageRules: { groupName?: string; schedule?: string[]; automerge?: boolean; matchPackageNames?: string[] }[] }} */
   const preset = JSON.parse(
     await readFile(new URL("../default.json", import.meta.url), "utf8"),
   );
@@ -62,22 +62,28 @@ test("the Renovate preset groups ui-web and tokens updates and never automerges 
     "@buildproveship/ui-web",
     "@buildproveship/tokens",
   ]);
-  assert.equal(rule.automerge, false);
+  assert.equal(rule.automerge, undefined);
   assert.deepEqual(preset.schedule, [
     "before 6am on the first day of the month",
   ]);
   assert.equal(preset.automerge, false);
-  assert.equal(preset.platformAutomerge, false);
+  assert.equal(preset.platformAutomerge, true);
+  assert.equal(preset.automergeType, "pr");
+  assert.equal(preset.automergeStrategy, "squash");
+  assert.equal(preset.ignoreTests, false);
+  assert.equal(
+    preset.npmrc,
+    "@buildproveship:registry=https://npm.pkg.github.com/",
+  );
   assert.ok(preset.extends.includes("helpers:pinGitHubActionDigests"));
-  // Nothing may switch automerge back on: no package rule sets it to true.
-  assert.deepEqual(
-    preset.packageRules.filter((r) => r.automerge === true),
-    [],
+  assert.equal(
+    preset.packageRules.filter((r) => r.automerge === true).length,
+    1,
   );
 });
 
-test("Renovate security fixes open weekly, never at any time, and are never automerged (owner decision, 2 Dec 2026)", async () => {
-  /** @type {{ schedule: string[]; vulnerabilityAlerts: { enabled: boolean; schedule: string[]; automerge: boolean } }} */
+test("Renovate security fixes retain the weekly schedule and security label", async () => {
+  /** @type {{ schedule: string[]; vulnerabilityAlerts: { enabled: boolean; schedule: string[]; labels: string[] } }} */
   const preset = JSON.parse(
     await readFile(new URL("../default.json", import.meta.url), "utf8"),
   );
@@ -85,6 +91,6 @@ test("Renovate security fixes open weekly, never at any time, and are never auto
   assert.deepEqual(preset.vulnerabilityAlerts.schedule, [
     "before 6am on monday",
   ]);
-  assert.equal(preset.vulnerabilityAlerts.automerge, false);
+  assert.deepEqual(preset.vulnerabilityAlerts.labels, ["security"]);
   assert.notDeepEqual(preset.vulnerabilityAlerts.schedule, preset.schedule);
 });

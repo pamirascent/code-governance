@@ -78,8 +78,9 @@ output stay in each repo because they differ by runtime.
 { "extends": ["github>pamirascent/code-governance"] }
 ```
 
-Monthly (first Monday of the month before 06:00 Hong Kong time), never automerged: check each PR out on the Mac and run `pnpm run check` before merging. 3-day minimum release age, pinned versions and action digests, grouped
-non-major dev updates, one group for lint/format/typecheck tooling, security updates weekly (Monday, never automerged). `@buildproveship/ui-web` and `@buildproveship/tokens` get their own PR at any time and never automerge (check the PR out on the Mac and run `pnpm run check` before merging), so an app does not fall behind the design system. A new `@pamirascent/code-governance` release (package or shared-workflow tag) also opens its own pin PR at once, majors included, and never automerges (RRDPLAT-40). Renovate needs the
+Updates run before 06:00 Hong Kong time on the first day of each month. Security fixes run weekly on Monday. Governance releases open immediately and retain caret ranges and workflow tags. Only the BuildProveShip repositories listed in [the preset](default.json) can use GitHub squash auto-merge for minor, patch, pin, digest, pinDigest and vulnerability updates. Other majors require manual review. This repository always merges manually.
+
+Before adding a repository, require the GitHub Actions `ci / ci` check on main, enable GitHub auto-merge and verify a ready Renovate PR runs the Linux tests. Refresh existing PRs with skipped checks before activating the preset. Keep security eligibility in the scoped package rule because Renovate forces global vulnerability options on every consumer. Use public npm for governance and GitHub Packages for the BuildProveShip scope. Renovate needs the
 [Renovate GitHub App](https://github.com/apps/renovate) installed on the `buildproveship` organisation.
 
 ## Local quality gates
