@@ -199,6 +199,7 @@
   },
   "prettier": "./prettier.js",
   "scripts": {
+    "evolve:harvest": "node guardrails/evolve-cli.js",
     "build": "tsc -p tsconfig.build.json && tsc -p tsconfig.scanner.json && node dist/src/build-assets.js",
     "prepack": "pnpm run build",
     "scan:committed": "node dist/src/scan-cli.js",

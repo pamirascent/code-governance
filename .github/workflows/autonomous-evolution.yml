@@ -1,0 +1,75 @@
+name: Autonomous evolution proposals
+on:
+  schedule:
+    - cron: "23 4 * * 2"
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: autonomous-evolution
+  cancel-in-progress: false
+jobs:
+  proposal:
+    if: github.ref == 'refs/heads/main' && github.repository == 'pamirascent/code-governance'
+    permissions:
+      contents: read
+      issues: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Collect read-only signals
+        env:
+          GH_TOKEN: ${{ secrets.EVOLUTION_SIGNAL_TOKEN }}
+          SIGNAL_REPOS: ${{ vars.EVOLUTION_SIGNAL_REPOS || 'buildproveship' }}
+        run: python3 scripts/evolution-signals.py > "$RUNNER_TEMP/signals.json"
+      - name: Cluster recurring findings
+        id: harvest
+        run: |
+          mkdir "$RUNNER_TEMP/proposal"
+          node guardrails/evolve-cli.js < "$RUNNER_TEMP/signals.json" > "$RUNNER_TEMP/proposal/proposal.json"
+          if jq -e 'length > 0' "$RUNNER_TEMP/proposal/proposal.json" >/dev/null; then
+            node guardrails/evolve-cli.js --markdown < "$RUNNER_TEMP/signals.json" > "$RUNNER_TEMP/proposal/proposal.md"
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: bundle
+        if: steps.harvest.outputs.found == 'true'
+        with:
+          name: draft-evolution-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/proposal/
+          if-no-files-found: error
+      - name: Maintain one approval issue
+        if: steps.harvest.outputs.found == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUNDLE: ${{ steps.bundle.outputs.artifact-url }}
+        run: |
+          label=evolution-proposal
+          title="Draft evolution proposals for Coordinator and NEMO review"
+          body="$RUNNER_TEMP/issue.md"
+          {
+            echo "Review the [complete Markdown and JSON bundle]($BUNDLE) for $GITHUB_SHA."
+            jq -r '"\(length) recurring patterns. Showing up to 50.", (.[:50][] | "- \(.lesson) · \(.pattern) · \(.count) signals")' "$RUNNER_TEMP/proposal/proposal.json"
+            cat <<'GUIDE'
+
+          1. Download and inspect proposal.md and proposal.json. Verify the evidence with the source owners. Record Coordinator and NEMO owner approval here before applying anything.
+          2. For approved entries, claim a Jira ticket and create a feature branch from current main. Recheck lesson numbers in skills/curate-agent-lessons/references/lessons.md and append the reviewed lessons.
+          3. Implement each reviewed predicate under guardrails/, register its warning in code-pattern-rules.js and config.schema.json and replace both placeholders with real fixtures under test/.
+          4. Run pnpm run check and node guardrails/arch-cli.js --base origin/main. Open a do-not-merge draft for review. Leave version and release settings unchanged.
+          GUIDE
+          } > "$body"
+          if ! gh api "repos/$GITHUB_REPOSITORY/labels/$label" --silent 2>/dev/null; then
+            gh label create "$label" --color 6750A4 --description "Evolution candidates pending owner review"
+          fi
+          existing=$(gh api -X GET "repos/$GITHUB_REPOSITORY/issues" -f labels="$label" -f state=all -f creator='github-actions[bot]' --jq 'map(select(.pull_request == null)) | .[0].number // empty')
+          if [ -n "$existing" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$existing" -F "body=@$body" -f state=open --silent
+          else
+            gh issue create --title "$title" --label "$label" --body-file "$body"
+          fi

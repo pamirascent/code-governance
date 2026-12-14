@@ -86,6 +86,10 @@
               "e2e-test-classification",
               "component-test-realtime-wait",
               "ci-curl-unpinned-bearer",
+              "catch-all-client-error-status",
+              "non-canonical-digest-stringify",
+              "sync-revoke-object-url",
+              "then-two-arg-mount-handler",
               "unbounded-replay-cache",
               "non-atomic-config-write",
               "argv-index",
@@ -228,6 +232,10 @@
           "e2e-test-classification",
           "component-test-realtime-wait",
           "ci-curl-unpinned-bearer",
+          "catch-all-client-error-status",
+          "non-canonical-digest-stringify",
+          "sync-revoke-object-url",
+          "then-two-arg-mount-handler",
           "unbounded-replay-cache",
           "non-atomic-config-write"
         ]

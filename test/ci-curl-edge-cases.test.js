@@ -167,3 +167,56 @@ describe("ci-curl-unpinned-bearer Option B edge cases", () => {
     );
   });
 });
+
+test("rejects insecure flags even for fixed addresses, append mutations and function-local pins", async () => {
+  const pinned = port8443RegexCheck + "\n";
+  const fixed = bearerCurl.replace(
+    "$UPLOAD_URL",
+    "https://uploads.buildproveship.example/api",
+  );
+  assert.deepEqual(
+    await ciCurlHits(
+      {
+        "auth.sh": 'curl -k -u "$AUTH" https://files.example/upload',
+        "a.sh": pinned + bearerCurl + " -k",
+        "b.sh": fixed + " --insecure",
+        "c.sh": pinned + 'export UPLOAD_URL+="suffix"; ' + bearerCurl,
+        "d.sh": "send() {\n" + pinned + ":; }; " + bearerCurl,
+        "e.sh": pinned + bearerCurl.replace("-fsS", "-fskS"),
+        "ok.sh": pinned + 'echo "; }"; ' + bearerCurl,
+        "other.sh": pinned + "OTHER+=x; " + bearerCurl,
+      },
+      ["uploads.buildproveship.example:8443"],
+    ),
+    ["a.sh:2", "auth.sh:1", "b.sh:1", "c.sh:2", "d.sh:3", "e.sh:2"].map(
+      (x) => "ci-curl-unpinned-bearer " + x,
+    ),
+  );
+});
+
+test("withCredentials requires an exact approved host including port", async () => {
+  /** @param {string} host */
+  const script = (host) =>
+    [
+      "withCredentials([string(credentialsId: 'url', variable: 'UPLOAD_URL')]) {",
+      "sh '''",
+      `node -e 'const u = new URL(process.env.UPLOAD_URL); if (u.protocol !== "https:" || u.username || u.password || u.host !== "${host}" || !u.pathname.startsWith("/api/")) throw Error()' || exit 1`,
+      bearerCurl,
+      "'''",
+      "}",
+    ].join("\n");
+  assert.deepEqual(
+    await ciCurlHits(
+      {
+        "Jenkinsfile.good": script("files.example"),
+        "Jenkinsfile.bad": script("files.example:8443"),
+        "Jenkinsfile.other": script("other.example"),
+      },
+      ["files.example"],
+    ),
+    [
+      "ci-curl-unpinned-bearer Jenkinsfile.bad:4",
+      "ci-curl-unpinned-bearer Jenkinsfile.other:4",
+    ],
+  );
+});

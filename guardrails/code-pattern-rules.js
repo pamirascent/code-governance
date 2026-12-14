@@ -1,4 +1,5 @@
 // Source-pattern guardrails: copied shared primitives, scanner patterns, suppressions, argv, skipped tests, ESLint overrides, and CI curl bearer guards.
+import { waveTwo } from "./wave-two.js";
 import { ciCurlUnpinnedBearer } from "./ci-curl-rule.js";
 import { dependencyFields, isRecord, readJsonc } from "./dependency-rules.js";
 import {
@@ -275,5 +276,6 @@ export const codePatternRules = [
   suppressionsAndArgv,
   skippedTests,
   eslintConfigOverrides,
+  waveTwo,
   ciCurlUnpinnedBearer,
 ];

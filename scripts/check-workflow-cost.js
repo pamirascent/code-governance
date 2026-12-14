@@ -23,6 +23,8 @@ function labels(value) {
 
 /** Workflows allowed a `schedule` trigger, each with the reason (owner rule, 30 Nov 2026 & RRDPLAT-530). */
 export const scheduleAllowlist = /** @type {Record<string, string>} */ ({
+  "autonomous-evolution.yml":
+    "weekly bounded metadata and signal scan only, no E2E or build (RRDPLAT-612)",
   "secret-expiry.yml":
     "weekly, free: opens an issue for secrets due for rotation",
   "infra-drift.yml":

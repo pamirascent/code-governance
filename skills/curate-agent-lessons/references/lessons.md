@@ -103,3 +103,73 @@ These are proposed reference examples, not new permissions or adopted instructio
 - **Correction:** Mark every `*.e2e.test.*` (and any test launching browsers or real service child processes) with `// Test classification: e2e` (`e2e-test-classification`), and replace `setTimeout`/`sleep` in `*.component.test.tsx` (`component-test-realtime-wait`) with fake timers or observable UI/promise assertions.
 - **Verification:** Guardrails `e2e-test-classification` and `component-test-realtime-wait` fail the misclassified headers and real-time waits while passing valid `e2e` headers and virtual-timer/web-assertion tests.
 - **Review/history:** v1 proposed 2026-12-14 (`RRDPLAT-608`). No adoption approval recorded.
+
+## BPS-LESSON-011 v1: Strict-CSP Browser Safety & Mount Catch (AR-014)
+
+- **Status:** proposed. Human approval pending.
+- **Scope:** Strict-CSP Browser Safety & Mount Catch.
+- **Observed:** Blank screen after a rejected mount.
+- **Sources:** RRDPLAT-612, cross-wave review of buildproveship/buildproveship #1184–#1193.
+- **Correction:** Never import runtime Ajv compilers or `node:*` builtins into browser-reachable code; always chain `.catch(...)` after `.then(mount)` so import/render failures render an explicit fallback instead of a black screen.
+- **Verification:** `then-two-arg-mount-handler`. Reject import and render separately under strict CSP and verify the fallback in both cases.
+- **Review/history:** v1 proposed 2026-12-15. Awaiting owner review.
+
+## BPS-LESSON-012 v1: Durable Lease, Reservation & Rollover Recovery (AR-015)
+
+- **Status:** proposed. Human approval pending.
+- **Scope:** Durable Lease, Reservation & Rollover Recovery.
+- **Observed:** A crashed sender leaves quota reserved.
+- **Sources:** RRDPLAT-612, cross-wave review of buildproveship/buildproveship #1184–#1193.
+- **Correction:** Give every claimed/queued lease an expiration + sweeper, release/settle DB quota reservations cleanly on throw/timeout, guard transitions with `WHERE state='sending'`, and never discard pending holds/outbox items on period rollover.
+- **Verification:** Manual review. Expire a sender across rollover, reclaim once and reject stale settlement.
+- **Review/history:** v1 proposed 2026-12-15. Awaiting owner review.
+
+## BPS-LESSON-013 v1: Honest HTTP Error Mapping (AR-016)
+
+- **Status:** proposed. Human approval pending.
+- **Scope:** Honest HTTP Error Mapping.
+- **Observed:** Provider outages appear as invalid requests.
+- **Sources:** RRDPLAT-612, cross-wave review of buildproveship/buildproveship #1184–#1193.
+- **Correction:** Never collapse catch-all internal, SQLite, or provider outage errors into HTTP `400` or `403`; return `500`/`502`/`503` for operational failures.
+- **Verification:** `catch-all-client-error-status`. Inject a database outage and a malformed request. Only the malformed request should receive 400.
+- **Review/history:** v1 proposed 2026-12-15. Awaiting owner review.
+
+## BPS-LESSON-014 v1: Canonical Digests & Webhook/Crypto Hygiene (AR-017)
+
+- **Status:** proposed. Human approval pending.
+- **Scope:** Canonical Digests & Webhook/Crypto Hygiene.
+- **Observed:** Key order changes a scope digest.
+- **Sources:** RRDPLAT-612, cross-wave review of buildproveship/buildproveship #1184–#1193.
+- **Correction:** Use RFC 8785 `canonicalDigest` (never `JSON.stringify`) for scope/idempotency keys, use maintained SDK signature verifiers (with consistent seconds tolerance), deduplicate webhooks by delivery ID, compare GitHub repo names case-insensitively, and reject fork-PR payloads where required.
+- **Verification:** `non-canonical-digest-stringify`. Permute object keys, replay a delivery and reject a tampered signature.
+- **Review/history:** v1 proposed 2026-12-15. Awaiting owner review.
+
+## BPS-LESSON-015 v1: Bound Attestations, Residency & Human Approvals (AR-018)
+
+- **Status:** proposed. Human approval pending.
+- **Scope:** Bound Attestations, Residency & Human Approvals.
+- **Observed:** A rehearsal treats an unsigned flag as approval.
+- **Sources:** RRDPLAT-612, cross-wave review of buildproveship/buildproveship #1184–#1193.
+- **Correction:** Verify commit-bound signed provider verdicts (never unverified booleans), enforce configured regional home-cell endpoints (rejecting `global`), block `"prod"` on offline rehearsal paths, and never synthesize human release approvals.
+- **Verification:** Manual review. Reject a stale commit, global endpoint and missing human decision independently.
+- **Review/history:** v1 proposed 2026-12-15. Awaiting owner review.
+
+## BPS-LESSON-016 v1: Design/UX Polish & Actionable Recovery (AR-019)
+
+- **Status:** proposed. Human approval pending.
+- **Scope:** Design/UX Polish & Actionable Recovery.
+- **Observed:** A download loses its blob before navigation.
+- **Sources:** RRDPLAT-612, cross-wave review of buildproveship/buildproveship #1184–#1193.
+- **Correction:** Render humanized UI copy (never internal enum tokens), pair `"try again"` copy with an actual Retry action, use stable React keys (never full snapshot JSON), defer `URL.revokeObjectURL()` after download start, enforce server-side consent receipts, and test all UI audience branches.
+- **Verification:** `sync-revoke-object-url`. Exercise each audience, click Retry and verify download completion before cleanup.
+- **Review/history:** v1 proposed 2026-12-15. Awaiting owner review.
+
+## BPS-LESSON-017 v1: Strict TS Narrowing & Non-Nested Transactions (AR-020)
+
+- **Status:** proposed. Human approval pending.
+- **Scope:** Strict TS Narrowing & Non-Nested Transactions.
+- **Observed:** An assertion masks a missing union branch.
+- **Sources:** RRDPLAT-612, cross-wave review of buildproveship/buildproveship #1184–#1193.
+- **Correction:** Use explicit discriminant guards (`if (res.kind !== "...") throw`) to narrow unions instead of `assert.equal`, avoid `typeof` on `import type`, avoid nested SQLite `BEGIN IMMEDIATE`, and avoid fixed-sleep polling loops in tests.
+- **Verification:** Manual review. Compile exhaustively and test rollback with one transaction owner and observable completion.
+- **Review/history:** v1 proposed 2026-12-15. Awaiting owner review.

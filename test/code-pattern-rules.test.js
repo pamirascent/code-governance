@@ -322,7 +322,7 @@ describe("ci-curl-unpinned-bearer (RRDPLAT-608)", () => {
     );
   });
 
-  test("rejects unconfigured literal hosts while allowing withCredentials strict URL guards", async () => {
+  test("rejects unconfigured literal hosts including withCredentials without an allowlist", async () => {
     assert.deepEqual(
       await hits({
         "scripts/unconfigured-host.sh": [
@@ -339,7 +339,10 @@ describe("ci-curl-unpinned-bearer (RRDPLAT-608)", () => {
           "}",
         ].join("\n"),
       }),
-      ["ci-curl-unpinned-bearer scripts/unconfigured-host.sh:3"],
+      [
+        "ci-curl-unpinned-bearer products/releases/Jenkinsfile.secret-bound:4",
+        "ci-curl-unpinned-bearer scripts/unconfigured-host.sh:3",
+      ],
     );
   });
 
