@@ -425,7 +425,7 @@ export function ciCurlUnpinnedBearer(repo, config) {
           if (curlAt === -1) continue;
           const cmd = seg.slice(curlAt);
           const tokens = shellTokens(cmd);
-          const { insecure, urls, sendsBearer } = inspectCurlArgs(
+          const { insecure, args, urls, sendsBearer } = inspectCurlArgs(
             cmd,
             tokens,
             stringVars,
@@ -445,7 +445,7 @@ export function ciCurlUnpinnedBearer(repo, config) {
               )
             );
           });
-          if (!insecure && hasHardenedCurlFlags(tokens) && allPinned) continue;
+          if (!insecure && hasHardenedCurlFlags(args) && allPinned) continue;
           findings.push({
             rule: "ci-curl-unpinned-bearer",
             path,

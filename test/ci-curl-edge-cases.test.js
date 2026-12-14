@@ -220,3 +220,32 @@ test("withCredentials requires an exact approved host including port", async () 
     ],
   );
 });
+
+test("checks propagated TLS options and OAuth bearer arguments without treating token values as URLs", async () => {
+  const fixed = bearerCurl.replace("$UPLOAD_URL", "https://files.example/api");
+  const oauth =
+    'curl --disable --globoff --proto "=https" --oauth2-bearer "$TOKEN" "$UPLOAD_URL"';
+  const pinned = port8443RegexCheck + "\n";
+  assert.deepEqual(
+    await ciCurlHits(
+      {
+        "a.sh": 'CURL_OPTS="-k"; ' + fixed.replace("curl ", "curl $CURL_OPTS "),
+        "b.sh": 'FLAGS="-sS --insecure"; OPTS="$FLAGS"; ' + fixed + " ${OPTS}",
+        "c.sh": oauth,
+        "d.sh": oauth.replace('bearer "', 'bearer="'),
+        "e.sh": pinned + oauth.replace("--globoff", ""),
+        "f.sh": 'OPTS="-k"\n' + pinned + oauth + ' "$OPTS"',
+        "ok.sh": pinned + oauth,
+        "ok-equals.sh": pinned + oauth.replace('bearer "', 'bearer="'),
+        "safe.sh": 'OPTS="-fsS"; ' + fixed + " $OPTS",
+        "data.sh": 'DATA="-example -k"; ' + fixed + ' -d "$DATA"',
+        "public.sh":
+          'OPTS="--insecure"; curl $OPTS https://files.example/public',
+      },
+      ["uploads.buildproveship.example:8443"],
+    ),
+    ["a.sh:1", "b.sh:1", "c.sh:1", "d.sh:1", "e.sh:2", "f.sh:3"].map(
+      (x) => "ci-curl-unpinned-bearer " + x,
+    ),
+  );
+});

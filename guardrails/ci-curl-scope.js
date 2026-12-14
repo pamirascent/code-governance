@@ -347,8 +347,23 @@ export function hasHardenedCurlFlags(tokens) {
 export function inspectCurlArgs(cmd, tokens, stringVars, bearerHeaderVars) {
   /** @type {string[]} */
   const urls = [];
+  // Preserve URL variable names for scope checks. Only expand complete
+  // option references whose known value starts with a flag.
+  const args = tokens.flatMap((token, index) => {
+    const prior = tokens[index - 1] ?? "";
+    if (
+      curlValueFlags.has(prior) ||
+      prior === "--url" ||
+      prior === "--oauth2-bearer"
+    )
+      return [token];
+    if (!/^\$(?:\w+|\{\w+\})$/.test(token)) return [token];
+    const value = expandShellVars(token, stringVars).trim();
+    return value.startsWith("-") ? shellTokens(value) : [token];
+  });
   let insecure = false;
   let credentials = false;
+  let oauthBearer = false;
   let hasUnresolvedHeaderVar = false;
   const checkHeaderVal = (/** @type {string} */ rawVal) => {
     const exp = expandShellVars(rawVal, stringVars);
@@ -359,20 +374,24 @@ export function inspectCurlArgs(cmd, tokens, stringVars, bearerHeaderVars) {
       !/^[A-Za-z0-9_-]+\s*:/i.test(exp.trim())
     );
   };
-  for (let i = 1; i < tokens.length; i += 1) {
-    const tok = tokens[i] ?? "";
-    if (/^(?:-u|--(?:user|oauth2-bearer|cookie)(?:=|$)|-b)/.test(tok))
-      credentials = true;
+  for (let i = 1; i < args.length; i += 1) {
+    const tok = args[i] ?? "";
+    if (tok === "--oauth2-bearer" || tok.startsWith("--oauth2-bearer=")) {
+      oauthBearer = true;
+      if (tok === "--oauth2-bearer") i += 1;
+      continue;
+    }
+    if (/^(?:-u|--(?:user|cookie)(?:=|$)|-b)/.test(tok)) credentials = true;
     if (tok === "--insecure" || /^-[fsSLgvqIikN]*k/.test(tok)) insecure = true;
     else if (tok === "-H" || tok === "--header") {
-      if (checkHeaderVal(tokens[i + 1] ?? "")) hasUnresolvedHeaderVar = true;
+      if (checkHeaderVal(args[i + 1] ?? "")) hasUnresolvedHeaderVar = true;
       i += 1;
     } else if (tok.startsWith("--header=")) {
       if (checkHeaderVal(tok.slice(9))) hasUnresolvedHeaderVar = true;
     } else if (tok.startsWith("-H") && tok.length > 2) {
       if (checkHeaderVal(tok.slice(2))) hasUnresolvedHeaderVar = true;
     } else if (tok === "--url") {
-      if (tokens[i + 1]) urls.push(tokens[i + 1] ?? "");
+      if (args[i + 1]) urls.push(args[i + 1] ?? "");
       i += 1;
     } else if (tok.startsWith("--url=")) urls.push(tok.slice(6));
     else if (curlValueFlags.has(tok)) i += 1;
@@ -385,12 +404,14 @@ export function inspectCurlArgs(cmd, tokens, stringVars, bearerHeaderVars) {
   }
   const expandedCmd = expandShellVars(cmd, stringVars);
   const sendsBearer =
+    oauthBearer ||
     hasUnresolvedHeaderVar ||
     /Authorization\s*:\s*Bearer\b/i.test(cmd) ||
     /Authorization\s*:\s*Bearer\b/i.test(expandedCmd) ||
     tokens.some((t) => extractVars(t).some((v) => bearerHeaderVars.has(v)));
   return {
     insecure,
+    args,
     urls,
     sendsBearer: sendsBearer || (insecure && credentials),
   };
