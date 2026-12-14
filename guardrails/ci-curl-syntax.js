@@ -121,21 +121,23 @@ export function originVars(url) {
   let origin = cleaned;
   if (/^https?:\/\//i.test(cleaned)) {
     const schemeEnd = cleaned.indexOf("://") + 3;
-    const slash = cleaned.indexOf("/", schemeEnd);
-    origin = slash === -1 ? cleaned : cleaned.slice(0, slash);
+    const rest = cleaned.slice(schemeEnd);
+    const sep = rest.search(/[/?#]/);
+    origin = sep === -1 ? cleaned : cleaned.slice(0, schemeEnd + sep);
   } else {
     let depth = 0;
     for (let i = 0; i < cleaned.length; i += 1) {
       const ch = cleaned[i];
       if (ch === "{") depth += 1;
       else if (ch === "}" && depth > 0) depth -= 1;
-      else if (ch === "/" && depth === 0) {
+      else if ((ch === "/" || ch === "?" || ch === "#") && depth === 0) {
         origin = cleaned.slice(0, i);
         break;
       }
     }
   }
-  return extractVars(origin);
+  const onlyVar = singleOperandVar(origin);
+  return onlyVar ? [onlyVar] : [];
 }
 
 /**

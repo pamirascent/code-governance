@@ -126,6 +126,29 @@ const curlValueFlags = new Set(
 );
 
 /** @param {string[]} tokens */
+function hasHardenedCurlFlags(tokens) {
+  const hasProto = (/** @type {string} */ flag) =>
+    tokens.some(
+      (t, i) =>
+        new RegExp(`^${flag}==https$`, "i").test(t) ||
+        (t === flag && /^=https$/i.test(tokens[i + 1] ?? "")),
+    );
+  const badRedir = tokens.some(
+    (t, i) =>
+      (t.startsWith("--proto-redir=") && !/^--proto-redir==https$/i.test(t)) ||
+      (t === "--proto-redir" && !/^=https$/i.test(tokens[i + 1] ?? "")),
+  );
+  return (
+    tokens.includes("--disable") &&
+    (tokens.includes("--globoff") ||
+      tokens.some((t) => /^-[a-zA-Z]*g[a-zA-Z]*$/.test(t))) &&
+    hasProto("--proto") &&
+    !badRedir &&
+    !tokens.includes("--location-trusted")
+  );
+}
+
+/** @param {string[]} tokens */
 function extractCurlUrls(tokens) {
   /** @type {string[]} */
   const urls = [];
@@ -298,12 +321,9 @@ export function ciCurlUnpinnedBearer(repo) {
     /** @param {boolean} keepWorkflowVars */
     const resetScope = (keepWorkflowVars) => {
       if (keepWorkflowVars) {
-        for (const v of [...validatedVars]) {
+        for (const v of [...validatedVars])
           if (!v.includes(".")) validatedVars.delete(v);
-        }
-      } else {
-        validatedVars.clear();
-      }
+      } else validatedVars.clear();
       bearerHeaderVars.clear();
       stringVars.clear();
       caseState = null;
@@ -315,19 +335,16 @@ export function ciCurlUnpinnedBearer(repo) {
       if (!trimmed || /^(?:#|\/\/)/.test(trimmed)) continue;
 
       if (
-        isYaml &&
-        (/^\s*jobs\s*:/.test(text) ||
-          /^\s{2}[A-Za-z0-9_-]+:\s*(?:#.*)?$/.test(text))
-      ) {
-        resetScope(false);
-      } else if (isYaml && /^\s*-\s+(?:name|uses|run)\s*:/.test(text)) {
-        resetScope(true);
-      } else if (
+        (isYaml &&
+          (/^\s*jobs\s*:/.test(text) ||
+            /^\s{2}[A-Za-z0-9_-]+:\s*(?:#.*)?$/.test(text))) ||
         /^(?:function\s+[A-Za-z_][A-Za-z0-9_]*|[A-Za-z_][A-Za-z0-9_]*\s*\(\s*\)\s*\{|def\s+[A-Za-z_]|stage\s*\()/.test(
           trimmed,
         )
       ) {
         resetScope(false);
+      } else if (isYaml && /^\s*-\s+(?:name|uses|run)\s*:/.test(text)) {
+        resetScope(true);
       }
 
       if (/^else\b/.test(trimmed) && ifStack.length > 0) {
@@ -448,10 +465,6 @@ export function ciCurlUnpinnedBearer(repo) {
               extractVars(t).some((v) => bearerHeaderVars.has(v)),
             );
           if (!sendsBearer) continue;
-          const hasDisable = tokens.includes("--disable");
-          const hasGloboff =
-            tokens.includes("--globoff") ||
-            tokens.some((t) => /^-[a-zA-Z]*g[a-zA-Z]*$/.test(t));
           const paramUrls = extractCurlUrls(tokens).filter(
             isParameterizedOrigin,
           );
@@ -467,14 +480,14 @@ export function ciCurlUnpinnedBearer(repo) {
               )
             );
           });
-          if (hasDisable && hasGloboff && allPinned) continue;
+          if (hasHardenedCurlFlags(tokens) && allPinned) continue;
           findings.push({
             rule: "ci-curl-unpinned-bearer",
             path,
             line,
             severity: "warning",
             message:
-              "curl sends Authorization: Bearer to a parameter-controlled URL without `--disable --globoff` and pinned HTTPS host boundary validation",
+              "curl sends Authorization: Bearer to a parameter-controlled URL without `--disable --globoff --proto '=https'` and pinned HTTPS host boundary validation",
             text: cmd.slice(0, 120),
           });
         }

@@ -5,21 +5,23 @@ const handlerContextPattern =
   /(?:handler|middleware|controller|server|subscrib|subscription|webhook|listener|router)/i;
 const replayNamePattern =
   /^(?:replay\w*|nonces?|idempoten\w*|dedup\w*|delivered\w*|sent)$/i;
-const evictionHelperPattern = /\b(?:evict|prune|trim|cap|bound|lru|cleanup)\b/i;
+const evictionHelperPattern =
+  /\b(?:evict|prune|trim|cap|bound|lru|cleanup)(?=[A-Z_]|[^a-z]|$)/i;
 const syncArrayMethods = new Set(
   "map forEach filter flatMap reduce reduceRight some every find findIndex sort".split(
     " ",
   ),
 );
+const K = ts.SyntaxKind;
 const comparisonOps = new Set([
-  ts.SyntaxKind.LessThanToken,
-  ts.SyntaxKind.LessThanEqualsToken,
-  ts.SyntaxKind.GreaterThanToken,
-  ts.SyntaxKind.GreaterThanEqualsToken,
-  ts.SyntaxKind.EqualsEqualsToken,
-  ts.SyntaxKind.EqualsEqualsEqualsToken,
-  ts.SyntaxKind.ExclamationEqualsToken,
-  ts.SyntaxKind.ExclamationEqualsEqualsToken,
+  K.LessThanToken,
+  K.LessThanEqualsToken,
+  K.GreaterThanToken,
+  K.GreaterThanEqualsToken,
+  K.EqualsEqualsToken,
+  K.EqualsEqualsEqualsToken,
+  K.ExclamationEqualsToken,
+  K.ExclamationEqualsEqualsToken,
 ]);
 
 /** @param {ts.Node} node */
@@ -90,10 +92,9 @@ function functionNameText(fn) {
   ) {
     return fn.name.text;
   }
-  if (ts.isVariableDeclaration(fn.parent) && ts.isIdentifier(fn.parent.name)) {
-    return fn.parent.name.text;
-  }
-  return "";
+  return ts.isVariableDeclaration(fn.parent) && ts.isIdentifier(fn.parent.name)
+    ? fn.parent.name.text
+    : "";
 }
 
 /** @param {ts.Node} fn @param {ts.Node} outerFn */
@@ -112,10 +113,8 @@ function isAsyncOrReturnedNestedFn(fn, outerFn) {
 }
 /** @param {ts.Node} node @param {ts.Node} maybeAncestor */
 function isDescendant(node, maybeAncestor) {
-  let current = node.parent;
-  while (current) {
-    if (current === maybeAncestor) return true;
-    current = current.parent;
+  for (let cur = node.parent; cur; cur = cur.parent) {
+    if (cur === maybeAncestor) return true;
   }
   return false;
 }
@@ -153,29 +152,23 @@ export function unboundedMapSetLocations(source, path) {
   /** @type {ts.ClassLikeDeclaration[]} */
   const classStack = [];
 
-  /**
-   * @param {ts.ClassLikeDeclaration} classNode
-   * @param {string} name
-   * @param {ts.Node} declNode
-   */
-  function addPropCandidate(classNode, name, declNode) {
+  /** @param {Pick<Candidate, "kind" | "scopeNode" | "declaringFn" | "name" | "isPersistent" | "isHandlerNamed">} info @param {ts.Node} declNode */
+  function pushCandidate(info, declNode) {
     if (
+      info.kind === "prop" &&
       candidates.some(
         (c) =>
-          c.kind === "prop" && c.scopeNode === classNode && c.name === name,
+          c.kind === "prop" &&
+          c.scopeNode === info.scopeNode &&
+          c.name === info.name,
       )
     ) {
       return;
     }
     candidates.push({
-      kind: "prop",
-      scopeNode: classNode,
-      declaringFn: undefined,
-      name,
+      ...info,
       line:
         file.getLineAndCharacterOfPosition(declNode.getStart(file)).line + 1,
-      isPersistent: true,
-      isHandlerNamed: true,
       mutated: false,
       mutatedInNestedFn: false,
       hasEviction: false,
@@ -190,23 +183,37 @@ export function unboundedMapSetLocations(source, path) {
     const pushedClass = ts.isClassLike(node);
     if (pushedFn) fnStack.push(node);
     if (pushedClass) classStack.push(node);
+    const classNode = classStack.at(-1);
 
+    const addProp = (/** @type {string} */ name) => {
+      if (classNode) {
+        pushCandidate(
+          {
+            kind: "prop",
+            scopeNode: classNode,
+            declaringFn: undefined,
+            name,
+            isPersistent: true,
+            isHandlerNamed: true,
+          },
+          node,
+        );
+      }
+    };
     if (
       ts.isPropertyDeclaration(node) &&
       ts.isIdentifier(node.name) &&
       isMapOrSetNew(node.initializer)
     ) {
-      const classNode = classStack.at(-1);
-      if (classNode) addPropCandidate(classNode, node.name.text, node);
+      addProp(node.name.text);
     } else if (
       ts.isBinaryExpression(node) &&
-      node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+      node.operatorToken.kind === K.EqualsToken &&
       ts.isPropertyAccessExpression(node.left) &&
-      node.left.expression.kind === ts.SyntaxKind.ThisKeyword &&
+      node.left.expression.kind === K.ThisKeyword &&
       isMapOrSetNew(node.right)
     ) {
-      const classNode = classStack.at(-1);
-      if (classNode) addPropCandidate(classNode, node.left.name.text, node);
+      addProp(node.left.name.text);
     } else if (
       ts.isVariableDeclaration(node) &&
       ts.isIdentifier(node.name) &&
@@ -215,24 +222,20 @@ export function unboundedMapSetLocations(source, path) {
       const declaringFn = fnStack.at(-1);
       const isPersistent = declaringFn === undefined;
       const fnName = declaringFn ? functionNameText(declaringFn) : "";
-      const isHandlerNamed =
-        replayNamePattern.test(node.name.text) ||
-        handlerContextPattern.test(fnName) ||
-        handlerContextPattern.test(path);
-      candidates.push({
-        kind: "var",
-        scopeNode: isPersistent ? file : enclosingBlockScope(node),
-        declaringFn,
-        name: node.name.text,
-        line: file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1,
-        isPersistent,
-        isHandlerNamed,
-        mutated: false,
-        mutatedInNestedFn: false,
-        hasEviction: false,
-        mutationCalls: [],
-        guardedCalls: new Set(),
-      });
+      pushCandidate(
+        {
+          kind: "var",
+          scopeNode: isPersistent ? file : enclosingBlockScope(node),
+          declaringFn,
+          name: node.name.text,
+          isPersistent,
+          isHandlerNamed:
+            replayNamePattern.test(node.name.text) ||
+            handlerContextPattern.test(fnName) ||
+            handlerContextPattern.test(path),
+        },
+        node,
+      );
     }
 
     ts.forEachChild(node, collectCandidates);
@@ -242,25 +245,13 @@ export function unboundedMapSetLocations(source, path) {
   collectCandidates(file);
   if (candidates.length === 0) return [];
 
-  /** @param {ts.Node} node @param {string} name */
-  function findVarCandidate(node, name) {
+  /** @param {ts.Node} node @param {"var" | "prop"} kind @param {string} name */
+  function findCandidate(node, kind, name) {
     /** @type {Candidate | undefined} */
     let best;
     for (const c of candidates) {
-      if (c.kind !== "var" || c.name !== name) continue;
+      if (c.kind !== kind || c.name !== name) continue;
       if (c.scopeNode !== file && !isDescendant(node, c.scopeNode)) continue;
-      if (!best || isDescendant(c.scopeNode, best.scopeNode)) best = c;
-    }
-    return best;
-  }
-
-  /** @param {ts.Node} node @param {string} name */
-  function findPropCandidate(node, name) {
-    /** @type {Candidate | undefined} */
-    let best;
-    for (const c of candidates) {
-      if (c.kind !== "prop" || c.name !== name) continue;
-      if (!isDescendant(node, c.scopeNode)) continue;
       if (!best || isDescendant(c.scopeNode, best.scopeNode)) best = c;
     }
     return best;
@@ -279,7 +270,7 @@ export function unboundedMapSetLocations(source, path) {
       ts.isPropertyAccessExpression(node) &&
       node.expression.kind === ts.SyntaxKind.ThisKeyword
     ) {
-      candidate = findPropCandidate(node, node.name.text);
+      candidate = findCandidate(node, "prop", node.name.text);
       accessExpr = node;
     } else if (ts.isIdentifier(node)) {
       const parent = node.parent;
@@ -291,7 +282,7 @@ export function unboundedMapSetLocations(source, path) {
           ts.isPropertyDeclaration(parent)) &&
         parent.name === node;
       if (!isPropertyKey && !isDeclName) {
-        candidate = findVarCandidate(node, node.text);
+        candidate = findCandidate(node, "var", node.text);
         accessExpr = node;
       }
     }
@@ -346,98 +337,118 @@ export function unboundedMapSetLocations(source, path) {
     if (pushedFn) fnStack.pop();
   }
 
-  /** @param {ts.Node} stmt */
-  function branchRejectsOrEvicts(stmt) {
-    let found = false;
+  /** @param {ts.Node} root @param {(n: ts.Node) => void} fn */
+  function walkSameFn(root, fn) {
     /** @param {ts.Node} n */
     const walk = (n) => {
-      if (found) return;
-      if (n !== stmt && isFunctionLike(n)) return;
-      if (
-        ts.isReturnStatement(n) ||
-        ts.isThrowStatement(n) ||
-        ts.isContinueStatement(n) ||
-        ts.isBreakStatement(n)
-      ) {
-        found = true;
-        return;
-      }
-      if (ts.isCallExpression(n)) {
-        if (
-          ts.isPropertyAccessExpression(n.expression) &&
-          (n.expression.name.text === "delete" ||
-            n.expression.name.text === "clear")
-        ) {
-          found = true;
-          return;
-        }
-        if (evictionHelperPattern.test(n.expression.getText(file))) {
-          found = true;
-          return;
-        }
-      }
+      if (n !== root && isFunctionLike(n)) return;
+      fn(n);
       ts.forEachChild(n, walk);
     };
-    walk(stmt);
-    return found;
+    walk(root);
   }
 
-  /** @param {ts.BinaryExpression} bin @param {ts.PropertyAccessExpression} sizeAccess */
-  function isUpperBoundSizeComparison(bin, sizeAccess) {
-    const kind = bin.operatorToken.kind;
-    if (bin.left === sizeAccess || isDescendant(sizeAccess, bin.left)) {
-      return (
-        kind === ts.SyntaxKind.LessThanToken ||
-        kind === ts.SyntaxKind.LessThanEqualsToken
-      );
-    }
+  /** @param {ts.Expression | undefined} expr @param {Candidate} cand */
+  function referencesCandidate(expr, cand) {
+    const inner = unwrapExpr(expr);
+    if (!inner) return false;
+    return cand.kind === "prop"
+      ? ts.isPropertyAccessExpression(inner) &&
+          inner.expression.kind === K.ThisKeyword &&
+          inner.name.text === cand.name
+      : ts.isIdentifier(inner) && inner.text === cand.name;
+  }
+
+  /** @param {ts.CallExpression} call @param {Candidate} cand @param {string} methods */
+  function isCandidateCall(call, cand, methods) {
     return (
-      kind === ts.SyntaxKind.GreaterThanToken ||
-      kind === ts.SyntaxKind.GreaterThanEqualsToken
+      ts.isPropertyAccessExpression(call.expression) &&
+      methods.includes(call.expression.name.text) &&
+      referencesCandidate(call.expression.expression, cand)
     );
+  }
+
+  /** @param {ts.Node} stmt @param {Candidate} cand */
+  function branchRejectsOrEvicts(stmt, cand) {
+    let firstMutPos = Infinity;
+    walkSameFn(stmt, (n) => {
+      if (ts.isCallExpression(n) && isCandidateCall(n, cand, "set add")) {
+        firstMutPos = Math.min(firstMutPos, n.getStart(file));
+      }
+    });
+    for (const s of ts.isBlock(stmt) ? stmt.statements : [stmt]) {
+      if (s.getStart(file) >= firstMutPos) break;
+      if (
+        ts.isReturnStatement(s) ||
+        ts.isThrowStatement(s) ||
+        ts.isContinueStatement(s) ||
+        ts.isBreakStatement(s)
+      ) {
+        return true;
+      }
+    }
+    let foundEviction = false;
+    walkSameFn(stmt, (n) => {
+      if (
+        foundEviction ||
+        n.getStart(file) >= firstMutPos ||
+        !ts.isCallExpression(n)
+      ) {
+        return;
+      }
+      if (
+        isCandidateCall(n, cand, "delete clear") ||
+        (evictionHelperPattern.test(n.expression.getText(file)) &&
+          n.arguments.some((arg) => referencesCandidate(arg, cand)))
+      ) {
+        foundEviction = true;
+      }
+    });
+    return foundEviction;
   }
 
   /** @param {ts.Node} branch @param {Candidate} candidate */
   function markGuardedMutations(branch, candidate) {
-    /** @param {ts.Node} n */
-    const walk = (n) => {
-      if (n !== branch && isFunctionLike(n)) return;
-      if (
-        ts.isCallExpression(n) &&
-        ts.isPropertyAccessExpression(n.expression)
-      ) {
-        const method = n.expression.name.text;
-        if (method === "set" || method === "add") {
-          candidate.guardedCalls.add(n);
-        }
+    walkSameFn(branch, (n) => {
+      if (ts.isCallExpression(n) && isCandidateCall(n, candidate, "set add")) {
+        candidate.guardedCalls.add(n);
       }
-      ts.forEachChild(n, walk);
-    };
-    walk(branch);
+    });
   }
 
-  /**
-   * @param {ts.BinaryExpression} bin
-   * @param {ts.PropertyAccessExpression} sizeAccess
-   * @param {Candidate} candidate
-   */
+  /** @param {ts.BinaryExpression} bin @param {ts.PropertyAccessExpression} sizeAccess @param {Candidate} candidate */
   function applySizeGuard(bin, sizeAccess, candidate) {
     /** @type {ts.Node} */
     let current = bin;
+    let negated = false;
+    const k = bin.operatorToken.kind;
+    const upperBound =
+      bin.left === sizeAccess || isDescendant(sizeAccess, bin.left)
+        ? k === K.LessThanToken || k === K.LessThanEqualsToken
+        : k === K.GreaterThanToken || k === K.GreaterThanEqualsToken;
+    const isRoom = () => negated !== upperBound;
     while (current.parent) {
       const p = current.parent;
+      const isBoolBin =
+        ts.isBinaryExpression(p) &&
+        (p.operatorToken.kind === K.AmpersandAmpersandToken ||
+          p.operatorToken.kind === K.BarBarToken);
       if (
         ts.isParenthesizedExpression(p) ||
         ts.isPrefixUnaryExpression(p) ||
-        (ts.isBinaryExpression(p) &&
-          (p.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken ||
-            p.operatorToken.kind === ts.SyntaxKind.BarBarToken))
+        isBoolBin
       ) {
         if (
-          ts.isBinaryExpression(p) &&
-          p.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken &&
+          ts.isPrefixUnaryExpression(p) &&
+          p.operator === K.ExclamationToken
+        ) {
+          negated = !negated;
+        }
+        if (
+          isBoolBin &&
+          p.operatorToken.kind === K.AmpersandAmpersandToken &&
           p.left === current &&
-          isUpperBoundSizeComparison(bin, sizeAccess)
+          isRoom()
         ) {
           markGuardedMutations(p.right, candidate);
         }
@@ -445,22 +456,25 @@ export function unboundedMapSetLocations(source, path) {
         continue;
       }
       if (ts.isIfStatement(p) && p.expression === current) {
-        if (
-          branchRejectsOrEvicts(p.thenStatement) ||
-          (p.elseStatement && branchRejectsOrEvicts(p.elseStatement))
-        ) {
-          candidate.hasEviction = true;
-        } else if (isUpperBoundSizeComparison(bin, sizeAccess)) {
+        if (!isRoom()) {
+          if (branchRejectsOrEvicts(p.thenStatement, candidate))
+            candidate.hasEviction = true;
+          else if (p.elseStatement)
+            markGuardedMutations(p.elseStatement, candidate);
+        } else {
           markGuardedMutations(p.thenStatement, candidate);
+          if (
+            p.elseStatement &&
+            branchRejectsOrEvicts(p.elseStatement, candidate)
+          ) {
+            candidate.hasEviction = true;
+          }
         }
       } else if (ts.isWhileStatement(p) && p.expression === current) {
-        if (branchRejectsOrEvicts(p.statement)) {
+        if (branchRejectsOrEvicts(p.statement, candidate))
           candidate.hasEviction = true;
-        }
       } else if (ts.isConditionalExpression(p) && p.condition === current) {
-        if (isUpperBoundSizeComparison(bin, sizeAccess)) {
-          markGuardedMutations(p.whenTrue, candidate);
-        }
+        markGuardedMutations(isRoom() ? p.whenTrue : p.whenFalse, candidate);
       }
       break;
     }

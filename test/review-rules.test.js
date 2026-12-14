@@ -179,6 +179,12 @@ describe("28 Nov 2026 review rules", () => {
             "export class CtorHandler {\n  seen: Set<string>;\n  constructor() {\n    this.seen = new Set();\n  }\n  handle(id: string) {\n    this.seen.add(id);\n  }\n}\n",
           "src/warn-only-size.ts":
             'const seen = new Set<string>();\nexport function handle(id: string) {\n  if (seen.size >= 100) console.warn("full");\n  seen.add(id);\n}\n',
+          "src/unrelated-cleanup.ts":
+            "const seen = new Set<string>();\nexport function handle(id: string) {\n  if (seen.size >= 100) cleanupMetrics();\n  seen.add(id);\n}\n",
+          "src/mutate-before-return.ts":
+            "const seen = new Set<string>();\nexport function handle(id: string) {\n  if (seen.size >= 100) {\n    seen.add(id);\n    return;\n  }\n  seen.add(id);\n}\n",
+          "src/bounded-cleanup-candidate.ts":
+            "const seen = new Set<string>();\nexport function handle(id: string) {\n  if (seen.size >= 100) cleanupCache(seen);\n  seen.add(id);\n}\n",
           "src/bounded-reject.ts":
             "const seen = new Set<string>();\nexport function handle(id: string) {\n  if (seen.size >= 100) return;\n  seen.add(id);\n}\n",
           "src/bounded-throw.ts":
@@ -201,8 +207,10 @@ describe("28 Nov 2026 review rules", () => {
       ).sort(),
       [
         "src/ctor-cache.ts:4",
+        "src/mutate-before-return.ts:1",
         "src/replay-service.ts:2",
         "src/subscription.ts:2",
+        "src/unrelated-cleanup.ts:1",
         "src/warn-only-size.ts:1",
         "src/webhook.ts:1",
       ],
