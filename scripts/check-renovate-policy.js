@@ -143,13 +143,24 @@ for (const [manager, datasource, name] of [
 // Exercise rule order with the pinned engine. Security alerts are marked by Renovate
 // before the final update-type pass. A global vulnerabilityAlerts.automerge would
 // force that value even for unprotected consumers and governance itself.
-for (const repository of [
+const protectedRepos = new Set([
+  "buildproveship/buildproveship",
   "buildproveship/frontend-ui",
+  "buildproveship/test-management",
+  "buildproveship/test-data-management",
+  "buildproveship/universal-api-framework",
+  "buildproveship/universal-playwright-framework",
+  "buildproveship/buildproveship-product-tests",
+  "buildproveship/continuous-deployment",
+  "buildproveship/universal-appium-framework",
+]);
+for (const repository of [
+  ...protectedRepos,
   "buildproveship/package-publisher",
   "pamirascent/code-governance",
   "unknown/consumer",
 ]) {
-  const audited = repository === "buildproveship/frontend-ui";
+  const audited = protectedRepos.has(repository);
   for (const updateType of [
     "minor",
     "patch",

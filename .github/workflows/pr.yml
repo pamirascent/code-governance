@@ -31,6 +31,9 @@ jobs:
         run: |
           set -euo pipefail
           changed=$(git diff --name-only "origin/${BASE_REF}...HEAD")
+          if grep -qE '^(default\.json|renovate\.json|scripts/check-renovate-policy\.js|\.github/workflows/pr\.yml|package\.json)$' <<<"$changed"; then
+            echo "renovate=true" >> "$GITHUB_OUTPUT"
+          fi
           if [[ -n "$changed" ]] && ! grep -qvE '(^|/)(README|CHANGELOG|LICENSE)(\.md)?$|\.md$|^docs/' <<<"$changed"; then
             echo "docs_only=true" >> "$GITHUB_OUTPUT"
             echo "Docs-only PR: running secret scan, format check, and static guardrails only."
@@ -74,3 +77,6 @@ jobs:
             pnpm run release:check
           fi
           pnpm run check
+      - name: Validate the preset with the pinned Renovate engine
+        if: steps.scope.outputs.renovate == 'true'
+        run: pnpm run renovate:check
