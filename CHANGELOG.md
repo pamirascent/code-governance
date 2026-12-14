@@ -1,5 +1,10 @@
 # Changelog
 
+## 14.36.0 (2026-12-15)
+
+- RRDPLAT-608 (#274) adds BPS-LESSON-004 through BPS-LESSON-010 (AR-001 through AR-007) and updates the canonical `skills/` guidance. Five new rules warn by default — `ci-curl-unpinned-bearer`, `unbounded-replay-cache`, `non-atomic-config-write`, `e2e-test-classification` and `component-test-realtime-wait`.
+- RRDPLAT-612 (#275) adds BPS-LESSON-011 through BPS-LESSON-017 (AR-014 through AR-020), hardens the `ci-curl` parser and adds four Wave 2 rules that warn by default — `then-two-arg-mount-handler`, `catch-all-client-error-status`, `non-canonical-digest-stringify` and `sync-revoke-object-url`. The new `evolve:harvest` command (`guardrails/evolve-cli.js`) supports a read-only autonomous evolution workflow that proposes changes for human review.
+
 ## 14.35.0 (2026-12-13)
 
 - BPSCQ-17 and RRDPLAT-525 add verified review suggestions and three SCM adapters. BPSCQ-21 adds five language profiles and rejects mixed Semgrep bundles. BPSCQ-13 and BPSCQ-16 add scoped, advisory symbol comparison.
@@ -32,7 +37,7 @@
 
 - RRDPLAT-567 standardizes cloud-native, zero-Mac-dependency developer and cloud-agent environments:
   - Updates `package.json` (`publishConfig.access: "public"`, removing the hardcoded GitHub Packages `registry` override) and `.github/workflows/release.yml` to dual-publish to GitHub Packages and—once `vars.ENABLE_NPMJS_PUBLISH == 'true'` is set after one-time `npmjs.org` Trusted Publisher linking—public `registry.npmjs.org` via npm OIDC (`id-token: write`, `--provenance`) with zero long-lived `NPM_TOKEN`.
-  - Adds `templates/devcontainer-node.json`, `templates/devcontainer-terraform.json` (exported via `package.json`), `.devcontainer/devcontainer.json`, and `docs/cloud-agent-environments.md`, and removes hardcoded `/Volumes/A010` paths from `CLAUDE.md`, `AGENTS.md`, `templates/AGENTS.md`, `docs/working-without-claude.md`, and `skills/buildproveship-rules/references/owner-rules.md`. Guards: `test/release-npmjs-oidc.test.js`, `test/devcontainer-templates.test.js`.
+  - Adds `templates/devcontainer-node.json`, `templates/devcontainer-terraform.json` (exported via `package.json`), `.devcontainer/devcontainer.json`, and `docs/cloud-agent-environments.md`, and removes hardcoded local volume paths from `CLAUDE.md`, `AGENTS.md`, `templates/AGENTS.md`, `docs/working-without-claude.md`, and `skills/buildproveship-rules/references/owner-rules.md`. Guards: `test/release-npmjs-oidc.test.js`, `test/devcontainer-templates.test.js`.
 
 ## 14.30.0 (2026-12-12)
 
@@ -75,7 +80,7 @@
 
 ## 14.24.0 (2026-12-12)
 
-- RRDPLAT-509 updates shared agent templates, rules, skills (`buildproveship-code-quality`, `buildproveship-rules`), rollout check commands (`scripts/rollout-repos.json`), `docs/working-without-claude.md`, and `README.md` to reflect completed `pnpm` (`pnpm@12.28.0`) migration, shared `/Volumes/A010/caches/pnpm-store` usage, APFS CoW warm worktrees, and explicit `pnpm run prepare` (`ignore-scripts=true`).
+- RRDPLAT-509 updates shared agent templates, rules, skills (`buildproveship-code-quality`, `buildproveship-rules`), rollout check commands (`scripts/rollout-repos.json`), `docs/working-without-claude.md`, and `README.md` to reflect completed `pnpm` (`pnpm@12.28.0`) migration, shared pnpm store usage, APFS CoW warm worktrees, and explicit `pnpm run prepare` (`ignore-scripts=true`).
 
 ## 14.23.0 (2026-12-11)
 
@@ -387,7 +392,7 @@ guardrails rule.
 - `rollout` opens its pull requests from `feature/RRDPLAT-105-…` and `feature/RRDPLAT-103-…`.
 - Skill rule 7 and the AGENTS template: Jira branch names, merge through the merge queue with no bypass, and a new check
   fixes every existing violation in the same PR.
-- Removed two empty files committed by accident under `"/Users/mishrarahul/.nvm"`.
+- Removed two empty files committed by accident in a local nvm directory.
 
 ## 13.2.0 (2026-11-30)
 
