@@ -43,6 +43,7 @@ const jscpdFormats = "javascript,typescript,jsx,tsx,python";
  * @property {{ maxLines?: number; reason?: string; generated?: { path: string; reason: string }[] }} [fileLength]
  * @property {{ include?: string[] }} [skills]
  * @property {{ maxOldSpaceSizeMb?: number; reason?: string }} [memoryBudget]
+ * @property {string[]} [enforce]
  */
 
 /**
@@ -163,7 +164,9 @@ export function applyAllowlist(findings, allow) {
 export function baseline(findings) {
   /** @type {Map<string, AllowEntry>} */
   const entries = new Map();
-  for (const f of findings.filter((x) => x.rule !== "skill-drift")) {
+  for (const f of findings.filter(
+    (x) => x.rule !== "skill-drift" && x.severity !== "warning",
+  )) {
     const key = `${f.rule}\0${f.path}`;
     const entry = entries.get(key) ?? {
       rule: f.rule,
@@ -286,12 +289,20 @@ export function runJscpd(root, config, options = {}) {
  */
 export async function findAll(root, config = loadConfig(root)) {
   const repo = repoFiles(root);
-  return [
+  const raw = [
     ...[...rules, ...legacyRules, ...reviewRules].flatMap((rule) =>
       rule(repo, config),
     ),
     ...(await skillDrift(repo, config)),
   ];
+  const enforced = config.enforce?.length ? new Set(config.enforce) : null;
+  if (!enforced) return raw;
+  return raw.map((f) => {
+    if (f.severity !== "warning" || !enforced.has(f.rule)) return f;
+    const promoted = { ...f };
+    delete promoted.severity;
+    return promoted;
+  });
 }
 
 /**

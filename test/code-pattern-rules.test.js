@@ -4,7 +4,7 @@
 // Scope: CI curl Authorization: Bearer pinning and hardening checks against throwaway git repos.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { findAll, loadConfig } from "../guardrails/index.js";
+import { check, findAll, loadConfig } from "../guardrails/index.js";
 import { repo } from "./guardrails-repo.js";
 
 /** @param {Record<string, string>} files */
@@ -18,6 +18,11 @@ async function hits(files) {
 /** @param {string} varName */
 function bearerCurlLine(varName) {
   return `curl --disable --globoff --proto "=https" -fsS -H "Authorization: Bearer $TOKEN" "$${varName}"`;
+}
+
+/** @param {string} varName @param {string} [host] */
+function pinnedCheckExpr(varName, host = "uploads\\.buildproveship\\.example") {
+  return `[[ "$${varName}" =~ ^https://${host}(/|$) ]]`;
 }
 
 describe("ci-curl-unpinned-bearer (RRDPLAT-608)", () => {
@@ -111,6 +116,37 @@ describe("ci-curl-unpinned-bearer (RRDPLAT-608)", () => {
           "#!/usr/bin/env bash",
           'curl --disable --globoff --header="Authorization: Bearer $TOKEN" "$UPLOAD_URL"',
         ].join("\n"),
+        "scripts/split-bearer-header.sh": [
+          "#!/usr/bin/env bash",
+          'HEADER_NAME="Authorization:"',
+          'HEADER_SCHEME="Bearer"',
+          'HEADER="$HEADER_NAME $HEADER_SCHEME $TOKEN"',
+          'curl --disable --globoff -H "$HEADER" "$UPLOAD_URL"',
+        ].join("\n"),
+        "scripts/or-branch-bypass.sh": [
+          "#!/usr/bin/env bash",
+          `${pinnedCheckExpr("UPLOAD_URL")} || ${pinnedCheckExpr("OTHER_URL")} || exit 1`,
+          bearerCurlLine("UPLOAD_URL"),
+        ].join("\n"),
+        "scripts/non-exiting-else.sh": [
+          "#!/usr/bin/env bash",
+          `if ${pinnedCheckExpr("UPLOAD_URL")}; then :; else echo bad; fi`,
+          bearerCurlLine("UPLOAD_URL"),
+        ].join("\n"),
+        "scripts/non-exiting-multiline-else.sh": [
+          "#!/usr/bin/env bash",
+          `if ${pinnedCheckExpr("UPLOAD_URL")}; then`,
+          "  :",
+          "else",
+          "  echo error bad url",
+          "fi",
+          bearerCurlLine("UPLOAD_URL"),
+        ].join("\n"),
+        "scripts/unscoped-regex-alt.sh": [
+          "#!/usr/bin/env bash",
+          '[[ "$UPLOAD_URL" =~ ^https://uploads\\.buildproveship\\.example/|https://evil\\.example ]] || exit 1',
+          bearerCurlLine("UPLOAD_URL"),
+        ].join("\n"),
       }),
       [
         "ci-curl-unpinned-bearer .github/workflows/upload.yml:7",
@@ -120,13 +156,18 @@ describe("ci-curl-unpinned-bearer (RRDPLAT-608)", () => {
         "ci-curl-unpinned-bearer scripts/marker-assignment.sh:4",
         "ci-curl-unpinned-bearer scripts/missing-boundary.sh:3",
         "ci-curl-unpinned-bearer scripts/missing-flags.sh:6",
+        "ci-curl-unpinned-bearer scripts/non-exiting-else.sh:3",
+        "ci-curl-unpinned-bearer scripts/non-exiting-multiline-else.sh:7",
+        "ci-curl-unpinned-bearer scripts/or-branch-bypass.sh:3",
         "ci-curl-unpinned-bearer scripts/param-transform.sh:4",
         "ci-curl-unpinned-bearer scripts/prefix-wildcard-case.sh:6",
         "ci-curl-unpinned-bearer scripts/reassigned-url.sh:4",
         "ci-curl-unpinned-bearer scripts/scheme-only-regex.sh:3",
+        "ci-curl-unpinned-bearer scripts/split-bearer-header.sh:5",
         "ci-curl-unpinned-bearer scripts/unpinned.sh:2",
         "ci-curl-unpinned-bearer scripts/unrelated-case.sh:6",
         "ci-curl-unpinned-bearer scripts/unrelated-clause.sh:3",
+        "ci-curl-unpinned-bearer scripts/unscoped-regex-alt.sh:3",
       ],
     );
   });
@@ -156,9 +197,23 @@ describe("ci-curl-unpinned-bearer (RRDPLAT-608)", () => {
         ].join("\n"),
         "scripts/derived-target.sh": [
           "#!/usr/bin/env bash",
-          '[[ "$BPS_UPLOAD_URL" =~ ^https://uploads\\.buildproveship\\.example(/|$) ]] || exit 1',
+          `${pinnedCheckExpr("BPS_UPLOAD_URL")} || exit 1`,
           'TARGET_URL="${BPS_UPLOAD_URL}/api/results"',
-          'curl --disable --globoff --proto "=https" -fsS -H "Authorization: Bearer $TOKEN" "$TARGET_URL"',
+          bearerCurlLine("TARGET_URL"),
+        ].join("\n"),
+        "scripts/or-same-var.sh": [
+          "#!/usr/bin/env bash",
+          `${pinnedCheckExpr("UPLOAD_URL", "a\\.buildproveship\\.example")} || ${pinnedCheckExpr("UPLOAD_URL", "b\\.buildproveship\\.example")} || exit 1`,
+          bearerCurlLine("UPLOAD_URL"),
+        ].join("\n"),
+        "scripts/exiting-else.sh": [
+          "#!/usr/bin/env bash",
+          `if ${pinnedCheckExpr("UPLOAD_URL")}; then`,
+          "  :",
+          "else",
+          "  exit 1",
+          "fi",
+          bearerCurlLine("UPLOAD_URL"),
         ].join("\n"),
         "scripts/literal-host.sh":
           'curl -fsS -H "Authorization: Bearer $TOKEN" "https://api.github.com/repos/$OWNER/$REPO"\n',
@@ -182,5 +237,30 @@ describe("ci-curl-unpinned-bearer (RRDPLAT-608)", () => {
       }),
     });
     assert.equal(loadConfig(root).allow?.length, 1);
+  });
+
+  test("ci-curl-unpinned-bearer defaults to warning severity and can be promoted via enforce", async () => {
+    const script = [
+      "#!/usr/bin/env bash",
+      'curl -fsS -H "Authorization: Bearer $TOKEN" "$UPLOAD_URL"',
+    ].join("\n");
+    const warnRoot = await repo({ "scripts/upload.sh": script });
+    const warnFinding = (await findAll(warnRoot)).find(
+      (f) => f.rule === "ci-curl-unpinned-bearer",
+    );
+    assert.equal(warnFinding?.severity, "warning");
+    assert.equal(await check(warnRoot, { staticOnly: true }), 0);
+
+    const errRoot = await repo({
+      "buildproveship-guardrails.json": JSON.stringify({
+        enforce: ["ci-curl-unpinned-bearer"],
+      }),
+      "scripts/upload.sh": script,
+    });
+    const errFinding = (await findAll(errRoot)).find(
+      (f) => f.rule === "ci-curl-unpinned-bearer",
+    );
+    assert.equal(errFinding?.severity, undefined);
+    assert.equal(await check(errRoot, { staticOnly: true }), 1);
   });
 });

@@ -144,6 +144,15 @@ export function nonAtomicConfigWriteLocations(source, path) {
 
   /** @param {ts.Node} node */
   function inspectSwapLoops(node) {
+    /** @param {ts.Expression | undefined} arg @param {string} targetText */
+    const matchesSwapTarget = (arg, targetText) => {
+      const inner = unwrapExpr(arg);
+      return (
+        inner !== undefined &&
+        inner.getText(file).replace(/\s+/g, "") === targetText
+      );
+    };
+
     if (ts.isTryStatement(node)) {
       /** @param {ts.Node} sub */
       const walkTry = (sub) => {
@@ -152,18 +161,81 @@ export function nonAtomicConfigWriteLocations(source, path) {
           ts.isForInStatement(sub) ||
           ts.isForStatement(sub)
         ) {
-          /** @type {string[]} */
-          const loopVars = [];
+          /** @type {Set<string>} */
+          const targetExprs = new Set();
           if (
             (ts.isForOfStatement(sub) || ts.isForInStatement(sub)) &&
             ts.isVariableDeclarationList(sub.initializer)
           ) {
             const decl = sub.initializer.declarations[0];
             if (decl && ts.isIdentifier(decl.name)) {
-              loopVars.push(decl.name.text);
+              targetExprs.add(decl.name.text);
+            }
+          } else if (ts.isForStatement(sub)) {
+            /** @type {Set<string>} */
+            const indexVars = new Set();
+            if (
+              sub.initializer &&
+              ts.isVariableDeclarationList(sub.initializer)
+            ) {
+              for (const decl of sub.initializer.declarations) {
+                if (ts.isIdentifier(decl.name)) indexVars.add(decl.name.text);
+              }
+            }
+            if (indexVars.size > 0) {
+              /** @param {ts.Node} bodyNode */
+              const collectIndexedTargets = (bodyNode) => {
+                if (isFunctionLike(bodyNode)) return;
+                if (
+                  ts.isVariableDeclaration(bodyNode) &&
+                  ts.isIdentifier(bodyNode.name) &&
+                  bodyNode.initializer
+                ) {
+                  const init = unwrapExpr(bodyNode.initializer);
+                  if (init) {
+                    const nonNullInit = ts.isNonNullExpression(init)
+                      ? unwrapExpr(init.expression)
+                      : init;
+                    if (
+                      nonNullInit &&
+                      ts.isElementAccessExpression(nonNullInit)
+                    ) {
+                      const arg = unwrapExpr(nonNullInit.argumentExpression);
+                      if (
+                        arg &&
+                        ts.isIdentifier(arg) &&
+                        indexVars.has(arg.text)
+                      ) {
+                        targetExprs.add(bodyNode.name.text);
+                      }
+                    } else if (
+                      nonNullInit &&
+                      ts.isCallExpression(nonNullInit) &&
+                      ts.isPropertyAccessExpression(nonNullInit.expression) &&
+                      nonNullInit.expression.name.text === "at"
+                    ) {
+                      const arg = unwrapExpr(nonNullInit.arguments[0]);
+                      if (
+                        arg &&
+                        ts.isIdentifier(arg) &&
+                        indexVars.has(arg.text)
+                      ) {
+                        targetExprs.add(bodyNode.name.text);
+                      }
+                    }
+                  }
+                } else if (ts.isElementAccessExpression(bodyNode)) {
+                  const arg = unwrapExpr(bodyNode.argumentExpression);
+                  if (arg && ts.isIdentifier(arg) && indexVars.has(arg.text)) {
+                    targetExprs.add(bodyNode.getText(file).replace(/\s+/g, ""));
+                  }
+                }
+                ts.forEachChild(bodyNode, collectIndexedTargets);
+              };
+              collectIndexedTargets(sub.statement);
             }
           }
-          if (loopVars.length > 0) {
+          if (targetExprs.size > 0) {
             /** @type {ts.CallExpression[]} */
             const renames = [];
             /** @type {ts.CallExpression[]} */
@@ -183,18 +255,12 @@ export function nonAtomicConfigWriteLocations(source, path) {
               ts.forEachChild(n, collect);
             };
             collect(sub.statement);
-            for (const loopVar of loopVars) {
-              const backupMove = renames.find(
-                (c) =>
-                  c.arguments[0] &&
-                  ts.isIdentifier(c.arguments[0]) &&
-                  c.arguments[0].text === loopVar,
+            for (const targetText of targetExprs) {
+              const backupMove = renames.find((c) =>
+                matchesSwapTarget(c.arguments[0], targetText),
               );
-              const stagedMove = renames.find(
-                (c) =>
-                  c.arguments[1] &&
-                  ts.isIdentifier(c.arguments[1]) &&
-                  c.arguments[1].text === loopVar,
+              const stagedMove = renames.find((c) =>
+                matchesSwapTarget(c.arguments[1], targetText),
               );
               if (
                 backupMove &&
@@ -202,21 +268,21 @@ export function nonAtomicConfigWriteLocations(source, path) {
                 backupMove.getStart(file) < stagedMove.getStart(file)
               ) {
                 const recordCall = records.find((r) =>
-                  r.arguments.some(
-                    (a) => ts.isIdentifier(a) && a.text === loopVar,
-                  ),
+                  r.arguments.some((a) => matchesSwapTarget(a, targetText)),
                 );
                 if (
                   !recordCall ||
                   recordCall.getStart(file) > backupMove.getStart(file)
                 ) {
                   const pos = backupMove.getStart(file);
-                  reportedCalls.add(pos);
-                  findings.push({
-                    line: file.getLineAndCharacterOfPosition(pos).line + 1,
-                    message:
-                      "staged multi-file swap moves the live file before recording it for rollback: record the path before moving the backup",
-                  });
+                  if (!reportedCalls.has(pos)) {
+                    reportedCalls.add(pos);
+                    findings.push({
+                      line: file.getLineAndCharacterOfPosition(pos).line + 1,
+                      message:
+                        "staged multi-file swap moves the live file before recording it for rollback: record the path before moving the backup",
+                    });
+                  }
                 }
               }
             }

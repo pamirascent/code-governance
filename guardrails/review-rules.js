@@ -359,6 +359,7 @@ function unboundedReplayCache(repo) {
         rule: "unbounded-replay-cache",
         path,
         line,
+        severity: "warning",
         message:
           "unbounded in-memory Map/Set cache or replay store: enforce a fixed capacity and settled-only/TTL eviction",
         text: (lines[line - 1] ?? "").trim(),
@@ -389,6 +390,7 @@ function nonAtomicConfigWrite(repo) {
         rule: "non-atomic-config-write",
         path,
         line,
+        severity: "warning",
         message,
         text: (lines[line - 1] ?? "").trim(),
       });

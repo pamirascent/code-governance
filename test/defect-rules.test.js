@@ -2,7 +2,7 @@
 // Scope: automated guardrails for Nov 2026 "defects we don't create" gaps (RRDPLAT-323).
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { findAll } from "../guardrails/index.js";
+import { check, findAll } from "../guardrails/index.js";
 import { repo } from "./guardrails-repo.js";
 
 const defectRuleSet = new Set([
@@ -152,5 +152,45 @@ describe("Nov 2026 defect-prevention rules (RRDPLAT-323)", () => {
         "component-test-realtime-wait web/tests/bad.component.test.tsx:8",
       ],
     );
+  });
+
+  test("e2e-test-classification and component-test-realtime-wait default to warning and respect enforce", async () => {
+    const warnRoot = await repo({
+      "package.json": JSON.stringify({
+        scripts: {
+          test: "node --test --test-concurrency=4 tests/*.e2e.test.ts web/tests/*.component.test.tsx",
+        },
+      }),
+      "tests/missing.e2e.test.ts": "import { test } from 'node:test';\n",
+      "web/tests/bad.component.test.tsx": "setTimeout(() => {}, 10);\n",
+    });
+    const findings = await findAll(warnRoot);
+    assert.equal(
+      findings.find((f) => f.rule === "e2e-test-classification")?.severity,
+      "warning",
+    );
+    assert.equal(
+      findings.find((f) => f.rule === "component-test-realtime-wait")?.severity,
+      "warning",
+    );
+    assert.equal(await check(warnRoot, { staticOnly: true }), 0);
+
+    const errRoot = await repo({
+      "buildproveship-guardrails.json": JSON.stringify({
+        enforce: ["e2e-test-classification", "component-test-realtime-wait"],
+      }),
+      "package.json": JSON.stringify({
+        scripts: {
+          test: "node --test --test-concurrency=4 tests/*.e2e.test.ts",
+        },
+      }),
+      "tests/missing.e2e.test.ts": "import { test } from 'node:test';\n",
+    });
+    assert.equal(
+      (await findAll(errRoot)).find((f) => f.rule === "e2e-test-classification")
+        ?.severity,
+      undefined,
+    );
+    assert.equal(await check(errRoot, { staticOnly: true }), 1);
   });
 });

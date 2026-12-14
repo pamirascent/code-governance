@@ -3,7 +3,50 @@
 const pinnedHttpsRegexPrefix =
   /^\^https:(?:\/|\\\/){2}(?:localhost|127\\?\.0\\?\.0\\?\.1|[A-Za-z0-9\\_-]+(?:\.[A-Za-z0-9\\_-]+)+)(?::(?:[0-9]+|\\d\+|\[0-9\]\+))?(.*)$/i;
 const regexHostBoundary =
-  /^(?:\\?\/|\$|\[(?=\/|\$|\\\/)[^\]]*\]|\((?:\?:)?(?:\\?\/|\$)(?:\|[^)]*)?\))/;
+  /^(?:\\?\/|\$|\[(?=\/|\$|\\\/)[^\]*+?]*\]|\((?:\?:)?(?:\\?\/[^|*+?\]]*|\$)(?:\|(?:\\?\/[^|*+?\]]*|\$))*\))/;
+
+/**
+ * Split a regex string on top-level `|` alternations (paren depth 0, outside `[...]`).
+ * Returns `null` on unbalanced brackets or parentheses so checks fail closed.
+ *
+ * @param {string} pattern
+ * @returns {string[] | null}
+ */
+function splitTopLevelRegexAlternations(pattern) {
+  /** @type {string[]} */
+  const parts = [];
+  let start = 0;
+  let parenDepth = 0;
+  let inCharClass = false;
+  let escaped = false;
+  for (let i = 0; i < pattern.length; i += 1) {
+    const ch = pattern[i] ?? "";
+    if (escaped) {
+      escaped = false;
+      continue;
+    }
+    if (ch === "\\") {
+      escaped = true;
+      continue;
+    }
+    if (inCharClass) {
+      if (ch === "]") inCharClass = false;
+      continue;
+    }
+    if (ch === "[") inCharClass = true;
+    else if (ch === "(") parenDepth += 1;
+    else if (ch === ")") {
+      parenDepth -= 1;
+      if (parenDepth < 0) return null;
+    } else if (ch === "|" && parenDepth === 0) {
+      parts.push(pattern.slice(start, i));
+      start = i + 1;
+    }
+  }
+  if (inCharClass || parenDepth !== 0) return null;
+  parts.push(pattern.slice(start));
+  return parts;
+}
 
 const pinnedBoundaryUrl =
   /^https:\/\/(?:localhost|127\.0\.0\.1|[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)+)(?::[0-9]+)?(.*)$/i;
@@ -105,8 +148,12 @@ export function isPinnedRegexPattern(pattern) {
   if (cleaned.startsWith("/") && cleaned.endsWith("/") && cleaned.length > 2) {
     cleaned = cleaned.slice(1, -1).replace(/\\\//g, "/");
   }
-  const match = pinnedHttpsRegexPrefix.exec(cleaned);
-  return Boolean(match && regexHostBoundary.test(match[1] ?? ""));
+  const branches = splitTopLevelRegexAlternations(cleaned);
+  if (!branches || branches.length === 0) return false;
+  return branches.every((branch) => {
+    const match = pinnedHttpsRegexPrefix.exec(branch.trim());
+    return Boolean(match && regexHostBoundary.test(match[1] ?? ""));
+  });
 }
 
 /**
@@ -229,20 +276,27 @@ function intersectClauseVars(results, expectedNegated) {
 }
 
 /**
- * Evaluate a full `[ ... ]` or `[[ ... ]]` expression, associating each host check with its operand variable only.
+ * Combine per-clause validation results using the chain's boolean combinators.
  *
- * @param {string} expr
+ * @param {({ vars: string[]; negated: boolean } | null)[]} results
+ * @param {string[]} ops
+ * @param {string[]} [orOps]
+ * @param {string[]} [andOps]
  * @returns {{ vars: string[]; hasNegation: boolean } | null}
  */
-export function evaluateBracketExpr(expr) {
-  const { parts, ops } = splitBooleanClauses(expr, /^\s+(&&|\|\||-a|-o)\s+/);
-  const results = parts.map(evalComparisonClause);
-  if (parts.length === 1) {
+export function combineClauseResults(
+  results,
+  ops,
+  orOps = ["||"],
+  andOps = ["&&"],
+) {
+  if (results.length === 0) return null;
+  if (results.length === 1) {
     const only = results[0];
     return only ? { vars: only.vars, hasNegation: only.negated } : null;
   }
-  const hasOr = ops.some((o) => o === "||" || o === "-o");
-  const hasAnd = ops.some((o) => o === "&&" || o === "-a");
+  const hasOr = ops.some((o) => orOps.includes(o));
+  const hasAnd = ops.some((o) => andOps.includes(o));
   if (hasOr && hasAnd) return null;
   if (hasOr) return intersectClauseVars(results, false);
   if (results.some((r) => r?.negated))
@@ -256,15 +310,34 @@ export function evaluateBracketExpr(expr) {
 }
 
 /**
- * Split one logical shell line into top-level segments separated by `;`, `&&`, `||`, or triple quotes,
- * preserving quotes and `[[ ... ]]` regex brackets intact.
+ * Evaluate a full `[ ... ]` or `[[ ... ]]` expression, associating each host check with its operand variable only.
+ *
+ * @param {string} expr
+ * @returns {{ vars: string[]; hasNegation: boolean } | null}
+ */
+export function evaluateBracketExpr(expr) {
+  const { parts, ops } = splitBooleanClauses(expr, /^\s+(&&|\|\||-a|-o)\s+/);
+  return combineClauseResults(
+    parts.map(evalComparisonClause),
+    ops,
+    ["||", "-o"],
+    ["&&", "-a"],
+  );
+}
+
+/**
+ * Scan a shell line outside quotes and `[[ ... ]]` brackets, splitting on top-level `&&`/`||`
+ * (and optionally `;` / triple quotes).
  *
  * @param {string} line
- * @returns {string[]}
+ * @param {boolean} statementMode
+ * @returns {{ parts: string[]; ops: string[] }}
  */
-export function splitShellStatements(line) {
+function scanTopLevelShell(line, statementMode) {
   /** @type {string[]} */
-  const out = [];
+  const parts = [];
+  /** @type {string[]} */
+  const ops = [];
   let start = 0;
   /** @type {string | null} */
   let quote = null;
@@ -278,13 +351,12 @@ export function splitShellStatements(line) {
       else if (ch === quote) quote = null;
       continue;
     }
-    if (three === "'''" || three === '"""') {
-      out.push(line.slice(start, i));
+    if (statementMode && (three === "'''" || three === '"""')) {
+      parts.push(line.slice(start, i));
+      ops.push(three);
       i += 2;
       start = i + 1;
-      continue;
-    }
-    if (ch === "'" || ch === '"') {
+    } else if (ch === "'" || ch === '"') {
       quote = ch;
     } else if (two === "[[") {
       bracketDepth += 1;
@@ -293,16 +365,96 @@ export function splitShellStatements(line) {
       bracketDepth -= 1;
       i += 1;
     } else if (bracketDepth === 0 && (two === "&&" || two === "||")) {
-      out.push(line.slice(start, i));
+      parts.push(line.slice(start, i));
+      ops.push(two);
       i += 1;
       start = i + 1;
-    } else if (bracketDepth === 0 && ch === ";") {
-      out.push(line.slice(start, i));
+    } else if (statementMode && bracketDepth === 0 && ch === ";") {
+      parts.push(line.slice(start, i));
+      ops.push(";");
       start = i + 1;
     }
   }
-  out.push(line.slice(start));
-  return out.map((s) => s.trim()).filter(Boolean);
+  parts.push(line.slice(start));
+  return { parts, ops };
+}
+
+/**
+ * Split one logical shell line into top-level segments separated by `;`, `&&`, `||`, or triple quotes.
+ *
+ * @param {string} line
+ * @returns {string[]}
+ */
+export function splitShellStatements(line) {
+  return scanTopLevelShell(line, true)
+    .parts.map((s) => s.trim())
+    .filter(Boolean);
+}
+
+/**
+ * Split one shell condition line at top-level `&&` / `||` outside quotes and `[[ ... ]]` brackets.
+ *
+ * @param {string} expr
+ * @returns {{ parts: string[]; ops: string[] }}
+ */
+export function splitTopLevelBooleans(expr) {
+  const { parts, ops } = scanTopLevelShell(expr, false);
+  return { parts: parts.map((s) => s.trim()), ops };
+}
+
+/**
+ * Expand tracked shell string variables (single pass) for indirect header detection.
+ *
+ * @param {string} text
+ * @param {Map<string, string>} stringVars
+ */
+export function expandShellVars(text, stringVars) {
+  if (stringVars.size === 0 || !text.includes("$")) return text;
+  return text.replace(
+    /\$\{([A-Za-z_][A-Za-z0-9_]*)\}|\$([A-Za-z_][A-Za-z0-9_]*)/g,
+    (full, braced, bare) => {
+      const name = braced ?? bare ?? "";
+      return stringVars.get(name) ?? full;
+    },
+  );
+}
+
+const failTerminator = /\b(?:exit|return|die|err(?:or)?|abort|fail)\b/i;
+
+/** @param {string} snippet */
+export function nonEchoTerminates(snippet) {
+  return splitShellStatements(snippet).some((stmt) => {
+    const clean = stmt.replace(/^\s*(?:fi|;;)\s*/, "").trim();
+    return Boolean(
+      clean &&
+      !/^(?:echo|printf|logger|:)\b/i.test(clean) &&
+      failTerminator.test(clean),
+    );
+  });
+}
+
+/** @param {string} stmt */
+export function splitPipesOutsideQuotes(stmt) {
+  /** @type {string[]} */
+  const parts = [];
+  let start = 0;
+  /** @type {string | null} */
+  let quote = null;
+  for (let i = 0; i < stmt.length; i += 1) {
+    const ch = stmt[i] ?? "";
+    if (quote) {
+      if (ch === "\\" && quote === '"' && i + 1 < stmt.length) i += 1;
+      else if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === "'" || ch === '"') quote = ch;
+    else if (ch === "|") {
+      parts.push(stmt.slice(start, i));
+      start = i + 1;
+    }
+  }
+  parts.push(stmt.slice(start));
+  return parts;
 }
 
 /** @param {string} source @returns {{ line: number; text: string }[]} */

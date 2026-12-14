@@ -4,7 +4,7 @@
 // Scope: the six guardrails rules from the 28 Nov 2026 frontend-ui review (RRDPLAT-165) against throwaway git repos: each fails on a known bad input and passes the fixed one; it does not run real consumer repos.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { findAll } from "../guardrails/index.js";
+import { check, findAll } from "../guardrails/index.js";
 import { repo } from "./guardrails-repo.js";
 
 /** @param {string} rule @param {Record<string, string>} files */
@@ -163,18 +163,26 @@ describe("28 Nov 2026 review rules", () => {
     );
   });
 
+  const webhookSetHandler =
+    "const seen = new Set<string>();\nexport function handle(id: string) {\n  seen.add(id);\n}\n";
+
   test("unbounded-replay-cache catches uncapped Map/Set stores in handlers and allows bounded or local ones", async () => {
     assert.deepEqual(
       (
         await hits("unbounded-replay-cache", {
-          "src/webhook.ts":
-            "const seen = new Set<string>();\nexport function handle(id: string) {\n  seen.add(id);\n}\n",
+          "src/webhook.ts": webhookSetHandler,
           "src/subscription.ts":
             "export function subscription() {\n  const sent = new Set<string>();\n  return {\n    deliver(id: string) {\n      sent.add(id);\n    },\n  };\n}\n",
           "src/replay-service.ts":
             "export class ReplayService {\n  private readonly cache = new Map<string, number>();\n  record(k: string) {\n    this.cache.set(k, Date.now());\n  }\n}\n",
           "src/ctor-cache.ts":
             "export class CtorHandler {\n  seen: Set<string>;\n  constructor() {\n    this.seen = new Set();\n  }\n  handle(id: string) {\n    this.seen.add(id);\n  }\n}\n",
+          "src/warn-only-size.ts":
+            'const seen = new Set<string>();\nexport function handle(id: string) {\n  if (seen.size >= 100) console.warn("full");\n  seen.add(id);\n}\n',
+          "src/bounded-reject.ts":
+            "const seen = new Set<string>();\nexport function handle(id: string) {\n  if (seen.size >= 100) return;\n  seen.add(id);\n}\n",
+          "src/bounded-throw.ts":
+            'const seen = new Set<string>();\nexport function handle(id: string) {\n  if (seen.size >= 100) throw new Error("cap");\n  seen.add(id);\n}\n',
           "src/bounded-evict.ts":
             "const seen = new Set<string>();\nexport function handle(id: string) {\n  if (seen.size >= 100) {\n    const first = seen.values().next().value;\n    if (first !== undefined) seen.delete(first);\n  }\n  seen.add(id);\n}\n",
           "src/bounded-clear.ts":
@@ -195,6 +203,7 @@ describe("28 Nov 2026 review rules", () => {
         "src/ctor-cache.ts:4",
         "src/replay-service.ts:2",
         "src/subscription.ts:2",
+        "src/warn-only-size.ts:1",
         "src/webhook.ts:1",
       ],
     );
@@ -212,6 +221,53 @@ describe("28 Nov 2026 review rules", () => {
             "    for (const p of paths) {",
             "      if (existsSync(p)) renameSync(p, `${p}.backup`);",
             "      replaced.push(p);",
+            "      renameSync(`${p}.next`, p);",
+            "    }",
+            "  } catch {",
+            "    throw new Error('fail');",
+            "  }",
+            "}",
+          ].join("\n"),
+          "src/bad-for-var.ts": [
+            'import { existsSync, renameSync } from "node:fs";',
+            "export function swap(paths: string[]) {",
+            "  const replaced: string[] = [];",
+            "  try {",
+            "    for (let i = 0; i < paths.length; i++) {",
+            "      const p = paths[i]!;",
+            "      if (existsSync(p)) renameSync(p, `${p}.backup`);",
+            "      replaced.push(p);",
+            "      renameSync(`${p}.next`, p);",
+            "    }",
+            "  } catch {",
+            "    throw new Error('fail');",
+            "  }",
+            "}",
+          ].join("\n"),
+          "src/bad-for-indexed.ts": [
+            'import { existsSync, renameSync } from "node:fs";',
+            "export function swap(paths: string[]) {",
+            "  const replaced: string[] = [];",
+            "  try {",
+            "    for (let i = 0; i < paths.length; i++) {",
+            "      if (existsSync(paths[i]!)) renameSync(paths[i]!, `${paths[i]!}.backup`);",
+            "      replaced.push(paths[i]!);",
+            "      renameSync(`${paths[i]!}.next`, paths[i]!);",
+            "    }",
+            "  } catch {",
+            "    throw new Error('fail');",
+            "  }",
+            "}",
+          ].join("\n"),
+          "src/ok-for-swap.ts": [
+            'import { existsSync, renameSync } from "node:fs";',
+            "export function swap(paths: string[]) {",
+            "  const replaced: string[] = [];",
+            "  try {",
+            "    for (let i = 0; i < paths.length; i++) {",
+            "      const p = paths[i]!;",
+            "      replaced.push(p);",
+            "      if (existsSync(p)) renameSync(p, `${p}.backup`);",
             "      renameSync(`${p}.next`, p);",
             "    }",
             "  } catch {",
@@ -273,9 +329,42 @@ describe("28 Nov 2026 review rules", () => {
       [
         "src/bad-direct-with-rename.ts:3",
         "src/bad-direct.ts:3",
+        "src/bad-for-indexed.ts:6",
+        "src/bad-for-var.ts:7",
         "src/bad-swap.ts:6",
         "src/bad-unlink.ts:3",
       ],
     );
+  });
+
+  test("unbounded-replay-cache and non-atomic-config-write default to warning and respect enforce", async () => {
+    const warnRoot = await repo({
+      "src/webhook.ts": webhookSetHandler,
+      "src/bad-direct.ts":
+        'import { writeFileSync } from "node:fs";\nexport function save(configPath: string, data: string) {\n  writeFileSync(configPath, data);\n}\n',
+    });
+    const findings = await findAll(warnRoot);
+    assert.equal(
+      findings.find((f) => f.rule === "unbounded-replay-cache")?.severity,
+      "warning",
+    );
+    assert.equal(
+      findings.find((f) => f.rule === "non-atomic-config-write")?.severity,
+      "warning",
+    );
+    assert.equal(await check(warnRoot, { staticOnly: true }), 0);
+
+    const errRoot = await repo({
+      "buildproveship-guardrails.json": JSON.stringify({
+        enforce: ["unbounded-replay-cache", "non-atomic-config-write"],
+      }),
+      "src/webhook.ts": webhookSetHandler,
+    });
+    assert.equal(
+      (await findAll(errRoot)).find((f) => f.rule === "unbounded-replay-cache")
+        ?.severity,
+      undefined,
+    );
+    assert.equal(await check(errRoot, { staticOnly: true }), 1);
   });
 });

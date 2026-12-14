@@ -201,6 +201,7 @@ function e2eTestClassification(repo) {
         rule: "e2e-test-classification",
         path,
         line: 1,
+        severity: "warning",
         message:
           "*.e2e test file is missing a `// Test classification: e2e` header",
         text: (lines[0] ?? "").trim(),
@@ -213,6 +214,7 @@ function e2eTestClassification(repo) {
         rule: "e2e-test-classification",
         path,
         line: foundLine,
+        severity: "warning",
         message:
           "*.e2e test classification must specify `e2e` (never integration, unit, component, or contract)",
         text: foundRaw,
@@ -243,6 +245,7 @@ function componentTestRealtimeWait(repo) {
         rule: "component-test-realtime-wait",
         path,
         line,
+        severity: "warning",
         message:
           "prohibited real-time wait (setTimeout / sleep) in .component.test file: use fake timers or observable UI/promise assertions",
         text: (lines[line - 1] ?? "").trim(),

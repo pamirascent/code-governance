@@ -211,6 +211,27 @@
         }
       },
       "then": { "required": ["reason"] }
+    },
+    "enforce": {
+      "description": "Warn-only rules promoted to error severity for this repo.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "package-manager-pin",
+          "workflow-missing-security-scan",
+          "workflow-missing-guardrails",
+          "legacy-guardrails-config",
+          "ts-nocheck",
+          "unexplained-any",
+          "python-suppression-without-reason",
+          "e2e-test-classification",
+          "component-test-realtime-wait",
+          "ci-curl-unpinned-bearer",
+          "unbounded-replay-cache",
+          "non-atomic-config-write"
+        ]
+      }
     }
   }
 }
