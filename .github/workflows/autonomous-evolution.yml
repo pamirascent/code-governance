@@ -50,10 +50,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BUNDLE: ${{ steps.bundle.outputs.artifact-url }}
         run: |
+          marker="<!-- code-governance:evolution-proposal:v1 -->"
           label=evolution-proposal
           title="Draft evolution proposals for Coordinator and NEMO review"
           body="$RUNNER_TEMP/issue.md"
           {
+            echo "$marker"
             echo "Review the [complete Markdown and JSON bundle]($BUNDLE) for $GITHUB_SHA."
             jq -r '"\(length) recurring patterns. Showing up to 50.", (.[:50][] | "- \(.lesson) · \(.pattern) · \(.count) signals")' "$RUNNER_TEMP/proposal/proposal.json"
             cat <<'GUIDE'
@@ -67,9 +69,15 @@ jobs:
           if ! gh api "repos/$GITHUB_REPOSITORY/labels/$label" --silent 2>/dev/null; then
             gh label create "$label" --color 6750A4 --description "Evolution candidates pending owner review"
           fi
-          existing=$(gh api -X GET "repos/$GITHUB_REPOSITORY/issues" -f labels="$label" -f state=all -f creator='github-actions[bot]' --jq 'map(select(.pull_request == null)) | .[0].number // empty')
+          plan="$RUNNER_TEMP/issue-plan.json"
+          gh api -X GET "repos/$GITHUB_REPOSITORY/issues" --paginate --slurp -f labels="$label" -f state=all -f creator='github-actions[bot]' -F per_page=100 |
+            node scripts/evolution-issues.js "$marker" > "$plan"
+          existing=$(jq -r '.primary // empty' "$plan")
           if [ -n "$existing" ]; then
             gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$existing" -F "body=@$body" -f state=open --silent
+            jq -r '.duplicates[]' "$plan" | while read -r duplicate; do
+              gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$duplicate" -f state=closed --silent
+            done
           else
             gh issue create --title "$title" --label "$label" --body-file "$body"
           fi

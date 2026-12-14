@@ -135,3 +135,45 @@ for name in ["evolution-signal-a.json","../evolution-signal-a.json"]:
   );
   assert.equal(result.status, 0, result.stderr);
 });
+
+test("selects the oldest open marked issue across pages and closes only bot-owned duplicates", () => {
+  const yaml = readFileSync(
+    ".github/workflows/autonomous-evolution.yml",
+    "utf8",
+  );
+  const marker = /marker="([^"]+)"/.exec(yaml)?.[1];
+  assert.ok(marker);
+  const owned = {
+    user: { login: "github-actions[bot]" },
+    state: "open",
+    body: marker + "\nsummary",
+    number: 8,
+  };
+  /** @param {unknown[][]} pages */
+  function plan(pages) {
+    const result = spawnSync(
+      process.execPath,
+      ["scripts/evolution-issues.js", String(marker)],
+      {
+        input: JSON.stringify(pages),
+        encoding: "utf8",
+      },
+    );
+    assert.equal(result.status, 0, result.stderr);
+    return JSON.parse(result.stdout);
+  }
+  const closed = { ...owned, number: 1, state: "closed" };
+  assert.deepEqual(
+    plan([
+      [closed, owned, { ...owned, number: 2, user: { login: "human" } }],
+      [
+        { ...owned, number: 3, body: null },
+        { ...owned, number: 4, pull_request: {} },
+        { ...owned, number: 5 },
+      ],
+    ]),
+    { primary: 5, duplicates: [8] },
+  );
+  assert.deepEqual(plan([[closed]]), { primary: 1, duplicates: [] });
+  assert.deepEqual(plan([[]]), { primary: null, duplicates: [] });
+});
