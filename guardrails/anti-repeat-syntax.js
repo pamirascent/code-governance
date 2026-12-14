@@ -187,6 +187,38 @@ export function unboundedMapSetLocations(source, path) {
         });
       }
     } else if (
+      ts.isBinaryExpression(node) &&
+      node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+      ts.isPropertyAccessExpression(node.left) &&
+      node.left.expression.kind === ts.SyntaxKind.ThisKeyword &&
+      isMapOrSetNew(node.right)
+    ) {
+      const classNode = classStack.at(-1);
+      const propName = node.left.name.text;
+      if (
+        classNode &&
+        !candidates.some(
+          (c) =>
+            c.kind === "prop" &&
+            c.scopeNode === classNode &&
+            c.name === propName,
+        )
+      ) {
+        candidates.push({
+          kind: "prop",
+          scopeNode: classNode,
+          declaringFn: undefined,
+          name: propName,
+          line:
+            file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1,
+          isPersistent: true,
+          isHandlerNamed: true,
+          mutated: false,
+          mutatedInNestedFn: false,
+          hasEviction: false,
+        });
+      }
+    } else if (
       ts.isVariableDeclaration(node) &&
       ts.isIdentifier(node.name) &&
       isMapOrSetNew(node.initializer)

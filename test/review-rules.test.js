@@ -173,6 +173,8 @@ describe("28 Nov 2026 review rules", () => {
             "export function subscription() {\n  const sent = new Set<string>();\n  return {\n    deliver(id: string) {\n      sent.add(id);\n    },\n  };\n}\n",
           "src/replay-service.ts":
             "export class ReplayService {\n  private readonly cache = new Map<string, number>();\n  record(k: string) {\n    this.cache.set(k, Date.now());\n  }\n}\n",
+          "src/ctor-cache.ts":
+            "export class CtorHandler {\n  seen: Set<string>;\n  constructor() {\n    this.seen = new Set();\n  }\n  handle(id: string) {\n    this.seen.add(id);\n  }\n}\n",
           "src/bounded-evict.ts":
             "const seen = new Set<string>();\nexport function handle(id: string) {\n  if (seen.size >= 100) {\n    const first = seen.values().next().value;\n    if (first !== undefined) seen.delete(first);\n  }\n  seen.add(id);\n}\n",
           "src/bounded-clear.ts":
@@ -189,7 +191,12 @@ describe("28 Nov 2026 review rules", () => {
             "const sent = new Set<string>();\nsent.add('x');\n",
         })
       ).sort(),
-      ["src/replay-service.ts:2", "src/subscription.ts:2", "src/webhook.ts:1"],
+      [
+        "src/ctor-cache.ts:4",
+        "src/replay-service.ts:2",
+        "src/subscription.ts:2",
+        "src/webhook.ts:1",
+      ],
     );
   });
 

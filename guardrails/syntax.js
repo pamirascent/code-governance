@@ -187,7 +187,9 @@ export function explicitAnyLocations(source, path) {
   return { anyLines: [...lines], commentsByLine };
 }
 
-const timerPromiseModules = new Set([
+const timerModules = new Set([
+  "node:timers",
+  "timers",
   "node:timers/promises",
   "timers/promises",
 ]);
@@ -213,19 +215,24 @@ const sleepHostObjects = new Set([
  * @returns {number[]}
  */
 export function realtimeWaitLines(source, path) {
-  if (!/\b(?:setTimeout|sleep)\b|timers\/promises/.test(source)) return [];
+  if (!/\b(?:setTimeout|sleep)\b|timers(?:\/promises)?/.test(source)) return [];
   const file = parse(source, path);
   /** @type {Set<string>} */
   const timerAliases = new Set();
+  /** @type {Set<string>} */
+  const hostAliases = new Set(timerHostObjects);
   for (const stmt of file.statements) {
     if (
       !ts.isImportDeclaration(stmt) ||
       !ts.isStringLiteral(stmt.moduleSpecifier) ||
-      !timerPromiseModules.has(stmt.moduleSpecifier.text)
+      !timerModules.has(stmt.moduleSpecifier.text)
     )
       continue;
+    if (stmt.importClause?.name) hostAliases.add(stmt.importClause.name.text);
     const bindings = stmt.importClause?.namedBindings;
-    if (bindings && ts.isNamedImports(bindings)) {
+    if (bindings && ts.isNamespaceImport(bindings)) {
+      hostAliases.add(bindings.name.text);
+    } else if (bindings && ts.isNamedImports(bindings)) {
       for (const spec of bindings.elements) {
         const imported = (spec.propertyName ?? spec.name).text;
         if (imported === "setTimeout") timerAliases.add(spec.name.text);
@@ -249,7 +256,7 @@ export function realtimeWaitLines(source, path) {
     ) {
       hit =
         (callee.name.text === "setTimeout" &&
-          timerHostObjects.has(callee.expression.text)) ||
+          hostAliases.has(callee.expression.text)) ||
         (callee.name.text === "sleep" &&
           sleepHostObjects.has(callee.expression.text));
     }

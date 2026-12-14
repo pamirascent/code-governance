@@ -1,4 +1,15 @@
-// CI curl rule: require `--disable --globoff` and per-variable pinned HTTPS validation on bearer curl URLs.
+// CI curl rule: require `--disable --globoff` and per-variable pinned HTTPS boundary validation on bearer curl URLs.
+import {
+  evaluateBracketExpr,
+  extractVars,
+  isParameterizedOrigin,
+  isPinnedBoundaryPattern,
+  isPinnedRegexPattern,
+  joinContinuations,
+  originVars,
+  shellTokens,
+  splitShellStatements,
+} from "./ci-curl-syntax.js";
 import { alwaysExcluded, matches, skillCopies } from "./shared.js";
 
 /** @typedef {import("./shared.js").Finding} Finding */
@@ -25,115 +36,7 @@ const curlValueFlags = new Set(
     "--referer -T --upload-file --connect-to -x --proxy"
   ).split(" "),
 );
-
-const pinnedHttpsHost =
-  /https:\/\/(?:\(?[A-Za-z0-9\\_-]+(?:\.[A-Za-z0-9\\_-]+)+|localhost\b|127\\?\.0\\?\.0\\?\.1\b)/i;
 const failTerminator = /\b(?:exit|return|die|err(?:or)?|abort|fail)\b/i;
-
-/** @param {string} segment */
-function shellTokens(segment) {
-  /** @type {string[]} */
-  const tokens = [];
-  let current = "";
-  /** @type {string | null} */
-  let quote = null;
-  for (let i = 0; i < segment.length; i += 1) {
-    const ch = segment[i] ?? "";
-    if (quote) {
-      if (ch === "\\" && quote === '"' && i + 1 < segment.length) {
-        current += segment[i + 1] ?? "";
-        i += 1;
-      } else if (ch === quote) {
-        quote = null;
-      } else {
-        current += ch;
-      }
-      continue;
-    }
-    if (ch === "'" || ch === '"') {
-      quote = ch;
-    } else if (/\s/.test(ch)) {
-      if (current !== "") {
-        tokens.push(current);
-        current = "";
-      }
-    } else if (ch === "\\" && i + 1 < segment.length) {
-      current += segment[i + 1] ?? "";
-      i += 1;
-    } else {
-      current += ch;
-    }
-  }
-  if (current !== "") tokens.push(current);
-  return tokens;
-}
-
-/** @param {string} url */
-function isParameterizedOrigin(url) {
-  const cleaned = url.replace(/^["']|["']$/g, "");
-  if (cleaned.startsWith("$")) return true;
-  return /^https?:\/\/[^/]*\$/i.test(cleaned);
-}
-
-/** @param {string} text @returns {string[]} */
-function extractVars(text) {
-  /** @type {Set<string>} */
-  const vars = new Set();
-  for (const m of text.matchAll(/\$\{\{\s*([A-Za-z_][A-Za-z0-9_.]*)\s*\}\}/g)) {
-    if (m[1]) vars.add(m[1]);
-  }
-  for (const m of text.matchAll(/\$\{([A-Za-z_][A-Za-z0-9_.]*)[^}]*\}/g)) {
-    if (m[1]) vars.add(m[1]);
-  }
-  const withoutBraces = text
-    .replace(/\$\{\{[^}]*\}\}/g, " ")
-    .replace(/\$\{[^}]*\}/g, " ");
-  for (const m of withoutBraces.matchAll(/\$([A-Za-z_][A-Za-z0-9_]*)/g)) {
-    if (m[1]) vars.add(m[1]);
-  }
-  return [...vars];
-}
-
-/** @param {string} url @returns {string[]} */
-function originVars(url) {
-  const cleaned = url.replace(/^["']|["']$/g, "");
-  let origin = cleaned;
-  if (/^https?:\/\//i.test(cleaned)) {
-    const schemeEnd = cleaned.indexOf("://") + 3;
-    const slash = cleaned.indexOf("/", schemeEnd);
-    origin = slash === -1 ? cleaned : cleaned.slice(0, slash);
-  } else {
-    let depth = 0;
-    for (let i = 0; i < cleaned.length; i += 1) {
-      const ch = cleaned[i];
-      if (ch === "{") depth += 1;
-      else if (ch === "}" && depth > 0) depth -= 1;
-      else if (ch === "/" && depth === 0) {
-        origin = cleaned.slice(0, i);
-        break;
-      }
-    }
-  }
-  return extractVars(origin);
-}
-
-/** @param {string} source @returns {{ line: number; text: string }[]} */
-function joinContinuations(source) {
-  const rawLines = source.split("\n");
-  /** @type {{ line: number; text: string }[]} */
-  const logicalLines = [];
-  for (let i = 0; i < rawLines.length; i += 1) {
-    const startLine = i + 1;
-    let combined = rawLines[i] ?? "";
-    while (/\\\s*$/.test(combined) && i + 1 < rawLines.length) {
-      i += 1;
-      combined =
-        combined.replace(/\\\s*$/, " ") + (rawLines[i] ?? "").trimStart();
-    }
-    logicalLines.push({ line: startLine, text: combined });
-  }
-  return logicalLines;
-}
 
 const emptyValidation = {
   vars: /** @type {string[]} */ ([]),
@@ -144,11 +47,9 @@ const emptyValidation = {
 };
 
 /**
- * Extract variables validated by genuine comparison/pattern/regex checks on one line.
- * Plain variable assignments such as `PINNED_HOST=https://...` never validate any URL variable.
+ * Extract variables validated by genuine comparison/pattern/regex checks on one logical line.
  *
  * @param {string} trimmed
- * @returns {{ vars: string[]; failFast: boolean; sameLineAndVars: string[]; isNegatedIf: boolean; isPositiveIf: boolean }}
  */
 function lineValidationInfo(trimmed) {
   /** @type {Set<string>} */
@@ -156,71 +57,72 @@ function lineValidationInfo(trimmed) {
   let matchedComparison = false;
   let hasNegation = false;
 
-  const bracketMatches = [
+  const brackets = [
     ...trimmed.matchAll(/\[\[(.+?)\]\]/g),
     ...trimmed.matchAll(/(?:^|[;&|\s])\[([^[\]]+?)\](?=$|[;&|\s])/g),
+    ...trimmed.matchAll(
+      /(?:^|[;&|]\s*)test\s+(.+?)(?=(?:\s*(?:&&|\|\||;)|$))/g,
+    ),
   ];
-  for (const m of bracketMatches) {
-    const expr = m[1] ?? "";
-    if (!pinnedHttpsHost.test(expr)) continue;
-    if (!/(?:=~|==|!=|\s=\s)/.test(expr)) continue;
+  for (const m of brackets) {
+    const res = evaluateBracketExpr(m[1] ?? "");
+    if (!res) continue;
     matchedComparison = true;
-    if (/!=/.test(expr)) hasNegation = true;
-    for (const v of extractVars(expr)) vars.add(v);
-  }
-
-  for (const m of trimmed.matchAll(
-    /(?:^|[;&|]\s*)test\s+(.+?)(?=(?:\s*(?:&&|\|\||;)|$))/g,
-  )) {
-    const expr = m[1] ?? "";
-    if (!pinnedHttpsHost.test(expr) || !/(?:!=|\s=\s)/.test(expr)) continue;
-    matchedComparison = true;
-    if (/!=/.test(expr)) hasNegation = true;
-    for (const v of extractVars(expr)) vars.add(v);
+    if (res.hasNegation) hasNegation = true;
+    for (const v of res.vars) vars.add(v);
   }
 
   if (/\bgrep\b/.test(trimmed)) {
     const pipeMatch = /^(.+?)\|\s*grep\b(.*)$/.exec(trimmed);
-    const grepTarget = pipeMatch ? (pipeMatch[1] ?? "") : "";
+    const producer = pipeMatch ? (pipeMatch[1] ?? "") : "";
     const grepRest = (pipeMatch ? pipeMatch[2] : trimmed) ?? "";
-    const grepCmd = grepRest.split(/&&|\|\||;/)[0] ?? "";
-    if (pinnedHttpsHost.test(grepCmd)) {
+    const grepCmd = splitShellStatements(grepRest)[0] ?? "";
+    const hereMatch = /<<<\s*(.+)$/.exec(grepCmd);
+    const inputSource = hereMatch ? (hereMatch[1] ?? "") : producer;
+    const grepTokens = shellTokens(grepCmd);
+    const hasPinnedGrepPat = grepTokens.some(isPinnedRegexPattern);
+    const inputVars = extractVars(inputSource);
+    if (hasPinnedGrepPat && inputVars.length === 1 && inputVars[0]) {
       matchedComparison = true;
-      for (const v of extractVars(`${grepTarget} ${grepCmd}`)) vars.add(v);
+      vars.add(inputVars[0]);
     }
   }
 
   for (const m of trimmed.matchAll(
     /\bstartsWith\(\s*([^,()]+?)\s*,\s*["']([^"']+)["']/g,
   )) {
-    if (!pinnedHttpsHost.test(m[2] ?? "")) continue;
-    matchedComparison = true;
+    if (!isPinnedBoundaryPattern(m[2] ?? "", { requireSlash: true })) continue;
     const arg = (m[1] ?? "").trim();
-    for (const v of extractVars(arg)) vars.add(v);
     const ident = /^!?([A-Za-z_][A-Za-z0-9_.]*)$/.exec(arg)?.[1];
-    if (ident) vars.add(ident);
+    const exprVars = extractVars(arg);
+    if (ident || exprVars.length === 1) {
+      matchedComparison = true;
+      if (ident) vars.add(ident);
+      if (exprVars[0]) vars.add(exprVars[0]);
+    }
   }
 
   for (const m of trimmed.matchAll(
     /([A-Za-z_][A-Za-z0-9_.]*)\s*\??\.\s*startsWith\(\s*["']([^"']+)["']/g,
   )) {
-    if (!pinnedHttpsHost.test(m[2] ?? "")) continue;
+    if (!isPinnedBoundaryPattern(m[2] ?? "", { requireSlash: true })) continue;
     matchedComparison = true;
     if (m[1]) vars.add(m[1]);
   }
 
   for (const m of trimmed.matchAll(
-    /([A-Za-z_][A-Za-z0-9_.]*)\s*==~\s*\/?([^/\s)]+)/g,
+    /([A-Za-z_][A-Za-z0-9_.]*)\s*==~\s*([^\s)]+)/g,
   )) {
-    const unescaped = (m[2] ?? "").replace(/\\\//g, "/");
-    if (!pinnedHttpsHost.test(unescaped)) continue;
+    if (!isPinnedRegexPattern(m[2] ?? "")) continue;
     matchedComparison = true;
     if (m[1]) vars.add(m[1]);
   }
 
   if (!matchedComparison || vars.size === 0) return emptyValidation;
-
-  if (/^\s*(?:if|elif)\s+!/.test(trimmed) || trimmed.includes("! ")) {
+  if (
+    /^\s*(?:if|elif)\s+!/.test(trimmed) ||
+    /(?:^|\s)!\s+\[\[?/.test(trimmed)
+  ) {
     hasNegation = true;
   }
   const hasOrExit = /\|\|\s*(?:exit|return|die|err(?:or)?|abort|fail)\b/i.test(
@@ -229,14 +131,12 @@ function lineValidationInfo(trimmed) {
   const isIfHeader = /^(?:if|elif)\b/.test(trimmed);
   const inlineIfExits =
     isIfHeader && /\bthen\b/.test(trimmed) && failTerminator.test(trimmed);
-  const failFast =
-    (!isIfHeader && hasOrExit) || (isIfHeader && hasNegation && inlineIfExits);
-  const sameLineAndVars = !hasNegation && /&&/.test(trimmed) ? [...vars] : [];
-
   return {
     vars: [...vars],
-    failFast,
-    sameLineAndVars,
+    failFast:
+      (!isIfHeader && hasOrExit) ||
+      (isIfHeader && hasNegation && inlineIfExits),
+    sameLineAndVars: !hasNegation && /&&/.test(trimmed) ? [...vars] : [],
     isNegatedIf: isIfHeader && !inlineIfExits && hasNegation,
     isPositiveIf:
       isIfHeader && !inlineIfExits && !hasNegation && !/\bfi\b/.test(trimmed),
@@ -244,8 +144,74 @@ function lineValidationInfo(trimmed) {
 }
 
 /**
+ * Update assignment tracking (`bearerHeaderVars` and safe origin-preserving `validatedVars`).
+ *
+ * @param {string} stmt
+ * @param {Set<string>} validatedVars
+ * @param {Set<string>} bearerHeaderVars
+ */
+function applyAssignment(stmt, validatedVars, bearerHeaderVars) {
+  const assign =
+    /^(?:(?:export|local|readonly|declare(?:\s+-[a-zA-Z]+)*)\s+)?([A-Za-z_][A-Za-z0-9_]*)=([^=].*|$)/.exec(
+      stmt,
+    );
+  if (!assign || stmt.startsWith("[[") || stmt.startsWith("[")) return;
+  const lhs = assign[1] ?? "";
+  const rhs = (assign[2] ?? "").trim();
+
+  if (
+    /Authorization\s*:\s*Bearer\b/i.test(rhs) ||
+    extractVars(rhs).some((v) => bearerHeaderVars.has(v))
+  ) {
+    bearerHeaderVars.add(lhs);
+  } else {
+    bearerHeaderVars.delete(lhs);
+  }
+
+  const rhsClean = rhs.replace(/^["']|["']$/g, "");
+  const safeRhs =
+    /^\$(?:([A-Za-z_][A-Za-z0-9_]*)|\{([A-Za-z_][A-Za-z0-9_]*)\})(?:\/[^\r\n`]*)?$/.exec(
+      rhsClean,
+    );
+  const baseVar = safeRhs?.[1] ?? safeRhs?.[2];
+  if (baseVar && !/\$\(/.test(rhsClean) && validatedVars.has(baseVar)) {
+    validatedVars.add(lhs);
+  } else {
+    validatedVars.delete(lhs);
+  }
+}
+
+/**
+ * Split a statement at shell pipes `|` only outside quotes.
+ *
+ * @param {string} stmt
+ */
+function splitPipesOutsideQuotes(stmt) {
+  /** @type {string[]} */
+  const parts = [];
+  let start = 0;
+  /** @type {string | null} */
+  let quote = null;
+  for (let i = 0; i < stmt.length; i += 1) {
+    const ch = stmt[i] ?? "";
+    if (quote) {
+      if (ch === "\\" && quote === '"' && i + 1 < stmt.length) i += 1;
+      else if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === "'" || ch === '"') quote = ch;
+    else if (ch === "|") {
+      parts.push(stmt.slice(start, i));
+      start = i + 1;
+    }
+  }
+  parts.push(stmt.slice(start));
+  return parts;
+}
+
+/**
  * RRDPLAT-608: CI scripts (`Jenkinsfile*`, `.sh`, workflows) sending `Authorization: Bearer` to parameter-controlled
- * `curl` URLs must pass `--disable --globoff` and validate each destination variable against a pinned HTTPS host.
+ * `curl` URLs must pass `--disable --globoff` and validate each destination variable against a pinned HTTPS boundary.
  *
  * @type {Rule}
  */
@@ -263,30 +229,33 @@ export function ciCurlUnpinnedBearer(repo) {
       continue;
     }
     const isYaml = /\.ya?ml$/i.test(path);
-    const logicalLines = joinContinuations(source);
     /** @type {Set<string>} */
     const validatedVars = new Set();
+    /** @type {Set<string>} */
+    const bearerHeaderVars = new Set();
     /** @type {{ vars: string[]; pinnedMatched: boolean; wildcardSeen: boolean; wildcardExits: boolean; inWildcard: boolean } | null} */
     let caseState = null;
     /** @type {{ kind: "positive" | "negated"; vars: string[]; sawExit: boolean; inElse: boolean }[]} */
     const ifStack = [];
 
-    for (const { line, text } of logicalLines) {
+    for (const { line, text } of joinContinuations(source)) {
       const trimmed = text.trim();
       if (!trimmed || /^(?:#|\/\/)/.test(trimmed)) continue;
 
       if (
         isYaml &&
-        (/^\s*(?:jobs)\s*:/.test(text) ||
+        (/^\s*jobs\s*:/.test(text) ||
           /^\s{2}[A-Za-z0-9_-]+:\s*(?:#.*)?$/.test(text))
       ) {
         validatedVars.clear();
+        bearerHeaderVars.clear();
         caseState = null;
         ifStack.length = 0;
       } else if (isYaml && /^\s*-\s+(?:name|uses|run)\s*:/.test(text)) {
         for (const v of [...validatedVars]) {
           if (!v.includes(".")) validatedVars.delete(v);
         }
+        bearerHeaderVars.clear();
         caseState = null;
         ifStack.length = 0;
       } else if (
@@ -295,11 +264,12 @@ export function ciCurlUnpinnedBearer(repo) {
         )
       ) {
         validatedVars.clear();
+        bearerHeaderVars.clear();
         caseState = null;
         ifStack.length = 0;
       }
 
-      if (/^\s*else\b/.test(trimmed) && ifStack.length > 0) {
+      if (/^else\b/.test(trimmed) && ifStack.length > 0) {
         const top = ifStack.at(-1);
         if (top) {
           top.inElse = true;
@@ -307,7 +277,7 @@ export function ciCurlUnpinnedBearer(repo) {
             for (const v of top.vars) validatedVars.delete(v);
           }
         }
-      } else if (/^\s*fi\b/.test(trimmed) && ifStack.length > 0) {
+      } else if (/^fi\b/.test(trimmed) && ifStack.length > 0) {
         const top = ifStack.pop();
         if (top) {
           if (top.kind === "negated" && top.sawExit) {
@@ -333,26 +303,22 @@ export function ciCurlUnpinnedBearer(repo) {
         };
         lineToScan = (caseStart[2] ?? "").trim();
       }
-
       if (caseState) {
         for (const patMatch of lineToScan.matchAll(
           /(?:^|;;)\s*([^)=\n][^)\n]*)\)/g,
         )) {
           const pat = (patMatch[1] ?? "").trim();
-          const armBody = (
-            lineToScan
-              .slice((patMatch.index ?? 0) + patMatch[0].length)
-              .split(/;;|\besac\b/)[0] ?? ""
-          ).trim();
+          const after = lineToScan.slice(
+            (patMatch.index ?? 0) + patMatch[0].length,
+          );
+          const armBody = (after.split(/;;|\besac\b/)[0] ?? "").trim();
           if (pat === "*") {
             caseState.wildcardSeen = true;
-            caseState.inWildcard = !lineToScan
-              .slice((patMatch.index ?? 0) + patMatch[0].length)
-              .includes(";;");
+            caseState.inWildcard = !after.includes(";;");
             if (failTerminator.test(armBody)) caseState.wildcardExits = true;
             for (const v of caseState.vars) validatedVars.delete(v);
           } else if (
-            pinnedHttpsHost.test(pat) &&
+            isPinnedBoundaryPattern(pat) &&
             !failTerminator.test(armBody)
           ) {
             caseState.pinnedMatched = true;
@@ -401,71 +367,65 @@ export function ciCurlUnpinnedBearer(repo) {
         });
       }
 
-      const assign =
-        /^(?:(?:export|local|readonly|declare(?:\s+-[a-zA-Z]+)*)\s+)?([A-Za-z_][A-Za-z0-9_]*)=([^=].*|$)/.exec(
-          trimmed,
-        );
-      if (assign && !trimmed.startsWith("[[") && !trimmed.startsWith("[")) {
-        const lhs = assign[1] ?? "";
-        const rhsVars = extractVars(assign[2] ?? "");
-        if (rhsVars.length > 0 && rhsVars.every((v) => validatedVars.has(v))) {
-          validatedVars.add(lhs);
-        } else {
-          validatedVars.delete(lhs);
-        }
-      }
-
-      if (!/\bcurl\b/.test(trimmed)) continue;
-      const segments = trimmed.split(/&&|\|\||;|\||\n|'''|"""/);
-      for (const seg of segments) {
-        const curlAt = seg.search(/\bcurl\b/);
-        if (curlAt === -1) continue;
-        const cmd = seg.slice(curlAt);
-        if (!/Authorization\s*:\s*Bearer\b/i.test(cmd)) continue;
-        const tokens = shellTokens(cmd);
-        const hasDisable = tokens.includes("--disable");
-        const hasGloboff =
-          tokens.includes("--globoff") ||
-          tokens.some((t) => /^-[a-zA-Z]*g[a-zA-Z]*$/.test(t));
-        /** @type {string[]} */
-        const urls = [];
-        for (let i = 1; i < tokens.length; i += 1) {
-          const tok = tokens[i] ?? "";
-          if (tok === "--url") {
-            const next = tokens[i + 1];
-            if (next) urls.push(next);
-            i += 1;
-          } else if (tok.startsWith("--url=")) {
-            urls.push(tok.slice(6));
-          } else if (curlValueFlags.has(tok)) {
-            i += 1;
-          } else if (tok.startsWith("-")) {
-            continue;
-          } else if (/^https?:\/\//i.test(tok) || tok.includes("$")) {
-            urls.push(tok);
+      for (const stmt of splitShellStatements(trimmed)) {
+        applyAssignment(stmt, validatedVars, bearerHeaderVars);
+        if (!/\bcurl\b/.test(stmt)) continue;
+        for (const seg of splitPipesOutsideQuotes(stmt)) {
+          const curlAt = seg.search(/\bcurl\b/);
+          if (curlAt === -1) continue;
+          const cmd = seg.slice(curlAt);
+          const tokens = shellTokens(cmd);
+          const sendsBearer =
+            /Authorization\s*:\s*Bearer\b/i.test(cmd) ||
+            tokens.some((t) =>
+              extractVars(t).some((v) => bearerHeaderVars.has(v)),
+            );
+          if (!sendsBearer) continue;
+          const hasDisable = tokens.includes("--disable");
+          const hasGloboff =
+            tokens.includes("--globoff") ||
+            tokens.some((t) => /^-[a-zA-Z]*g[a-zA-Z]*$/.test(t));
+          /** @type {string[]} */
+          const urls = [];
+          for (let i = 1; i < tokens.length; i += 1) {
+            const tok = tokens[i] ?? "";
+            if (tok === "--url") {
+              const next = tokens[i + 1];
+              if (next) urls.push(next);
+              i += 1;
+            } else if (tok.startsWith("--url=")) {
+              urls.push(tok.slice(6));
+            } else if (curlValueFlags.has(tok)) {
+              i += 1;
+            } else if (tok.startsWith("-")) {
+              continue;
+            } else if (/^https?:\/\//i.test(tok) || tok.includes("$")) {
+              urls.push(tok);
+            }
           }
+          const paramUrls = urls.filter(isParameterizedOrigin);
+          if (paramUrls.length === 0) continue;
+          const allPinned = paramUrls.every((u) => {
+            const vars = originVars(u);
+            return (
+              vars.length > 0 &&
+              vars.every(
+                (v) =>
+                  validatedVars.has(v) ||
+                  validation.sameLineAndVars.includes(v),
+              )
+            );
+          });
+          if (hasDisable && hasGloboff && allPinned) continue;
+          findings.push({
+            rule: "ci-curl-unpinned-bearer",
+            path,
+            line,
+            message:
+              "curl sends Authorization: Bearer to a parameter-controlled URL without `--disable --globoff` and pinned HTTPS host boundary validation",
+            text: cmd.slice(0, 120),
+          });
         }
-        const paramUrls = urls.filter(isParameterizedOrigin);
-        if (paramUrls.length === 0) continue;
-        const allPinned = paramUrls.every((u) => {
-          const vars = originVars(u);
-          return (
-            vars.length > 0 &&
-            vars.every(
-              (v) =>
-                validatedVars.has(v) || validation.sameLineAndVars.includes(v),
-            )
-          );
-        });
-        if (hasDisable && hasGloboff && allPinned) continue;
-        findings.push({
-          rule: "ci-curl-unpinned-bearer",
-          path,
-          line,
-          message:
-            "curl sends Authorization: Bearer to a parameter-controlled URL without `--disable --globoff` and pinned HTTPS host validation for its URL variable",
-          text: cmd.slice(0, 120),
-        });
       }
     }
   }

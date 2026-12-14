@@ -86,15 +86,17 @@ describe("Nov 2026 defect-prevention rules (RRDPLAT-323)", () => {
         await hits({
           "tests/ok.e2e.test.ts":
             "// Test classification: e2e\n// Scope: replaces old integration flow\nimport { test } from 'node:test';\ntest('ok', () => {});\n",
-          "tests/ok-runs.e2e.test.ts":
-            "// Runs: e2e\nimport { test } from 'node:test';\ntest('ok', () => {});\n",
+          "tests/non-canonical-runs.e2e.test.ts":
+            "// Runs: e2e\nimport { test } from 'node:test';\ntest('non-canonical', () => {});\n",
+          "tests/non-canonical-short.e2e.test.ts":
+            "// Classification: e2e\nimport { test } from 'node:test';\ntest('non-canonical', () => {});\n",
           "tests/ok.integration.test.ts":
             "// Test classification: integration\nimport { test } from 'node:test';\n",
           "tests/empty.e2e.test.ts": "",
           "tests/bad-integration.e2e.test.ts":
             "// Test classification: integration\nimport { test } from 'node:test';\n",
           "tests/bad-unit.e2e.test.ts":
-            "// Classification: unit\nimport { test } from 'node:test';\n",
+            "// Test classification: unit\nimport { test } from 'node:test';\n",
           "tests/bad-runs.e2e.test.ts":
             "// Runs: integration\nimport { test } from 'node:test';\n",
           "tests/mixed.e2e.test.ts":
@@ -109,6 +111,8 @@ describe("Nov 2026 defect-prevention rules (RRDPLAT-323)", () => {
         "e2e-test-classification tests/bad-unit.e2e.test.ts:1",
         "e2e-test-classification tests/missing.e2e.test.ts:1",
         "e2e-test-classification tests/mixed.e2e.test.ts:1",
+        "e2e-test-classification tests/non-canonical-runs.e2e.test.ts:1",
+        "e2e-test-classification tests/non-canonical-short.e2e.test.ts:1",
       ],
     );
   });
@@ -129,20 +133,23 @@ describe("Nov 2026 defect-prevention rules (RRDPLAT-323)", () => {
           "web/tests/bad.component.test.tsx":
             [
               'import { setTimeout as delay } from "node:timers/promises";',
+              'import { setTimeout as syncWait } from "node:timers";',
               "async function run() {",
               "  await new Promise((resolve) => setTimeout(resolve, 10));",
               "  await sleep(25);",
               "  globalThis.setTimeout(() => {}, 50);",
               "  await delay(15);",
+              "  await new Promise((resolve) => syncWait(resolve, 10));",
               "}",
             ].join("\n") + "\n",
         })
       ).sort(),
       [
-        "component-test-realtime-wait web/tests/bad.component.test.tsx:3",
         "component-test-realtime-wait web/tests/bad.component.test.tsx:4",
         "component-test-realtime-wait web/tests/bad.component.test.tsx:5",
         "component-test-realtime-wait web/tests/bad.component.test.tsx:6",
+        "component-test-realtime-wait web/tests/bad.component.test.tsx:7",
+        "component-test-realtime-wait web/tests/bad.component.test.tsx:8",
       ],
     );
   });

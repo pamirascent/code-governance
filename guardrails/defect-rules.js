@@ -160,7 +160,7 @@ const e2eTestGlob = "**/*.e2e.{test,spec}.{ts,tsx,mts,cts,js,jsx,mjs,cjs}";
 const componentTestGlob =
   "**/*.component.{test,spec}.{tsx,ts,jsx,js,mts,cts,mjs,cjs}";
 const classificationHeader =
-  /^\s*(?:\/\/|\/\*+|\*)?\s*(?:(?:Test\s+)?[Cc]lassification|Runs)\s*:\s*([^\n*]+)/;
+  /^\s*(?:\/\/|\/\*+|\*)?\s*Test\s+[Cc]lassification\s*:\s*([^\n*]+)/;
 const nonE2eClassMarker = /\b(?:integration|unit|component|contract)\b/i;
 
 /**
