@@ -181,6 +181,10 @@ for (const repository of [
         audited && eligible,
         JSON.stringify({ repository, updateType, isVulnerabilityAlert }),
       );
+      assert.equal(
+        result.rebaseWhen,
+        audited && eligible ? "behind-base-branch" : "conflicted",
+      );
       if (!action) assert.equal(result.allowedVersions, "<6.1.0");
     }
   }

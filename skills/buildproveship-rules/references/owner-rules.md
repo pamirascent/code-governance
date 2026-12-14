@@ -33,7 +33,7 @@ These apply to every product and every agent. Product files add to them.
 - 2026-12-02: Dev runs on any machine with Docker (macOS, Linux, Windows through WSL), never only on a Mac. Dev launch
   files use `BPS_` settings with documented defaults, not Mac-only paths or commands. UAT and Production deploys are
   unchanged (RRDPLAT-188).
-- Renovate opens monthly updates and weekly security fixes. Only allowlisted repositories with required green Linux CI automerge eligible non-major and security PRs. Other majors and all code-governance repository PRs require manual merge.
+- 2026-12-14: Renovate opens monthly updates and weekly security fixes. Only allowlisted repositories with required green Linux CI automerge eligible non-major and security PRs. Other majors and all code-governance repository PRs require manual merge.
 
 - 2026-12-07: Work never depends on Claude. Any agent (Copilot, Codex/ChatGPT, local models) carries on from
   `AGENTS.md`, these plain Markdown rules, Jira filter 10094 "Start here" and the Confluence handover RRDOCS 31916034
@@ -211,7 +211,7 @@ for the owner (RRDPLAT-210).
 ## GitHub Actions cost rules (non-negotiable)
 
 - 2026-12-12: **PR concurrency & draft skips:** Every `pull_request` workflow must set `concurrency` with `cancel-in-progress: true` (never cancel `merge_group` or deploy/release workflows), skip draft PRs (`if: ${{ !github.event.pull_request.draft }}`), and include `ready_for_review` in `pull_request.types` whenever `types:` is specified.
-- 2026-12-12: **Docs-only skipping:** Skip docs-only (`*.md`, `docs/**`, `LICENSE`) PRs. Use `paths-ignore` only when no required branch-protection check exists; on repos with required status checks (`ci / ci`, `verify`), classify changed files inside the job before `actions/checkout` and exit 0 so the required check does not hang.
+- 2026-12-14: **Docs-only skipping:** Ready Renovate PRs must run the full required Linux checks even for documentation changes. For other authors, skip docs-only (`*.md`, `docs/**`, `LICENSE`) PRs. Use `paths-ignore` only when no required branch-protection check exists; on repos with required status checks (`ci / ci`, `verify`), classify changed files inside the job before `actions/checkout` and exit 0 so the required check does not hang.
 - 2026-12-12: **Lockfile-only store caches:** Never include `${{ github.sha }}` or `${{ github.run_id }}` in a package-manager store cache key (`~/.local/share/pnpm/store`, `~/.npm`, `~/.cache/pip`, `~/.cache/uv`); key store caches strictly on `hashFiles()` of the lockfile. Keep small incremental check caches (`.cache/tsc`, `.cache/eslint`, `.cache/prettier`) in a separate cache entry.
 - 2026-12-12: **No uncached installs or tool builds:** Every hosted job running `pnpm install`, `npm ci`, or tool installers (`oasdiff`, `gitleaks`, Playwright Chromium, Terraform, TFLint/Checkov) must restore a version/lockfile-keyed cache.
 - 2026-12-12: **Check registry before building:** In deploy workflows, check ECR for immutable tags (`$REF-$ARCH`) before running `setup-node`, `pnpm install`, or `build`. Use BuildKit inline cache (`--cache-to type=inline` with `--cache-from type=registry,ref=$repo:$prev_tag` and `--provenance=false --sbom=false`) against immutable ECR repositories instead of GitHub Actions cache for Docker layers.

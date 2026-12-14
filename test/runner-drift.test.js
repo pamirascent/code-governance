@@ -58,7 +58,7 @@ test("the declared runner cap is compared with RUNNERS_MAXIMUM_COUNT", () => {
   assert.throws(() => liveMax("{}"), /RUNNERS_MAXIMUM_COUNT not set/);
 });
 
-test("the Renovate preset rebases only on conflict and groups digest pins weekly", () => {
+test("the Renovate preset rebases on conflict by default and groups digest pins monthly", () => {
   const preset = JSON.parse(readFileSync("default.json", "utf8"));
   assert.equal(preset.rebaseWhen, "conflicted");
   assert.ok(

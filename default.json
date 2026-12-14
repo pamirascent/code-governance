@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "BuildProveShip monthly dependency updates and weekly security fixes. Only audited repositories with required Linux CI can automerge eligible PRs.",
+  "description": "Extend github>pamirascent/code-governance for monthly dependency updates and weekly security fixes. Only audited repositories with required Linux CI can automerge eligible PRs.",
   "extends": [
     "config:recommended",
     ":semanticCommitsDisabled",
@@ -13,7 +13,7 @@
   "minimumReleaseAge": "3 days",
   "prConcurrentLimit": 2,
   "prHourlyLimit": 2,
-  "rebaseWhen": "behind-base-branch",
+  "rebaseWhen": "conflicted",
   "rangeStrategy": "pin",
   "labels": ["dependencies"],
   "npmrc": "@buildproveship:registry=https://npm.pkg.github.com/",
@@ -130,6 +130,7 @@
         "isVulnerabilityAlert = true",
         "updateType in [\"minor\", \"patch\", \"pin\", \"digest\", \"pinDigest\"]"
       ],
+      "rebaseWhen": "behind-base-branch",
       "automerge": true
     }
   ],
