@@ -15,6 +15,11 @@ async function hits(files) {
     .sort();
 }
 
+/** @param {string} varName */
+function bearerCurlLine(varName) {
+  return `curl --disable --globoff --proto "=https" -fsS -H "Authorization: Bearer $TOKEN" "$${varName}"`;
+}
+
 describe("ci-curl-unpinned-bearer (RRDPLAT-608)", () => {
   test("flags parameterized bearer curl URLs missing --disable --globoff or pinned HTTPS hosts", async () => {
     assert.deepEqual(
@@ -54,13 +59,36 @@ describe("ci-curl-unpinned-bearer (RRDPLAT-608)", () => {
           "      - run: |",
           '          curl -fsS -H "Authorization: Bearer ${{ secrets.TOKEN }}" --url "${{ inputs.upload_url }}"',
         ].join("\n"),
+        "scripts/marker-assignment.sh": [
+          "#!/usr/bin/env bash",
+          "PINNED_HOST=https://evil.example",
+          "ALLOWED_URL=https://evil.example",
+          bearerCurlLine("UPLOAD_URL"),
+        ].join("\n"),
+        "scripts/unrelated-case.sh": [
+          "#!/usr/bin/env bash",
+          'case "$BPS_UPLOAD_URL" in',
+          "  https://uploads.buildproveship.example/*) ;;",
+          "  *) exit 1 ;;",
+          "esac",
+          bearerCurlLine("UNTRUSTED_URL"),
+        ].join("\n"),
+        "scripts/reassigned-url.sh": [
+          "#!/usr/bin/env bash",
+          '[[ "$UPLOAD_URL" =~ ^https://uploads\\.buildproveship\\.example(/|$) ]] || exit 1',
+          'UPLOAD_URL="$UNTRUSTED_INPUT"',
+          bearerCurlLine("UPLOAD_URL"),
+        ].join("\n"),
       }),
       [
         "ci-curl-unpinned-bearer .github/workflows/upload.yml:7",
         "ci-curl-unpinned-bearer products/releases/Jenkinsfile.runs-1:2",
+        "ci-curl-unpinned-bearer scripts/marker-assignment.sh:4",
         "ci-curl-unpinned-bearer scripts/missing-flags.sh:6",
+        "ci-curl-unpinned-bearer scripts/reassigned-url.sh:4",
         "ci-curl-unpinned-bearer scripts/scheme-only-regex.sh:3",
         "ci-curl-unpinned-bearer scripts/unpinned.sh:2",
+        "ci-curl-unpinned-bearer scripts/unrelated-case.sh:6",
       ],
     );
   });
@@ -87,6 +115,12 @@ describe("ci-curl-unpinned-bearer (RRDPLAT-608)", () => {
           "      - run: |",
           '          [[ "$UPLOAD_URL" =~ ^https://uploads\\.buildproveship\\.example(/|$) ]] || exit 1',
           '          curl --disable -g --proto "=https" -fsS -H "Authorization: Bearer $TOKEN" "$UPLOAD_URL"',
+        ].join("\n"),
+        "scripts/derived-target.sh": [
+          "#!/usr/bin/env bash",
+          '[[ "$BPS_UPLOAD_URL" =~ ^https://uploads\\.buildproveship\\.example(/|$) ]] || exit 1',
+          'TARGET_URL="${BPS_UPLOAD_URL}/api/results"',
+          'curl --disable --globoff --proto "=https" -fsS -H "Authorization: Bearer $TOKEN" "$TARGET_URL"',
         ].join("\n"),
         "scripts/literal-host.sh":
           'curl -fsS -H "Authorization: Bearer $TOKEN" "https://api.github.com/repos/$OWNER/$REPO"\n',

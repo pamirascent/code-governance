@@ -276,24 +276,19 @@ export function nonAtomicConfigWriteLocations(source, path) {
       }
     }
 
-    if (renames.length === 0) {
-      for (const wr of writes) {
-        const target = wr.arguments[0];
-        if (
-          !isLiveConfigTarget(target) ||
-          hasExclusiveWxFlag(wr.arguments[2])
-        ) {
-          continue;
-        }
-        const pos = wr.getStart(file);
-        if (!reportedCalls.has(pos)) {
-          reportedCalls.add(pos);
-          findings.push({
-            line: file.getLineAndCharacterOfPosition(pos).line + 1,
-            message:
-              "non-atomic direct write to live config/membership file: write to a staged temp file, fsync, and atomically rename into place",
-          });
-        }
+    for (const wr of writes) {
+      const target = wr.arguments[0];
+      if (!isLiveConfigTarget(target) || hasExclusiveWxFlag(wr.arguments[2])) {
+        continue;
+      }
+      const pos = wr.getStart(file);
+      if (!reportedCalls.has(pos)) {
+        reportedCalls.add(pos);
+        findings.push({
+          line: file.getLineAndCharacterOfPosition(pos).line + 1,
+          message:
+            "non-atomic direct write to live config/membership file: write to a staged temp file, fsync, and atomically rename into place",
+        });
       }
     }
   }

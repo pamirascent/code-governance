@@ -218,6 +218,13 @@ describe("28 Nov 2026 review rules", () => {
             "  writeFileSync(configPath, data);",
             "}",
           ].join("\n"),
+          "src/bad-direct-with-rename.ts": [
+            'import { renameSync, writeFileSync } from "node:fs";',
+            "export function save(configPath: string, otherTmp: string, otherPath: string, data: string) {",
+            "  writeFileSync(configPath, data);",
+            "  renameSync(otherTmp, otherPath);",
+            "}",
+          ].join("\n"),
           "src/bad-unlink.ts": [
             'import { renameSync, unlinkSync } from "node:fs";',
             "export function replace(membershipsPath: string) {",
@@ -256,7 +263,12 @@ describe("28 Nov 2026 review rules", () => {
           ].join("\n"),
         })
       ).sort(),
-      ["src/bad-direct.ts:3", "src/bad-swap.ts:6", "src/bad-unlink.ts:3"],
+      [
+        "src/bad-direct-with-rename.ts:3",
+        "src/bad-direct.ts:3",
+        "src/bad-swap.ts:6",
+        "src/bad-unlink.ts:3",
+      ],
     );
   });
 });
