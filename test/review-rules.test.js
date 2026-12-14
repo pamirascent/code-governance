@@ -283,6 +283,12 @@ describe("28 Nov 2026 review rules", () => {
             "  }",
             "}",
           ].join("\n"),
+          "scripts/update-config.ts": [
+            'import { writeFileSync } from "node:fs";',
+            "export function save(configPath: string, data: string) {",
+            "  writeFileSync(configPath, data);",
+            "}",
+          ].join("\n"),
           "src/bad-direct.ts": [
             'import { writeFileSync } from "node:fs";',
             "export function save(configPath: string, data: string) {",
@@ -335,6 +341,7 @@ describe("28 Nov 2026 review rules", () => {
         })
       ).sort(),
       [
+        "scripts/update-config.ts:3",
         "src/bad-direct-with-rename.ts:3",
         "src/bad-direct.ts:3",
         "src/bad-for-indexed.ts:6",

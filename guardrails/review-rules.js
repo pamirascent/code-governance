@@ -333,13 +333,13 @@ function docVersionMismatch(repo, config) {
   });
 }
 
-const runtimeExemptGlobs = [
+const nonAtomicExemptGlobs = [
   ...alwaysExcluded,
   ...fixtureGlobs,
   ...skillCopies,
   ...testGlobs,
-  "**/scripts/**",
 ];
+const unboundedCacheExemptGlobs = [...nonAtomicExemptGlobs, "**/scripts/**"];
 
 /**
  * RRDPLAT-608: uncapped in-memory `Map`/`Set` replay or cache stores in long-lived handlers.
@@ -350,7 +350,7 @@ function unboundedReplayCache(repo) {
   /** @type {Finding[]} */
   const findings = [];
   for (const path of repo.paths.filter(
-    (p) => matches(p, jsSource) && !matches(p, runtimeExemptGlobs),
+    (p) => matches(p, jsSource) && !matches(p, unboundedCacheExemptGlobs),
   )) {
     const source = repo.read(path);
     const lines = source.split("\n");
@@ -378,7 +378,7 @@ function nonAtomicConfigWrite(repo) {
   /** @type {Finding[]} */
   const findings = [];
   for (const path of repo.paths.filter(
-    (p) => matches(p, jsSource) && !matches(p, runtimeExemptGlobs),
+    (p) => matches(p, jsSource) && !matches(p, nonAtomicExemptGlobs),
   )) {
     const source = repo.read(path);
     const lines = source.split("\n");

@@ -1,9 +1,52 @@
 // Syntax and host-boundary validation helpers for the `ci-curl-unpinned-bearer` guardrail.
 
 const pinnedHttpsRegexPrefix =
-  /^\^https:(?:\/|\\\/){2}(?:localhost|127\\?\.0\\?\.0\\?\.1|[A-Za-z0-9\\_-]+(?:\.[A-Za-z0-9\\_-]+)+)(?::(?:[0-9]+|\\d\+|\[0-9\]\+))?(.*)$/i;
+  /^\^https:(?:\/|\\\/){2}([A-Za-z0-9_-]+(?:\\\.[A-Za-z0-9_-]+)+)(?::(?:[0-9]+|\\d\+|\[0-9\]\+))?(.*)$/i;
 const regexHostBoundary =
   /^(?:\\?\/|\$|\[(?=\/|\$|\\\/)[^\]*+?]*\]|\((?:\?:)?(?:\\?\/[^|*+?\]]*|\$)(?:\|(?:\\?\/[^|*+?\]]*|\$))*\))/;
+const pinnedBoundaryUrl =
+  /^https:\/\/([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)(?::[0-9]+)?(.*)$/i;
+
+/**
+ * Reject localhost, `.local`/`.internal` suffixes, userinfo, and IPv4/IPv6 addresses.
+ *
+ * @param {string} rawHost
+ */
+function isSafePublicHost(rawHost) {
+  const host = rawHost.toLowerCase().replace(/:\d+$/, "");
+  if (
+    !host ||
+    host.includes("@") ||
+    host.includes("[") ||
+    host.includes("]") ||
+    host.includes(":")
+  ) {
+    return false;
+  }
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(host)) return false;
+  return !(
+    host === "localhost" ||
+    host.endsWith(".localhost") ||
+    host.endsWith(".local") ||
+    host.endsWith(".internal") ||
+    host.endsWith(".localdomain")
+  );
+}
+
+/**
+ * Require a safe public hostname that appears in the repository's configured `ciCurl.allowedHosts`.
+ *
+ * @param {string} rawHost
+ * @param {readonly string[] | undefined} allowedHosts
+ */
+function isApprovedHost(rawHost, allowedHosts) {
+  const host = rawHost.toLowerCase();
+  if (!isSafePublicHost(host) || !allowedHosts || allowedHosts.length === 0) {
+    return false;
+  }
+  const allowed = new Set(allowedHosts.map((h) => h.toLowerCase()));
+  return allowed.has(host) || allowed.has(host.replace(/:\d+$/, ""));
+}
 
 /**
  * Split a regex string on top-level `|` alternations (paren depth 0, outside `[...]`).
@@ -48,8 +91,37 @@ function splitTopLevelRegexAlternations(pattern) {
   return parts;
 }
 
-const pinnedBoundaryUrl =
-  /^https:\/\/(?:localhost|127\.0\.0\.1|[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)+)(?::[0-9]+)?(.*)$/i;
+/**
+ * Split a shell `case` pattern on unescaped `|` outside quotes.
+ *
+ * @param {string} pattern
+ */
+function splitShellAlternations(pattern) {
+  /** @type {string[]} */
+  const parts = [];
+  let start = 0;
+  /** @type {string | null} */
+  let quote = null;
+  for (let i = 0; i < pattern.length; i += 1) {
+    const ch = pattern[i] ?? "";
+    if (quote) {
+      if (ch === "\\" && quote === '"' && i + 1 < pattern.length) i += 1;
+      else if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === "\\" && i + 1 < pattern.length) {
+      i += 1;
+      continue;
+    }
+    if (ch === "'" || ch === '"') quote = ch;
+    else if (ch === "|") {
+      parts.push(pattern.slice(start, i));
+      start = i + 1;
+    }
+  }
+  parts.push(pattern.slice(start));
+  return parts;
+}
 
 /** @param {string} segment */
 export function shellTokens(segment) {
@@ -64,16 +136,12 @@ export function shellTokens(segment) {
       if (ch === "\\" && quote === '"' && i + 1 < segment.length) {
         current += segment[i + 1] ?? "";
         i += 1;
-      } else if (ch === quote) {
-        quote = null;
-      } else {
-        current += ch;
-      }
+      } else if (ch === quote) quote = null;
+      else current += ch;
       continue;
     }
-    if (ch === "'" || ch === '"') {
-      quote = ch;
-    } else if (/\s/.test(ch)) {
+    if (ch === "'" || ch === '"') quote = ch;
+    else if (/\s/.test(ch)) {
       if (current !== "") {
         tokens.push(current);
         current = "";
@@ -81,9 +149,7 @@ export function shellTokens(segment) {
     } else if (ch === "\\" && i + 1 < segment.length) {
       current += segment[i + 1] ?? "";
       i += 1;
-    } else {
-      current += ch;
-    }
+    } else current += ch;
   }
   if (current !== "") tokens.push(current);
   return tokens;
@@ -92,8 +158,7 @@ export function shellTokens(segment) {
 /** @param {string} url */
 export function isParameterizedOrigin(url) {
   const cleaned = url.replace(/^["']|["']$/g, "");
-  if (cleaned.startsWith("$")) return true;
-  return /^https?:\/\/[^/]*\$/i.test(cleaned);
+  return cleaned.startsWith("$") || /^https?:\/\/[^/]*\$/i.test(cleaned);
 }
 
 /** @param {string} text @returns {string[]} */
@@ -115,14 +180,24 @@ export function extractVars(text) {
   return [...vars];
 }
 
+/** @param {string} operand @returns {string | null} */
+function singleOperandVar(operand) {
+  const cleaned = operand.trim().replace(/^["']|["']$/g, "");
+  return (
+    /^\$\{\{\s*([A-Za-z_][A-Za-z0-9_.]*)\s*\}\}$/.exec(cleaned)?.[1] ??
+    /^\$\{([A-Za-z_][A-Za-z0-9_.]*)\}$/.exec(cleaned)?.[1] ??
+    /^\$([A-Za-z_][A-Za-z0-9_]*)$/.exec(cleaned)?.[1] ??
+    null
+  );
+}
+
 /** @param {string} url @returns {string[]} */
 export function originVars(url) {
   const cleaned = url.replace(/^["']|["']$/g, "");
   let origin = cleaned;
   if (/^https?:\/\//i.test(cleaned)) {
     const schemeEnd = cleaned.indexOf("://") + 3;
-    const rest = cleaned.slice(schemeEnd);
-    const sep = rest.search(/[/?#]/);
+    const sep = cleaned.slice(schemeEnd).search(/[/?#]/);
     origin = sep === -1 ? cleaned : cleaned.slice(0, schemeEnd + sep);
   } else {
     let depth = 0;
@@ -141,11 +216,13 @@ export function originVars(url) {
 }
 
 /**
- * Verify a regex host pattern anchors at `^https://` and ends at a host boundary (`/`, `$`, `(/|$)`).
+ * Verify a regex host pattern anchors at `^https://`, escapes host dots (`\.`), approves every branch host,
+ * and ends at a host boundary (`/`, `$`, `(/|$)`).
  *
  * @param {string} pattern
+ * @param {readonly string[] | undefined} allowedHosts
  */
-export function isPinnedRegexPattern(pattern) {
+export function isPinnedRegexPattern(pattern, allowedHosts) {
   let cleaned = pattern.trim().replace(/^["']|["']$/g, "");
   if (cleaned.startsWith("/") && cleaned.endsWith("/") && cleaned.length > 2) {
     cleaned = cleaned.slice(1, -1).replace(/\\\//g, "/");
@@ -154,73 +231,67 @@ export function isPinnedRegexPattern(pattern) {
   if (!branches || branches.length === 0) return false;
   return branches.every((branch) => {
     const match = pinnedHttpsRegexPrefix.exec(branch.trim());
-    return Boolean(match && regexHostBoundary.test(match[1] ?? ""));
+    if (!match) return false;
+    const host = (match[1] ?? "").replace(/\\\./g, ".");
+    return (
+      isApprovedHost(host, allowedHosts) &&
+      regexHostBoundary.test(match[2] ?? "")
+    );
   });
 }
 
 /**
- * Verify a prefix or glob pattern names a literal HTTPS host with a valid boundary.
+ * Verify a prefix or `case` glob pattern names approved HTTPS hosts across all `|` alternatives with a valid boundary.
  *
  * @param {string} pattern
- * @param {{ requireSlash?: boolean }} [opts]
+ * @param {{ requireSlash?: boolean; allowedHosts?: readonly string[] }} [opts]
  */
 export function isPinnedBoundaryPattern(pattern, opts = {}) {
-  if (/(?<!\\)\$/.test(pattern)) return false;
-  const cleaned = pattern.replace(/["']/g, "").trim();
-  const match = pinnedBoundaryUrl.exec(cleaned);
-  if (!match) return false;
-  const rest = match[1] ?? "";
-  if (opts.requireSlash) return rest.startsWith("/");
-  return rest === "" || rest.startsWith("/");
-}
-
-/** @param {string} operand @returns {string | null} */
-function singleOperandVar(operand) {
-  const cleaned = operand.trim().replace(/^["']|["']$/g, "");
-  return (
-    /^\$\{\{\s*([A-Za-z_][A-Za-z0-9_.]*)\s*\}\}$/.exec(cleaned)?.[1] ??
-    /^\$\{([A-Za-z_][A-Za-z0-9_.]*)\}$/.exec(cleaned)?.[1] ??
-    /^\$([A-Za-z_][A-Za-z0-9_]*)$/.exec(cleaned)?.[1] ??
-    null
-  );
+  const alts = splitShellAlternations(pattern);
+  if (alts.length === 0) return false;
+  return alts.every((rawAlt) => {
+    if (/(?<!\\)\$/.test(rawAlt)) return false;
+    const cleaned = rawAlt.replace(/["']/g, "").trim();
+    const match = pinnedBoundaryUrl.exec(cleaned);
+    if (!match || !isApprovedHost(match[1] ?? "", opts.allowedHosts)) {
+      return false;
+    }
+    const rest = match[2] ?? "";
+    return opts.requireSlash
+      ? rest.startsWith("/")
+      : rest === "" || rest.startsWith("/");
+  });
 }
 
 /**
- * Evaluate a single binary comparison inside `[[ ... ]]`, `[ ... ]`, or `test ...`.
- *
  * @param {string} clause
+ * @param {readonly string[] | undefined} allowedHosts
  * @returns {{ vars: string[]; negated: boolean } | null}
  */
-function evalComparisonClause(clause) {
+function evalComparisonClause(clause, allowedHosts) {
   const trimmed = clause.trim();
   const regexOp = /^(.+?)\s*=~\s*(.+)$/.exec(trimmed);
   if (regexOp) {
     const v = singleOperandVar(regexOp[1] ?? "");
-    if (v && isPinnedRegexPattern(regexOp[2] ?? "")) {
-      return { vars: [v], negated: false };
-    }
-    return null;
+    return v && isPinnedRegexPattern(regexOp[2] ?? "", allowedHosts)
+      ? { vars: [v], negated: false }
+      : null;
   }
   const eqOp = /^(.+?)\s*(==|!=|=)\s*(.+)$/.exec(trimmed);
   if (!eqOp) return null;
-  const lhs = eqOp[1] ?? "";
-  const op = eqOp[2] ?? "";
-  const rhs = eqOp[3] ?? "";
-  const lhsVar = singleOperandVar(lhs);
-  const rhsVar = singleOperandVar(rhs);
-  const negated = op === "!=";
-  if (lhsVar && isPinnedBoundaryPattern(rhs)) {
+  const lhsVar = singleOperandVar(eqOp[1] ?? "");
+  const rhsVar = singleOperandVar(eqOp[3] ?? "");
+  const negated = eqOp[2] === "!=";
+  if (lhsVar && isPinnedBoundaryPattern(eqOp[3] ?? "", { allowedHosts })) {
     return { vars: [lhsVar], negated };
   }
-  if (rhsVar && isPinnedBoundaryPattern(lhs)) {
+  if (rhsVar && isPinnedBoundaryPattern(eqOp[1] ?? "", { allowedHosts })) {
     return { vars: [rhsVar], negated };
   }
   return null;
 }
 
 /**
- * Split a shell expression outside quotes and brackets cleanly into `[tokens, operators]`.
- *
  * @param {string} expr
  * @param {RegExp} opPattern
  * @returns {{ parts: string[]; ops: string[] }}
@@ -244,8 +315,7 @@ function splitBooleanClauses(expr, opPattern) {
       quote = ch;
       continue;
     }
-    const slice = expr.slice(i);
-    const match = opPattern.exec(slice);
+    const match = opPattern.exec(expr.slice(i));
     if (match) {
       parts.push(expr.slice(start, i));
       ops.push(match[1] ?? "");
@@ -258,11 +328,8 @@ function splitBooleanClauses(expr, opPattern) {
 }
 
 /**
- * Intersect clause variables across branches that all match the expected polarity.
- *
  * @param {({ vars: string[]; negated: boolean } | null)[]} results
  * @param {boolean} expectedNegated
- * @returns {{ vars: string[]; hasNegation: boolean } | null}
  */
 function intersectClauseVars(results, expectedNegated) {
   /** @type {string[] | null} */
@@ -278,8 +345,6 @@ function intersectClauseVars(results, expectedNegated) {
 }
 
 /**
- * Combine per-clause validation results using the chain's boolean combinators.
- *
  * @param {({ vars: string[]; negated: boolean } | null)[]} results
  * @param {string[]} ops
  * @param {string[]} [orOps]
@@ -312,167 +377,17 @@ export function combineClauseResults(
 }
 
 /**
- * Evaluate a full `[ ... ]` or `[[ ... ]]` expression, associating each host check with its operand variable only.
+ * Evaluate a `[ ... ]` or `[[ ... ]]` expression, associating each host check with its operand variable only.
  *
  * @param {string} expr
- * @returns {{ vars: string[]; hasNegation: boolean } | null}
+ * @param {readonly string[] | undefined} allowedHosts
  */
-export function evaluateBracketExpr(expr) {
+export function evaluateBracketExpr(expr, allowedHosts) {
   const { parts, ops } = splitBooleanClauses(expr, /^\s+(&&|\|\||-a|-o)\s+/);
   return combineClauseResults(
-    parts.map(evalComparisonClause),
+    parts.map((c) => evalComparisonClause(c, allowedHosts)),
     ops,
     ["||", "-o"],
     ["&&", "-a"],
   );
-}
-
-/**
- * Scan a shell line outside quotes and `[[ ... ]]` brackets, splitting on top-level `&&`/`||`
- * (and optionally `;` / triple quotes).
- *
- * @param {string} line
- * @param {boolean} statementMode
- * @returns {{ parts: string[]; ops: string[] }}
- */
-function scanTopLevelShell(line, statementMode) {
-  /** @type {string[]} */
-  const parts = [];
-  /** @type {string[]} */
-  const ops = [];
-  let start = 0;
-  /** @type {string | null} */
-  let quote = null;
-  let bracketDepth = 0;
-  for (let i = 0; i < line.length; i += 1) {
-    const ch = line[i] ?? "";
-    const two = line.slice(i, i + 2);
-    const three = line.slice(i, i + 3);
-    if (quote) {
-      if (ch === "\\" && quote === '"' && i + 1 < line.length) i += 1;
-      else if (ch === quote) quote = null;
-      continue;
-    }
-    if (statementMode && (three === "'''" || three === '"""')) {
-      parts.push(line.slice(start, i));
-      ops.push(three);
-      i += 2;
-      start = i + 1;
-    } else if (ch === "'" || ch === '"') {
-      quote = ch;
-    } else if (two === "[[") {
-      bracketDepth += 1;
-      i += 1;
-    } else if (two === "]]" && bracketDepth > 0) {
-      bracketDepth -= 1;
-      i += 1;
-    } else if (bracketDepth === 0 && (two === "&&" || two === "||")) {
-      parts.push(line.slice(start, i));
-      ops.push(two);
-      i += 1;
-      start = i + 1;
-    } else if (statementMode && bracketDepth === 0 && ch === ";") {
-      parts.push(line.slice(start, i));
-      ops.push(";");
-      start = i + 1;
-    }
-  }
-  parts.push(line.slice(start));
-  return { parts, ops };
-}
-
-/**
- * Split one logical shell line into top-level segments separated by `;`, `&&`, `||`, or triple quotes.
- *
- * @param {string} line
- * @returns {string[]}
- */
-export function splitShellStatements(line) {
-  return scanTopLevelShell(line, true)
-    .parts.map((s) => s.trim())
-    .filter(Boolean);
-}
-
-/**
- * Split one shell condition line at top-level `&&` / `||` outside quotes and `[[ ... ]]` brackets.
- *
- * @param {string} expr
- * @returns {{ parts: string[]; ops: string[] }}
- */
-export function splitTopLevelBooleans(expr) {
-  const { parts, ops } = scanTopLevelShell(expr, false);
-  return { parts: parts.map((s) => s.trim()), ops };
-}
-
-/**
- * Expand tracked shell string variables (single pass) for indirect header detection.
- *
- * @param {string} text
- * @param {Map<string, string>} stringVars
- */
-export function expandShellVars(text, stringVars) {
-  if (stringVars.size === 0 || !text.includes("$")) return text;
-  return text.replace(
-    /\$\{([A-Za-z_][A-Za-z0-9_]*)\}|\$([A-Za-z_][A-Za-z0-9_]*)/g,
-    (full, braced, bare) => {
-      const name = braced ?? bare ?? "";
-      return stringVars.get(name) ?? full;
-    },
-  );
-}
-
-const failTerminator = /\b(?:exit|return|die|err(?:or)?|abort|fail)\b/i;
-
-/** @param {string} snippet */
-export function nonEchoTerminates(snippet) {
-  return splitShellStatements(snippet).some((stmt) => {
-    const clean = stmt.replace(/^\s*(?:fi|;;)\s*/, "").trim();
-    return Boolean(
-      clean &&
-      !/^(?:echo|printf|logger|:)\b/i.test(clean) &&
-      failTerminator.test(clean),
-    );
-  });
-}
-
-/** @param {string} stmt */
-export function splitPipesOutsideQuotes(stmt) {
-  /** @type {string[]} */
-  const parts = [];
-  let start = 0;
-  /** @type {string | null} */
-  let quote = null;
-  for (let i = 0; i < stmt.length; i += 1) {
-    const ch = stmt[i] ?? "";
-    if (quote) {
-      if (ch === "\\" && quote === '"' && i + 1 < stmt.length) i += 1;
-      else if (ch === quote) quote = null;
-      continue;
-    }
-    if (ch === "'" || ch === '"') quote = ch;
-    else if (ch === "|") {
-      parts.push(stmt.slice(start, i));
-      start = i + 1;
-    }
-  }
-  parts.push(stmt.slice(start));
-  return parts;
-}
-
-/** @param {string} source @returns {{ line: number; text: string }[]} */
-export function joinContinuations(source) {
-  const rawLines = source.split("\n");
-  /** @type {{ line: number; text: string }[]} */
-  const logicalLines = [];
-  for (let i = 0; i < rawLines.length; i += 1) {
-    const startLine = i + 1;
-    let combined = rawLines[i] ?? "";
-    while (/\\\s*$/.test(combined) && i + 1 < rawLines.length) {
-      i += 1;
-      combined =
-        combined.replace(/\\\s*$/, " ") + (rawLines[i] ?? "").trimStart();
-    }
-    logicalLines.push({ line: startLine, text: combined });
-  }
-  return logicalLines;
 }

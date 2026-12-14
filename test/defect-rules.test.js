@@ -101,6 +101,8 @@ describe("Nov 2026 defect-prevention rules (RRDPLAT-323)", () => {
             "// Runs: integration\nimport { test } from 'node:test';\n",
           "tests/mixed.e2e.test.ts":
             "// Test classification: e2e | integration\nimport { test } from 'node:test';\n",
+          "tests/semicolon-mixed.e2e.test.ts":
+            "// Test classification: e2e; integration\nimport { test } from 'node:test';\n",
           "tests/missing.e2e.test.ts":
             "import { test } from 'node:test';\ntest('x', () => {});\n",
         })
@@ -113,6 +115,7 @@ describe("Nov 2026 defect-prevention rules (RRDPLAT-323)", () => {
         "e2e-test-classification tests/mixed.e2e.test.ts:1",
         "e2e-test-classification tests/non-canonical-runs.e2e.test.ts:1",
         "e2e-test-classification tests/non-canonical-short.e2e.test.ts:1",
+        "e2e-test-classification tests/semicolon-mixed.e2e.test.ts:1",
       ],
     );
   });

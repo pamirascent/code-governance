@@ -192,7 +192,7 @@ function e2eTestClassification(repo) {
       if (match) {
         foundLine = i + 1;
         foundRaw = trimmed;
-        foundValue = (match[1] ?? "").split(";")[0] ?? "";
+        foundValue = (match[1] ?? "").trim();
         break;
       }
     }

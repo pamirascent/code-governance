@@ -44,6 +44,7 @@ const jscpdFormats = "javascript,typescript,jsx,tsx,python";
  * @property {{ include?: string[] }} [skills]
  * @property {{ maxOldSpaceSizeMb?: number; reason?: string }} [memoryBudget]
  * @property {string[]} [enforce]
+ * @property {{ allowedHosts: string[] }} [ciCurl]
  */
 
 /**
