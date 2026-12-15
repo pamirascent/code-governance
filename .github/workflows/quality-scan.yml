@@ -143,7 +143,7 @@ jobs:
           set -euo pipefail
           prefix="$HOME/.cache/code-quality/git-2.56.1"
           if [ ! -x "$prefix/bin/git" ]; then
-            curl --proto '=https' --tlsv1.2 -fsSL --retry 3 -o "$RUNNER_TEMP/git.tar.xz" \
+            curl --disable --globoff --max-time 180 --proto '=https' --tlsv1.2 -fsSL --retry 3 -o "$RUNNER_TEMP/git.tar.xz" \
               "https://www.kernel.org/pub/software/scm/git/git-${GIT_VERSION}.tar.xz"
             echo "${GIT_SHA256}  $RUNNER_TEMP/git.tar.xz" | sha256sum -c -
             mkdir -p "$RUNNER_TEMP/git-src" "$prefix"
@@ -165,10 +165,8 @@ jobs:
         run: |
           node --input-type=module >> "$GITHUB_OUTPUT" <<'JS'
           import { customerEngineAllowed } from "./dist/src/scanner-policy.js";
-          const audience = "${{ github.repository_owner == 'pamirascent' && 'internal' || 'customer' }}";
-          console.log("audience=" + audience);
           for (const id of ["semgrep", "yamllint"]) {
-            console.log(id + "=" + (audience === "internal" || customerEngineAllowed(id)));
+            console.log(id + "=" + customerEngineAllowed(id));
           }
           JS
       - id: engines-cache
@@ -176,7 +174,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/code-quality/engines
-          key: cq-engines-${{ runner.os }}-${{ runner.arch }}-${{ inputs.code-governance-ref }}-${{ inputs.scanners }}-${{ steps.jvm.outputs.swift }}-${{ steps.admission.outputs.audience }}
+          key: cq-engines-${{ runner.os }}-${{ runner.arch }}-${{ inputs.code-governance-ref }}-${{ inputs.scanners }}-${{ steps.jvm.outputs.swift }}-customer
       - name: Install pinned engines (sha256-verified)
         run: |
           cache_dir="$HOME/.cache/code-quality/engines"
@@ -189,7 +187,7 @@ jobs:
           mkdir -p "$target_dir"
           node --input-type=module - install --dir "$target_dir" --scanners "$CQ_SCANNERS" --repo "$GITHUB_WORKSPACE" <<'JS'
           import { scanCommand } from "./.quality-tool/dist/src/quality-scan-cli.js";
-          process.exitCode = await scanCommand("${{ steps.admission.outputs.audience }}", process.argv.slice(2));
+          process.exitCode = await scanCommand("customer", process.argv.slice(2));
           JS
           if [ -f "$target_dir/install.json" ] && node -e 'const fs = require("fs"); const j = JSON.parse(fs.readFileSync(process.argv[1], "utf8")); process.exit(Object.keys(j.errors || {}).length === 0 ? 0 : 1);' "$target_dir/install.json"; then
             mkdir -p "$(dirname "$cache_dir")"
@@ -266,7 +264,7 @@ jobs:
           if [ -n "$CQ_ESLINT_TSCONFIG" ]; then args+=(--eslint-tsconfig "$CQ_ESLINT_TSCONFIG"); fi
           node --input-type=module - "${args[@]}" <<'JS'
           import { scanCommand } from "./.quality-tool/dist/src/quality-scan-cli.js";
-          process.exitCode = await scanCommand("${{ steps.admission.outputs.audience }}", process.argv.slice(2));
+          process.exitCode = await scanCommand("customer", process.argv.slice(2));
           JS
         env:
           SEMGREP_BIN: ${{ steps.semgrep.outputs.bin }}
