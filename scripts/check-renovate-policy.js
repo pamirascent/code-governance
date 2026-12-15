@@ -114,30 +114,59 @@ for (const { manager, depType, currentValue, newVersion } of runtimeCases) {
     `node ${currentValue} still covers ${newVersion}`,
   );
 }
-// Our own releases (RRDPLAT-40): the package and the shared-workflow tag open their pin PR at once.
+// Our own releases (RRDPLAT-40, RRDPLAT-573): the package and the shared-workflow tag open without dashboard approval, respect the repository's minimumReleaseAge, and always merge manually because consumers must run `buildproveship-guardrails sync`.
 for (const [manager, datasource, name] of [
   ["npm", "npm", "@pamirascent/code-governance"],
   ["github-actions", "github-tags", "pamirascent/code-governance"],
 ]) {
-  for (const updateType of ["patch", "minor", "major", "digest"]) {
+  for (const [repository, expectedReleaseAge] of [
+    ["buildproveship/buildproveship", "7 days"],
+    ["buildproveship/continuous-deployment", "3 days"],
+  ]) {
+    for (const updateType of ["patch", "minor", "major", "digest"]) {
+      const effective = await applyPackageRules({
+        ...config,
+        depName: name,
+        packageName: name,
+        depType: manager === "npm" ? "devDependencies" : "action",
+        manager,
+        datasource,
+        repository,
+        updateType,
+      });
+      const where = `${repository} ${name} (${manager}, ${updateType})`;
+      assert.equal(effective.groupName, "code-governance release", where);
+      assert.deepEqual(effective.schedule, ["at any time"], where);
+      assert.equal(effective.minimumReleaseAge, expectedReleaseAge, where);
+      assert.equal(effective.automerge, false, where);
+      assert.equal(effective.rebaseWhen, "conflicted", where);
+      assert.equal(effective.dependencyDashboardApproval, false, where);
+      // A shared-workflow tag stays a tag (`@vX.Y.Z`) where the caller wrote a tag: consumers guard that form.
+      assert.equal(effective.pinDigests, false, where);
+    }
+  }
+}
+// Design system packages also inherit the repository's minimumReleaseAge (no bypass).
+for (const name of ["@buildproveship/ui-web", "@buildproveship/tokens"]) {
+  for (const [repository, expectedReleaseAge] of [
+    ["buildproveship/buildproveship", "7 days"],
+    ["buildproveship/frontend-ui", "3 days"],
+  ]) {
     const effective = await applyPackageRules({
       ...config,
       depName: name,
       packageName: name,
-      depType: manager === "npm" ? "devDependencies" : "action",
-      manager,
-      datasource,
-      repository: "buildproveship/buildproveship",
-      updateType,
+      depType: "dependencies",
+      manager: "npm",
+      datasource: "npm",
+      repository,
+      updateType: "minor",
     });
-    const where = `${name} (${manager}, ${updateType})`;
-    assert.equal(effective.groupName, "code-governance release", where);
-    assert.deepEqual(effective.schedule, ["at any time"], where);
-    assert.equal(effective.minimumReleaseAge, null, where);
-    assert.equal(effective.automerge, updateType !== "major", where);
-    assert.equal(effective.dependencyDashboardApproval, false, where);
-    // A shared-workflow tag stays a tag (`@vX.Y.Z`) where the caller wrote a tag: consumers guard that form.
-    assert.equal(effective.pinDigests, false, where);
+    assert.equal(
+      effective.minimumReleaseAge,
+      expectedReleaseAge,
+      `${repository} ${name}`,
+    );
   }
 }
 // Exercise rule order with the pinned engine. Security alerts are marked by Renovate
@@ -196,10 +225,19 @@ for (const repository of [
         result.rebaseWhen,
         audited && eligible ? "behind-base-branch" : "conflicted",
       );
+      assert.equal(
+        result.minimumReleaseAge,
+        isVulnerabilityAlert
+          ? null
+          : repository === "buildproveship/buildproveship"
+            ? "7 days"
+            : "3 days",
+        JSON.stringify({ repository, updateType, isVulnerabilityAlert }),
+      );
       if (!action) assert.equal(result.allowedVersions, "<6.1.0");
     }
   }
 }
 console.log(
-  "Renovate policy: internal caret ranges and external pins pass the actual guardrails (18 cases); Node.js runtime ranges stay ranges (3 cases); code-governance releases open their pin PR at once (8 cases).",
+  "Renovate policy: internal caret ranges and external pins pass the actual guardrails (18 cases); Node.js runtime ranges stay ranges (3 cases); code-governance releases require manual merge and enforce repository release-age (16 cases).",
 );
