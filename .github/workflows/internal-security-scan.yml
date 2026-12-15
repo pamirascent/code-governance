@@ -1,0 +1,85 @@
+# Internal registry rules are never selected by the customer quality workflow.
+name: Internal security scan
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+  security-events: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      AUDIENCE: "internal"
+    steps:
+      - name: Require the BuildProveShip organization before checkout
+        env:
+          OWNER_ID: ${{ github.repository_owner_id }}
+        run: |
+          [[ "$AUDIENCE" == internal && "$OWNER_ID" == 348130541 ]] || {
+            echo "Internal scans require a BuildProveShip repository" >&2
+            exit 1
+          }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: source
+      - name: Cache only the public pnpm distribution
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/pnpm.tgz
+          key: internal-pnpm-linux-x64-12.28.0
+      - name: Verify tools and isolate the root lockfile from repository configuration
+        id: prepare
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ -f source/pnpm-lock.yaml && ! -L source/pnpm-lock.yaml ]]
+          mkdir "$RUNNER_TEMP/audit"
+          cp source/pnpm-lock.yaml "$RUNNER_TEMP/audit/"
+          cd "$RUNNER_TEMP"
+          fetch() {
+            curl --disable --globoff --proto '=https' --tlsv1.2 -fsSL --retry 2 --max-time 120 -o "$1.part" "$2"
+            echo "$3  $1.part" | sha256sum -c -
+            mv "$1.part" "$1"
+          }
+          pnpm_sha=1ff4db79e0b3d029189e7c1ae8e23e7de1ea0136f180e7e87fcbb283af1e0ee4
+          if [[ -f pnpm.tgz ]]; then
+            [[ ! -L pnpm.tgz ]]
+            echo "$pnpm_sha  pnpm.tgz" | sha256sum -c -
+          else
+            fetch pnpm.tgz https://github.com/pnpm/pnpm/releases/download/v12.28.0/pnpm-linux-x64.tar.gz "$pnpm_sha"
+          fi
+          tar -xzf pnpm.tgz
+          fetch trivy.tgz https://github.com/aquasecurity/trivy/releases/download/v0.76.2/trivy_0.76.2_Linux-64bit.tar.gz \
+            bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf
+          tar -xzf trivy.tgz trivy
+          fetch osv-scanner https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64 \
+            fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8
+          chmod +x osv-scanner
+          fetch requirements.txt https://raw.githubusercontent.com/pamirascent/code-governance/d223c78775b35297139f136428e9f5008f87c9d2/scanners/semgrep-requirements.txt \
+            d0c13313fb643f578a8116375078d344bfcf74748380ca88acd6e0d7d467c520
+          python3 -m venv sast
+          sast/bin/pip install --quiet --require-hashes --only-binary=:all: --no-deps -r requirements.txt
+      - name: Semgrep CE
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        timeout-minutes: 8
+        working-directory: source
+        run: '"$RUNNER_TEMP/sast/bin/semgrep" scan --config p/default --metrics=off --error --strict --quiet'
+      - name: Trivy filesystem
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        timeout-minutes: 8
+        run: '"$RUNNER_TEMP/trivy" fs --scanners vuln,secret,misconfig --exit-code 1 source'
+      - name: OSV-Scanner
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        timeout-minutes: 4
+        working-directory: ${{ runner.temp }}/audit
+        run: '"$RUNNER_TEMP/osv-scanner" scan source -L pnpm-lock.yaml'
+      - name: Production dependency audit
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        timeout-minutes: 4
+        working-directory: ${{ runner.temp }}/audit
+        run: '"$RUNNER_TEMP/pnpm" audit --prod'
