@@ -1,4 +1,7 @@
-// Classification: integration; synthetic lint fixtures; Not Reviewed.
+// Test classification: integration
+// Review status: Not Reviewed
+// Evidence: synthetic
+// Scope: lint synthetic JS, JSX, TS and TSX using the shared preset.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
