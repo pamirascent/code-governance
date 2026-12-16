@@ -26,7 +26,7 @@ test("Dev Container templates and repo devcontainer.json are valid and portable"
   );
   assert.equal(
     nodeTpl.features?.["ghcr.io/devcontainers/features/node:1"]?.version,
-    "24",
+    "24.24.0",
   );
   assert.ok(
     nodeTpl.features?.["ghcr.io/devcontainers/features/github-cli:1"],
@@ -70,7 +70,7 @@ test("Dev Container templates and repo devcontainer.json are valid and portable"
   );
   assert.equal(
     repoDc.features?.["ghcr.io/devcontainers/features/node:1"]?.version,
-    "24",
+    "24.24.0",
   );
   assert.match(repoDc.postCreateCommand ?? "", /gitleaks/);
   assert.match(
