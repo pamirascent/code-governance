@@ -35,7 +35,7 @@ on:
         default: 10
       node-version:
         type: string
-        default: "24"
+        default: "24.24.0"
       registry-scope:
         description: The npm scope published to GitHub Packages.
         type: string

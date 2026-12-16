@@ -31,7 +31,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/pnpm.tgz
-          key: internal-pnpm-linux-x64-12.28.0
+          key: internal-pnpm-linux-x64-12.29.0
       - name: Verify tools and isolate the root lockfile from repository configuration
         id: prepare
         shell: bash
@@ -46,12 +46,12 @@ jobs:
             echo "$3  $1.part" | sha256sum -c -
             mv "$1.part" "$1"
           }
-          pnpm_sha=1ff4db79e0b3d029189e7c1ae8e23e7de1ea0136f180e7e87fcbb283af1e0ee4
+          pnpm_sha=a53b536f534d100d1b1d7e7409495910bd52b2014a73156ae1dd463db8b61eaf
           if [[ -f pnpm.tgz ]]; then
             [[ ! -L pnpm.tgz ]]
             echo "$pnpm_sha  pnpm.tgz" | sha256sum -c -
           else
-            fetch pnpm.tgz https://github.com/pnpm/pnpm/releases/download/v12.28.0/pnpm-linux-x64.tar.gz "$pnpm_sha"
+            fetch pnpm.tgz https://github.com/pnpm/pnpm/releases/download/v12.29.0/pnpm-linux-x64.tar.gz "$pnpm_sha"
           fi
           tar -xzf pnpm.tgz
           fetch trivy.tgz https://github.com/aquasecurity/trivy/releases/download/v0.76.2/trivy_0.76.2_Linux-64bit.tar.gz \
