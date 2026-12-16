@@ -114,8 +114,13 @@ function oldBrand(repo) {
         const prose = text
           .replace(/`[^`]*`/g, " ")
           .replace(/https?:\/\/\S+/g, " ")
-          .replace(/\breleaseready[-/][\w.-]+/g, " ");
-        if (/release[ -]?ready/i.test(prose) && !brandHistoryLine.test(prose)) {
+          .replace(/\breleaseready(?=[-/][a-z0-9]|\(\))/g, " ");
+        if (
+          /\brelease[ -]?ready\b/i.test(
+            prose.replace(/\brelease[ -]ready\b/g, " "),
+          ) &&
+          !brandHistoryLine.test(prose)
+        ) {
           findings.push({
             rule: "old-brand",
             path,
