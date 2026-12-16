@@ -4,6 +4,7 @@
 // Scope: verify all declared repositories using offline protection evidence.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { BRANCH_PATTERN } from "../hooks/branch-name.js";
 import { policy, gaps } from "../scripts/adoption.js";
 
 test("[GOV-181] enforce branch parity and protected main in both namespaces", () => {
@@ -18,7 +19,7 @@ test("[GOV-181] enforce branch parity and protected main in both namespaces", ()
         noBypass: true,
         noForce: true,
         noDelete: true,
-        jira: true,
+        jira: BRANCH_PATTERN,
       },
     ]),
   );
@@ -32,7 +33,7 @@ test("[GOV-181] enforce branch parity and protected main in both namespaces", ()
     for (const change of [
       { branch: "dev" },
       { checks: row.checks.slice(1) },
-      { jira: false },
+      { jira: ".*" },
       { pr: false },
       { queue: false },
       { noBypass: false },

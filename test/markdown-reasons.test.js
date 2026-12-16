@@ -146,6 +146,8 @@ test("[GOV-340] historical markers in code and URLs cannot exempt current prose"
       "ReleaseReady `formerly`",
       "Release-Ready https://example.org/rebrand",
       "RELEASE READY",
+      "releaseready",
+      "releaseready-hooks and releaseready/config",
       "BuildProveShip",
     ].join("\n"),
   );
@@ -153,9 +155,9 @@ test("[GOV-340] historical markers in code and URLs cannot exempt current prose"
   assert.equal(result.status, 1, result.stderr + result.stdout);
   assert.equal(
     result.stdout.split("  old-brand  ").length - 1,
-    3,
+    4,
     result.stdout,
   );
-  for (const line of [2, 3, 4])
+  for (const line of [2, 3, 4, 5])
     assert.ok(result.stdout.includes("guide.mdx:" + line + "  old-brand"));
 });

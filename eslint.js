@@ -265,34 +265,36 @@ export function buildproveship(options) {
     react
       ? [
           {
-            name: "buildproveship/react",
-            files: [...jsxFiles, ...tsFiles, ...jsFiles],
-            extends: [
-              reactHooks.configs.flat["recommended-latest"],
-              jsxA11y.configs.recommended,
-            ],
+            name: "buildproveship/react-hooks",
+            files: [...tsFiles, ...jsFiles],
+            extends: [reactHooks.configs.flat["recommended-latest"]],
+          },
+          {
+            name: "buildproveship/accessibility",
+            files: jsxFiles,
+            extends: [jsxA11y.configs.recommended],
           },
           {
             name: "buildproveship/react-javascript",
-            files: jsFiles,
+            files: ["**/*.jsx"],
             extends: [eslintReact.configs.recommended],
           },
           {
             name: "buildproveship/react-typescript",
-            files: tsFiles,
+            files: ["**/*.tsx"],
             extends: [eslintReact.configs["recommended-type-checked"]],
           },
           {
             // eslint-plugin-react-hooks (the React team's rules) owns the hooks rules, so @eslint-react's
             // same-named copies are turned off. The list comes from @eslint-react's own conflict map.
             name: "buildproveship/react-hooks-owner",
-            files: [...jsFiles, ...tsFiles],
+            files: jsxFiles,
             rules: reactHooksDuplicates,
           },
           {
             // One no-restricted-syntax entry replaces another, so the React one carries both lists.
             name: "buildproveship/react-caller-props",
-            files: [...jsFiles, ...tsFiles],
+            files: jsxFiles,
             rules: {
               "no-restricted-syntax": [
                 "error",

@@ -145,3 +145,18 @@ test("[GOV-161] JSX plugins stay on JSX while TypeScript hooks remain checked", 
   const ids = await ruleIds("react", true, "hook.ts");
   assert.ok(ids.includes("react-hooks/rules-of-hooks"), ids.join(","));
 });
+
+// Test classification: unit
+// Review status: Not Reviewed
+// Evidence: synthetic
+// Scope: keep React ownership in ESLint across both presets.
+test("[GOV-161B] Oxlint does not register duplicate React or accessibility rules", async () => {
+  const preset = await readFile(
+    join(import.meta.dirname, "../presets/oxlint.json"),
+    "utf8",
+  );
+  assert.doesNotMatch(
+    preset,
+    /"(?:@eslint-react|react(?:-hooks)?|jsx-a11y(?:-x)?)(?:\/|")/,
+  );
+});
