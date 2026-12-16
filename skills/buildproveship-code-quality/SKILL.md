@@ -44,3 +44,20 @@ Encodes the 191 defects from the 18 Nov 2026 cross-repo review (`RR-*`, `TM-*`, 
 - **Checks & allowlist format:** [references/checks.md](references/checks.md)
 - **Where shared code lives:** [references/shared-sources.md](references/shared-sources.md)
 - **Smell → fix lookup table:** [references/smell-to-fix.md](references/smell-to-fix.md)
+
+## Test-first delivery
+
+Agree on Given, When and Then with the requester before implementing behavior, including client work.
+Start each feature scenario and corresponding acceptance test title with the same unique ID such as `[PAY-1]`.
+Commit the failing test first, run it, and record `Red run: <full test commit SHA> <failing command>` on its own PR line.
+Implement the smallest passing change, refactor, rerun and record the green result.
+Every logic change needs tests. Prefer E2E through the real user or service path. Explain any lower-level choice.
+Begin each test with the following four lines, choosing one classification (unit, component, contract, integration or e2e)
+and evidence type (synthetic or real). Only the owner may approve tests.
+
+```js
+// Test classification: unit
+// Review status: Not Reviewed
+// Evidence: synthetic
+// Scope: Reject a missing scenario ID before dispatch.
+```

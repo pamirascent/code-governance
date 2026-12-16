@@ -6,6 +6,8 @@
 //   buildproveship-guardrails --static --only a.ts --only b.tf   report only findings about those files
 //   buildproveship-guardrails sync       write canonical skills into skills/ and clean duplicate .claude/skills/ copies
 //   buildproveship-guardrails baseline   print allow entries (with `max`, empty reasons) for today's findings
+import { readFileSync } from "node:fs";
+import { history } from "./test-first.js";
 import { parseArgs } from "node:util";
 import { baseline, check, findAll } from "./index.js";
 import { checkMergeDuplication } from "./merge-duplication.js";
@@ -22,7 +24,20 @@ const { values, positionals } = parseArgs({
   },
 });
 const [command = "check"] = positionals;
-if (command === "merge-duplication") {
+if (command === "pr") {
+  const { pull_request: pr } = JSON.parse(readFileSync(0, "utf8"));
+  if (typeof pr.head.sha !== "string" || !/^[a-f0-9]{40}$/.test(pr.head.sha))
+    throw new Error("Missing PR head SHA");
+  const { changed, errors } = history(
+    values.root,
+    pr.base.sha,
+    pr.body ?? "",
+    pr.head.sha,
+  );
+  for (const error of errors) process.stderr.write(error + "\n");
+  const status = await check(values.root, { staticOnly: true, changed });
+  process.exitCode = errors.length ? 1 : status;
+} else if (command === "merge-duplication") {
   process.exitCode = checkMergeDuplication(positionals.slice(1));
 } else if (command === "sync") {
   const include = (values.skills ?? [])

@@ -131,6 +131,61 @@
       "path": "tests/quality-measures.test.ts",
       "max": 2,
       "reason": "Local test variable 'legacy' holds the pre-5.4.3 jscpd per-file sources report shape that parseJscpdReport must reject as invalid; no legacy code path is kept."
+    },
+    {
+      "rule": "retired-brand-literal",
+      "path": "guardrails/rules.js",
+      "match": "formerly",
+      "max": 1,
+      "reason": "The Markdown rule teaches authors the history exemption."
+    },
+    {
+      "rule": "retired-brand-literal",
+      "path": "guardrails/skill.js",
+      "match": "oldSkillName",
+      "max": 1,
+      "reason": "Skill sync removes the former quality directory."
+    },
+    {
+      "rule": "retired-brand-literal",
+      "path": "guardrails/skill.js",
+      "match": "oldDesignSkillName",
+      "max": 1,
+      "reason": "Skill sync removes the former design directory."
+    },
+    {
+      "rule": "retired-brand-literal",
+      "path": "src/eslint-unresolved-module.ts",
+      "match": "unresolved-module",
+      "max": 1,
+      "reason": "Published scanner diagnostic ID consumed by ESLint."
+    },
+    {
+      "rule": "retired-brand-literal",
+      "path": "src/quality-manifest.ts",
+      "match": "localWorkflowRef",
+      "max": 1,
+      "reason": "Local manifest workflow reference validated by the scanner."
+    },
+    {
+      "rule": "retired-brand-literal",
+      "path": "src/quality-scan-run.ts",
+      "match": "source:",
+      "max": 1,
+      "reason": "Scanner output uses this provenance enum."
+    },
+    {
+      "rule": "retired-brand-literal",
+      "path": "src/semgrep-adapter.ts",
+      "match": "-authored",
+      "max": 2,
+      "reason": "Scanner provenance union and runtime values must agree."
     }
+  ],
+  "enforce": [
+    "classified-test",
+    "retired-brand-literal",
+    "official-sdk",
+    "scenario-case"
   ]
 }

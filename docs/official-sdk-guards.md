@@ -1,6 +1,6 @@
 # Official SDKs and libraries: proposed guards (draft)
 
-Draft for the owner's review (RRDPLAT-210). Nothing here is built yet. Each row is one root cause from the official-SDK
+Draft for the owner's review (RRDPLAT-210). The official-sdk warning implements the JS/TS subset described below. Each row is one root cause from the official-SDK
 audit of 6 Dec 2026 (Jira label `official-sdk-audit`), the rule it adds to
 `skills/buildproveship-rules/references/owner-rules.md` ("Official SDKs and libraries"), the automated guard proposed
 for the shared config so every repo runs it, and whether the same rule should go into the rules the product gives
@@ -29,3 +29,12 @@ that the guard must fail.
 The first rule ("always use the official SDK, library or supported method", owner, 6 Dec 2026) is also proposed for
 the customer agents' rule set, worded the same way. The code-quality skill's rule 3 ("search before you write a
 helper") already lists the order to look in; the guards above turn the most common misses into failures.
+
+## Implementation and scope
+
+The shared `official-sdk` syntax warning covers direct JS/TS cloud CLI calls, OAuth parameter construction,
+token decoding, vendor URLs, key-list validation, named manual parsers, hash listeners and encryption primitives.
+Use the existing digest and component wait checks alongside it. Python, indirect calls, provider-specific claim
+semantics and workflow action migration still need review. The table records proposed coverage, not a complete detector.
+Apply the SDK-first principle to generated customer code. Keep internal workflow checks in our CI.
+Customer policy distribution and owner approval remain separate from this implementation.

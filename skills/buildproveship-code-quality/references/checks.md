@@ -162,3 +162,18 @@ The four syntax rules warn by default. Add their IDs to `enforce` to make them e
 - AR-019 / BPS-LESSON-016 — `sync-revoke-object-url`. Exercise each audience, click Retry and verify download completion before cleanup.
 
 - AR-020 / BPS-LESSON-017 — Manual review. Compile exhaustively and test rollback with one transaction owner and observable completion.
+
+## Test-first and reuse checks
+
+| Rule                    | Coverage                                                                                                                                                                                                                                |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `classified-test`       | Changed JS/TS test and spec files in `buildproveship-guardrails pr` need all four header lines.                                                                                                                                         |
+| `scenario-case`         | English .feature Scenario and Scenario Outline titles start with [PAY-1], followed by ordered Given, When, Then steps. Link each ID both ways to a literal test() or it() title in an acceptance directory or .acceptance.test.ts file. |
+| `official-sdk`          | Check production JS/TS for cloud CLI calls, manual OAuth, token decoding, vendor HTTP, custom parsers, schema comparisons, routing and encryption.                                                                                      |
+| `retired-brand-literal` | Read product names, domains and resource prefixes from brand configuration. The rule checks production JS/TS strings, template fragments and JSX text.                                                                                  |
+
+Run static checks first in warning mode. After reviewing results, add individual names to `enforce` in buildproveship-guardrails.json.
+Pin approved exceptions to rule, path, match, max and a reason. Keep header corrections in changed tests.
+Adopt templates/workflows/test-first.yml after upgrading. The opt-in PR command requires full Git history,
+and a pull_request event on stdin (redirect from "$GITHUB_EVENT_PATH"). For JS/TS logic it requires a preceding named test commit and a changed test file.
+Review the actual red output and coverage yourself. History alone cannot prove a failure or the requester's agreement.

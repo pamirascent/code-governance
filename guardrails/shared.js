@@ -28,6 +28,23 @@ export const testGlobs = [
   "**/{test,tests,__tests__,e2e}/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
 ];
 
+/** @param {string} path */
+export function acceptanceTest(path) {
+  return (
+    /(?:^|\/)acceptance\//.test(path) ||
+    /(?:^|[/.])acceptance\.(?:test|spec)\.[cm]?[jt]sx?$/.test(path)
+  );
+}
+
+/** @param {string} path */
+export function evidenceTest(path) {
+  return (
+    /\.[cm]?[jt]sx?$/.test(path) &&
+    !path.endsWith(".d.ts") &&
+    (acceptanceTest(path) || /\.(test|spec)\.[^.]+$/.test(path))
+  );
+}
+
 /** Paths no rule scans: dependencies and build output. */
 export const alwaysExcluded = [
   "**/node_modules/**",
