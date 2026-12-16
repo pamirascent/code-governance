@@ -36,6 +36,12 @@ test("PR merge parent retains red proof and ignores symlinks", async () => {
   assert.deepEqual(errors, []);
   assert.ok(history(root, base, "", head).errors.length);
   assert.throws(() => history(root, base, body, red));
+  // The same graph is also a valid PR head with an internal merge.
+  assert.deepEqual(history(root, base, body).errors, []);
+  git("switch", "-q", "--detach", base);
+  commit("parallel.ts", "export const parallel=true");
+  git("merge", "--no-ff", "-qm", "parallel implementation", head);
+  assert.ok(history(root, base, body).errors.length);
   symlinkSync(join(root, "app.ts"), join(root, "other.ts"));
   const enforce = ["classified-test", "official-sdk"];
   const hits = (await findAll(root, { enforce }, changed)).filter((x) =>

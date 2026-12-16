@@ -11,7 +11,7 @@ function logic(path) {
     !path.endsWith(".d.ts")
   );
 }
-/** @param {{sha:string,paths:string[]}[]} commits @param {string} body */
+/** @param {{sha:string,paths:string[],parents?:string[]}[]} commits @param {string} body */
 export function proofErrors(commits, body) {
   const first = commits.findIndex((c) => c.paths.some(logic));
   if (first < 0) return [];
@@ -21,6 +21,17 @@ export function proofErrors(commits, body) {
     return [
       "Name a prior test commit in the PR: Red run: <full SHA> <failing command>",
     ];
+  // Topological order alone cannot establish causality between parallel branches.
+  const descendants = new Set([red.sha]);
+  for (const commit of commits) {
+    if (!commit.parents) continue;
+    if (commit.parents.some((parent) => descendants.has(parent)))
+      descendants.add(commit.sha);
+    if (commit.paths.some(logic) && !descendants.has(commit.sha))
+      return [
+        "The red test commit must precede implementation on each branch.",
+      ];
+  }
   return [];
 }
 
@@ -62,15 +73,21 @@ export function history(root, base, body, head = "HEAD") {
   const commits = git(
     "rev-list",
     "--reverse",
-    "--first-parent",
+    "--topo-order",
+    "--parents",
     base + ".." + head,
   )
     .split("\n")
     .filter(Boolean)
-    .map((sha) => ({
-      sha,
-      paths: paths(sha + "^", sha).filter((p) => changed.has(p)),
-    }));
+    .map((line) => {
+      const [sha, ...parents] = line.split(" ");
+      if (!sha || !parents[0]) throw new Error("Expected complete PR history");
+      return {
+        sha,
+        parents,
+        paths: paths(parents[0], sha).filter((p) => changed.has(p)),
+      };
+    });
   const errors = proofErrors(commits, body);
   if ([...changed].some(logic) && ![...changed].some(evidenceTest))
     errors.push("Ship a changed test with the logic.");
