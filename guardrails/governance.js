@@ -1,6 +1,13 @@
 import ts from "typescript";
 import { parse, walk } from "./syntax.js";
-import { matches, sourceGlob, testGlobs, generatedGlobs } from "./shared.js";
+import {
+  acceptanceTest,
+  evidenceTest,
+  matches,
+  sourceGlob,
+  testGlobs,
+  generatedGlobs,
+} from "./shared.js";
 
 /** @typedef {import("./shared.js").Finding} Finding */
 const header =
@@ -125,13 +132,13 @@ export function governance(repo, config, changed = new Set(repo.paths)) {
       path.endsWith(".d.ts")
     )
       continue;
-    const isTest = matches(path, testGlobs);
-    const acceptance = /(?:^|[/.])acceptance[/.]/.test(path) && isTest;
+    const acceptance = acceptanceTest(path);
+    const isTest = acceptance || matches(path, testGlobs);
     const source = repo.read(path);
     if (
       isTest &&
       changed.has(path) &&
-      /\.(test|spec)\.[^.]+$/.test(path) &&
+      evidenceTest(path) &&
       !header.test(source)
     )
       warn(

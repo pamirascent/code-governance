@@ -1,11 +1,12 @@
 import { execFileSync } from "node:child_process";
-import { matches, sourceGlob, testGlobs } from "./shared.js";
+import { evidenceTest, matches, sourceGlob, testGlobs } from "./shared.js";
 
 /** @param {string} path */
 function logic(path) {
   return (
     matches(path, sourceGlob) &&
     !matches(path, testGlobs) &&
+    !evidenceTest(path) &&
     !path.endsWith(".py") &&
     !path.endsWith(".d.ts")
   );
@@ -16,7 +17,7 @@ export function proofErrors(commits, body) {
   if (first < 0) return [];
   const sha = /^Red run: ([a-f0-9]{40}) [^\s].*$/m.exec(body)?.[1];
   const red = commits.slice(0, first).find((c) => c.sha === sha);
-  if (!red?.paths.some((p) => /\.(test|spec)\.[cm]?[jt]sx?$/.test(p)))
+  if (!red?.paths.some(evidenceTest))
     return [
       "Name a prior test commit in the PR: Red run: <full SHA> <failing command>",
     ];
@@ -71,10 +72,7 @@ export function history(root, base, body, head = "HEAD") {
       paths: paths(sha + "^", sha).filter((p) => changed.has(p)),
     }));
   const errors = proofErrors(commits, body);
-  if (
-    [...changed].some(logic) &&
-    ![...changed].some((p) => /\.(test|spec)\.[cm]?[jt]sx?$/.test(p))
-  )
+  if ([...changed].some(logic) && ![...changed].some(evidenceTest))
     errors.push("Ship a changed test with the logic.");
   return { changed, errors };
 }

@@ -89,7 +89,29 @@ test("links executable scenarios and acceptance titles in both directions", () =
     "Scenario: [PAY-1] pay\n Given cash\n When paying\n Then paid";
   const title = header + "test('[PAY-1] pays',fn)";
   const files = { "pay.feature": scenario, "pay.acceptance.test.ts": title };
-  assert.deepEqual(violations(files), []);
+  for (const path of [
+    "pay.acceptance.test.ts",
+    "acceptance/pay.ts",
+    "src/acceptance/pay.ts",
+    "src/pay.acceptance.spec.tsx",
+  ]) {
+    assert.deepEqual(
+      violations({ "pay.feature": scenario, [path]: title }),
+      [],
+    );
+    assert.deepEqual(
+      violations({
+        "pay.feature": scenario,
+        [path]: title.slice(header.length),
+      }),
+      ["classified-test"],
+    );
+    assert.ok(
+      violations({ [path]: header + "it('no ID',fn)" }).includes(
+        "scenario-case",
+      ),
+    );
+  }
   for (const bad of [
     scenario.replace("When", "Then"),
     scenario.replace("PAY-1", "PAY-2"),
@@ -112,6 +134,13 @@ test("requires a named red test commit before implementation", () => {
   const red = { sha, paths: ["file.test.ts"] };
   const green = { sha: "b".repeat(40), paths: ["src/app.ts"] };
   assert.deepEqual(proofErrors([red, green], body), []);
+  assert.deepEqual(
+    proofErrors([{ sha, paths: ["acceptance/pay.ts"] }, green], body),
+    [],
+  );
+  assert.ok(
+    proofErrors([{ sha, paths: ["acceptance/README.md"] }, green], body).length,
+  );
   assert.deepEqual(proofErrors([green], "").length > 0, true);
   assert.ok(proofErrors([green, red], body).length);
   assert.ok(proofErrors([red, green], "Red run: " + sha).length);
