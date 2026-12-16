@@ -173,3 +173,10 @@ These are proposed reference examples, not new permissions or adopted instructio
 - **Correction:** Use explicit discriminant guards (`if (res.kind !== "...") throw`) to narrow unions instead of `assert.equal`, avoid `typeof` on `import type`, avoid nested SQLite `BEGIN IMMEDIATE`, and avoid fixed-sleep polling loops in tests.
 - **Verification:** Manual review. Compile exhaustively and test rollback with one transaction owner and observable completion.
 - **Review/history:** v1 proposed 2026-12-15. Awaiting owner review.
+
+## RRDPLAT-210 · Prefer supported integrations
+
+Before writing a client, parser or authentication flow, check the provider SDK, generated client and maintained libraries.
+For example, pass a GitHub request to Octokit instead of building the REST URL. Log unsupported custom implementations
+as Bugs and add failing and passing fixtures for the underlying mistake. Review `official-sdk` warnings against the
+actual provider contract before promotion. Pin necessary exceptions to the exact adapter and document why.

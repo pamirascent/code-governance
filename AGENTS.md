@@ -73,3 +73,20 @@ Nothing here needs Claude. How any agent picks up work, runs `pnpm run check`, m
 - Run `bps-arch-guard --staged` before commit, then `bps-arch-guard --base origin/main` for the full comparison. Production files have a 500-line ceiling. Existing debt may only shrink per file and rule. Review reductions from `bps-arch-guard --baseline`. Never raise a ceiling.
 - Verify findings against the current revision. Link duplicates and test false positives as valid cases. Cover each confirmed cause and a variant with failing fixtures plus a passing control. Prefer a shared rule, a focused contract test or a safer default. Reserve checklists for judgment calls.
 - Require green Linux CI and recursive GitHub Copilot review. Fix valid findings with tests, reply with the commit SHA, resolve threads and re-request review until the current head has zero new findings and zero unresolved threads. Never bypass hooks or merge protections.
+
+## Test-first delivery
+
+Agree on Given, When and Then with the requester before implementing behavior, including client work.
+Start each feature scenario and corresponding acceptance test title with the same unique ID such as `[PAY-1]`.
+Commit the failing test first, run it, and record `Red run: <full test commit SHA> <failing command>` on its own PR line.
+Implement the smallest passing change, refactor, rerun and record the green result.
+Every logic change needs tests. Prefer E2E through the real user or service path. Explain any lower-level choice.
+Begin each test with the following four lines, choosing one classification (unit, component, contract, integration or e2e)
+and evidence type (synthetic or real). Only the owner may approve tests.
+
+```js
+// Test classification: unit
+// Review status: Not Reviewed
+// Evidence: synthetic
+// Scope: Reject a missing scenario ID before dispatch.
+```

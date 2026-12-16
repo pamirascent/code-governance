@@ -25,11 +25,11 @@ const header =
 const brand = ["Release", "Ready"].join("");
 for (const [rule, bad, good] of [
   [
-    "legacy-brand-literal",
+    "retired-brand-literal",
     "const a='https://" + brand.toLowerCase() + ".io'",
     "const a='BuildProveShip'",
   ],
-  ["legacy-brand-literal", "const a=`" + brand + "-${id}`", "// " + brand],
+  ["retired-brand-literal", "const a=`" + brand + "-${id}`", "// " + brand],
   ["official-sdk", "spawnSync('aws',args)", "client.send(command)"],
   [
     "official-sdk",

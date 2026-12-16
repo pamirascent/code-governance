@@ -81,3 +81,5 @@ jobs:
       - name: Validate the preset with the pinned Renovate engine
         if: steps.scope.outputs.renovate == 'true'
         run: pnpm run renovate:check
+      - name: Check classified tests and red commit
+        run: node guardrails/cli.js pr < "$GITHUB_EVENT_PATH"

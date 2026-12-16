@@ -3,10 +3,11 @@
 // Repo settings live in buildproveship-guardrails.json (see guardrails/config.schema.json). Every allowlist entry
 // carries a reason, and an entry that no longer matches anything is itself an error.
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, lstatSync, realpathSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { Ajv } from "ajv";
+import { governance } from "./governance.js";
 import { legacyRules } from "./old-code-rules.js";
 import { reviewRules } from "./review-rules.js";
 import { rules } from "./rules.js";
@@ -90,8 +91,16 @@ export function repoFiles(root) {
   })
     .split("\0")
     .filter(Boolean);
+  const absolute = realpathSync(root);
   const paths = [...new Set(output.split("\0").filter(Boolean))]
-    .filter((p) => existsSync(join(root, p)))
+    .filter((p) => {
+      const target = join(absolute, p);
+      return (
+        existsSync(target) &&
+        lstatSync(target).isFile() &&
+        realpathSync(target) === target
+      );
+    })
     .filter((p) => !matches(p, alwaysExcluded))
     .sort();
   /** @type {Map<string, string>} */
@@ -287,10 +296,16 @@ export function runJscpd(root, config, options = {}) {
  *
  * @param {string} root
  * @param {GuardrailsConfig} [config] the repo's buildproveship-guardrails.json, read when not given
+ * @param {Set<string>} [changed]
  */
-export async function findAll(root, config = loadConfig(root)) {
+export async function findAll(
+  root,
+  config = loadConfig(root),
+  changed = new Set(),
+) {
   const repo = repoFiles(root);
   const raw = [
+    ...governance(repo, config, changed),
     ...[...rules, ...legacyRules, ...reviewRules].flatMap((rule) =>
       rule(repo, config),
     ),
@@ -312,11 +327,11 @@ export async function findAll(root, config = loadConfig(root)) {
  * one of them, or one whose message names one of them (the first copy of a duplicated literal).
  *
  * @param {string} root
- * @param {{ staticOnly?: boolean; only?: string[] }} [options]
+ * @param {{ staticOnly?: boolean; only?: string[],changed?: Set<string> }} [options]
  */
 export async function check(root, options = {}) {
   const config = loadConfig(root);
-  const everything = await findAll(root, config);
+  const everything = await findAll(root, config, options.changed);
   const findings = everything.filter((f) => f.severity !== "warning");
   const { only } = options;
   const { reported: all, allowed } = applyAllowlist(
