@@ -2,6 +2,7 @@
   "$schema": "https://unpkg.com/knip@6/schema-jsonc.json",
   "ignore": ["test/fixtures/**"],
   "entry": [
+    "scripts/adoption.js",
     "src/build-assets.ts",
     "src/check-paths.ts",
     "src/scan-cli.ts",
