@@ -49,10 +49,9 @@
       "rangeStrategy": "bump"
     },
     {
-      "description": "Group design system packages separately without a release age delay.",
+      "description": "Group design system packages separately.",
       "matchPackageNames": ["@buildproveship/ui-web", "@buildproveship/tokens"],
       "groupName": "design system",
-      "minimumReleaseAge": null,
       "rangeStrategy": "bump",
       "labels": ["dependencies", "design-system"]
     },
@@ -92,22 +91,13 @@
       "rangeStrategy": "replace"
     },
     {
-      "description": "Open governance release PRs immediately, preserving package ranges and shared workflow tags. Major releases need manual review.",
-      "matchPackageNames": [
-        "@pamirascent/code-governance",
-        "pamirascent/code-governance"
-      ],
-      "groupName": "code-governance release",
-      "rangeStrategy": "bump",
-      "pinDigests": false,
-      "schedule": ["at any time"],
-      "minimumReleaseAge": null,
-      "dependencyDashboardApproval": false,
-      "labels": ["dependencies", "code-governance"]
-    },
-    {
       "matchPackageNames": ["typescript"],
       "allowedVersions": "<6.1.0"
+    },
+    {
+      "description": "Align buildproveship/buildproveship with its 7-day pnpm minimumReleaseAge supply-chain policy. Vulnerability alerts still open immediately via vulnerabilityAlerts.",
+      "matchRepositories": ["buildproveship/buildproveship"],
+      "minimumReleaseAge": "7 days"
     },
     {
       "matchUpdateTypes": ["major"],
@@ -132,6 +122,21 @@
       ],
       "rebaseWhen": "behind-base-branch",
       "automerge": true
+    },
+    {
+      "description": "Open governance release PRs immediately once past the repository minimumReleaseAge, preserving package ranges and shared workflow tags. Consumers must run buildproveship-guardrails sync before merging manually.",
+      "matchPackageNames": [
+        "@pamirascent/code-governance",
+        "pamirascent/code-governance"
+      ],
+      "groupName": "code-governance release",
+      "rangeStrategy": "bump",
+      "pinDigests": false,
+      "schedule": ["at any time"],
+      "dependencyDashboardApproval": false,
+      "rebaseWhen": "conflicted",
+      "automerge": false,
+      "labels": ["dependencies", "code-governance"]
     }
   ],
   "major": {

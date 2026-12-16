@@ -1,4 +1,7 @@
-// Classification: integration; synthetic package/config fixtures; Not Reviewed.
+// Test classification: integration
+// Review status: Not Reviewed
+// Evidence: synthetic
+// Scope: Verify package exports, Prettier config, and Renovate preset policy invariants in default.json.
 import assert from "node:assert/strict";
 import { access, readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -93,4 +96,56 @@ test("Renovate security fixes retain the weekly schedule and security label", as
   ]);
   assert.deepEqual(preset.vulnerabilityAlerts.labels, ["security"]);
   assert.notDeepEqual(preset.vulnerabilityAlerts.schedule, preset.schedule);
+});
+
+test("Renovate preset enforces repository release-age windows and manual merge for code-governance releases", async () => {
+  /** @type {{ minimumReleaseAge?: string; vulnerabilityAlerts?: { minimumReleaseAge?: string | null }; packageRules: { description?: string; groupName?: string; matchPackageNames?: string[]; matchRepositories?: string[]; minimumReleaseAge?: string | null; automerge?: boolean; rebaseWhen?: string }[] }} */
+  const preset = JSON.parse(
+    await readFile(new URL("../default.json", import.meta.url), "utf8"),
+  );
+  assert.equal(preset.minimumReleaseAge, "3 days");
+  assert.equal(preset.vulnerabilityAlerts?.minimumReleaseAge, null);
+
+  const designSystemRule = preset.packageRules.find(
+    (r) => r.groupName === "design system",
+  );
+  assert.ok(designSystemRule, "design system rule must exist");
+  assert.equal(designSystemRule.minimumReleaseAge, undefined);
+
+  const buildproveshipAgeRule = preset.packageRules.find(
+    (r) =>
+      Array.isArray(r.matchRepositories) &&
+      r.matchRepositories.length === 1 &&
+      r.matchRepositories[0] === "buildproveship/buildproveship",
+  );
+  assert.ok(
+    buildproveshipAgeRule,
+    "buildproveship/buildproveship 7-day release-age rule must exist",
+  );
+  assert.equal(buildproveshipAgeRule.minimumReleaseAge, "7 days");
+
+  const allowlistIdx = preset.packageRules.findIndex(
+    (r) => r.automerge === true,
+  );
+  const codeGovIdx = preset.packageRules.findIndex(
+    (r) => r.groupName === "code-governance release",
+  );
+  assert.ok(allowlistIdx >= 0, "allowlist automerge rule must exist");
+  assert.ok(
+    codeGovIdx > allowlistIdx,
+    "code-governance release rule must follow allowlist",
+  );
+
+  const codeGovRule = preset.packageRules[codeGovIdx];
+  assert.equal(codeGovRule?.minimumReleaseAge, undefined);
+  assert.equal(codeGovRule?.automerge, false);
+  assert.equal(codeGovRule?.rebaseWhen, "conflicted");
+
+  const allowlistRule = preset.packageRules[allowlistIdx];
+  assert.ok(
+    !allowlistRule?.matchRepositories?.includes(
+      "buildproveship/package-publisher",
+    ),
+    "buildproveship/package-publisher must stay excluded from automerge allowlist",
+  );
 });
