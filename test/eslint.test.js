@@ -120,3 +120,28 @@ describe("buildproveship() ESLint config", () => {
     assert.deepEqual(ids, ["no-restricted-syntax"]);
   });
 });
+
+// Test classification: integration
+// Review status: Not Reviewed
+// Evidence: synthetic
+// Scope: inspect resolved presets and lint a hook outside JSX.
+test("[GOV-161] JSX plugins stay on JSX while TypeScript hooks remain checked", async () => {
+  const cwd = join(fixtures, "react");
+  const eslint = new ESLint({
+    cwd,
+    overrideConfigFile: true,
+    overrideConfig: buildproveship({ tsconfigRootDir: cwd, react: true }),
+  });
+  for (const file of ["hook.ts", "util.js", "bad.tsx", "card.jsx"]) {
+    const config = await eslint.calculateConfigForFile(file);
+    for (const id of ["@eslint-react/no-missing-key", "jsx-a11y-x/alt-text"]) {
+      assert.equal(
+        Boolean(config.rules[id]),
+        file.endsWith("x"),
+        file + " " + id,
+      );
+    }
+  }
+  const ids = await ruleIds("react", true, "hook.ts");
+  assert.ok(ids.includes("react-hooks/rules-of-hooks"), ids.join(","));
+});

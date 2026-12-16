@@ -1,1 +1,1 @@
-{ "extends": "../../../tsconfig.json", "compilerOptions": { "module": "NodeNext", "moduleResolution": "NodeNext", "jsx": "react-jsx", "lib": ["ES2023", "DOM"], "noEmit": true, "types": [] }, "include": ["*.tsx", "*.d.ts"] }
+{ "extends": "../../../tsconfig.json", "compilerOptions": { "module": "NodeNext", "moduleResolution": "NodeNext", "jsx": "react-jsx", "lib": ["ES2023", "DOM"], "noEmit": true, "types": [] }, "include": ["*.tsx", "*.ts", "*.d.ts"] }
