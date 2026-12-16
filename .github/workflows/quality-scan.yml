@@ -11,7 +11,7 @@ on:
         default: false
       node-version:
         type: string
-        default: 22.23.4
+        default: 24.24.0
       scanners:
         description: "Comma list of eslint, prettier, gitleaks, osv, trivy, semgrep, jscpd, ruff, mypy, pmd, checkstyle, spotbugs, detekt, ktlint, swiftlint, swiftlint-analyze, shellcheck, shfmt, actionlint, zizmor, hadolint, tflint, yamllint, markdownlint, or all (applicable engines only)."
         type: string
