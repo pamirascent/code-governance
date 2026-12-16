@@ -68,10 +68,11 @@ const brandHistoryPaths = [
 ];
 
 /** A line that says it is history, or states the rename itself, may name the old product. */
-const brandHistoryLine = /formerly|renamed|rebrand|\(history\)|previously/i;
+const brandHistoryLine =
+  /\b(?:formerly|renamed|rebrand(?:ed|ing)?|previously)\b|\(history\)/i;
 
 /**
- * The 23 Nov 2026 rebrand: the product is BuildProveShip. New "ReleaseReady" in Markdown docs outside history fails.
+ * Use BuildProveShip in current Markdown prose. Historical documents keep their original wording.
  * Lowercase identifiers (`buildproveship-guardrails`, the `buildproveship()` ESLint helper) are tool names, not the brand.
  * Inline code, fenced code blocks and URLs are not prose: they quote identifiers, paths and links that the code or
  * org-reference changes rename.
@@ -111,9 +112,15 @@ function oldBrand(repo) {
           return;
         }
         const prose = text
-          .replace(/`[^`]*`/g, "")
-          .replace(/https?:\/\/\S+/g, "");
-        if (/Release[ -]?Ready/.test(prose) && !brandHistoryLine.test(text)) {
+          .replace(/`[^`]*`/g, " ")
+          .replace(/https?:\/\/\S+/g, " ")
+          .replace(/\breleaseready(?=[-/][a-z0-9]|\(\))/g, " ");
+        if (
+          /\brelease[ -]?ready\b/i.test(
+            prose.replace(/\brelease[ -]ready\b/g, " "),
+          ) &&
+          !brandHistoryLine.test(prose)
+        ) {
           findings.push({
             rule: "old-brand",
             path,

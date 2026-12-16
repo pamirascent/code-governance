@@ -7,7 +7,7 @@
  */
 
 /** A Jira branch: type, ticket key, then an optional slug. */
-const BRANCH_PATTERN =
+export const BRANCH_PATTERN =
   "^(feature|bugfix|hotfix)/[A-Z][A-Z0-9]+-[0-9]+(-[A-Za-z0-9._-]+)?$";
 /** Dependency bots name their own branches. */
 const EXEMPT_PATTERN = "^(renovate|dependabot)/";

@@ -120,3 +120,46 @@ test("CLI rejects leading-whitespace placeholders where the schema already forbi
     }
   }
 });
+
+// Test classification: integration
+// Review status: Not Reviewed
+// Evidence: synthetic
+// Scope: historical prose, code, and path exceptions must not mask adjacent violations.
+test("[GOV-340] historical markers in code and URLs cannot exempt current prose", () => {
+  writeFileSync(
+    join(root, "buildproveship-guardrails.json"),
+    JSON.stringify({
+      allow: [
+        {
+          rule: "old-brand",
+          path: "archive.md",
+          reason: "Preserve the signed customer migration record.",
+        },
+      ],
+    }),
+  );
+  writeFileSync(join(root, "archive.md"), "ReleaseReady");
+  writeFileSync(
+    join(root, "guide.mdx"),
+    [
+      "BuildProveShip (formerly ReleaseReady)",
+      "ReleaseReady `formerly`",
+      "Release-Ready https://example.org/rebrand",
+      "RELEASE READY",
+      "releaseready",
+      "releaseready/ReleaseReady",
+      "releaseready-hooks and releaseready/config and releaseready()",
+      "Keep the release ready for QA and check prerelease readiness.",
+      "BuildProveShip",
+    ].join("\n"),
+  );
+  const result = run();
+  assert.equal(result.status, 1, result.stderr + result.stdout);
+  assert.equal(
+    result.stdout.split("  old-brand  ").length - 1,
+    5,
+    result.stdout,
+  );
+  for (const line of [2, 3, 4, 5, 6])
+    assert.ok(result.stdout.includes("guide.mdx:" + line + "  old-brand"));
+});
