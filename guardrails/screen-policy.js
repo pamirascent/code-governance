@@ -247,7 +247,7 @@ function scanCopy(source, path, check) {
 }
 
 /** @type {import("./shared.js").Rule} */
-export function respectfulCopyTone(repo, config) {
+function respectfulCopyTone(repo, config) {
   /** @type {import("./shared.js").Finding[]} */
   const findings = [];
   for (const path of repo.paths) {
