@@ -53,7 +53,7 @@ test("Dev Container templates and repo devcontainer.json are valid and portable"
   );
   assert.equal(
     tfTpl.features?.["ghcr.io/devcontainers/features/terraform:1"]?.tflint,
-    "0.65.0",
+    "0.66.0",
   );
   assert.equal(
     tfTpl.features?.["ghcr.io/devcontainers/features/python:1"]?.version,

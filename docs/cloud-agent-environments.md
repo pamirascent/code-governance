@@ -31,7 +31,7 @@ Every BuildProveShip repository targets a 100% cloud-native, zero-Mac-dependency
 ## 3. GitHub Codespaces & VS Code Dev Containers (`.devcontainer/devcontainer.json`)
 
 - **Node 24 repositories:** Start from `templates/devcontainer-node.json` (Ubuntu 24.04, Node 24, `gh` CLI, `corepack` / pnpm, checksum-verified `gitleaks` 8.30.1, `TMPDIR=/tmp`, `pnpm install --frozen-lockfile --ignore-scripts && pnpm run prepare`). Repos running Playwright E2E/component tests also add `pnpm exec playwright install --with-deps chromium` and `PLAYWRIGHT_BROWSERS_PATH=.cache/ms-playwright`.
-- **Terraform repositories:** Start from `templates/devcontainer-terraform.json` (Ubuntu 24.04, Terraform `1.13.5`, TFLint `0.65.0`, Python `3.12`, `gh` CLI, `make platform-tools`, `TMPDIR=/tmp`).
+- **Terraform repositories:** Start from `templates/devcontainer-terraform.json` (Ubuntu 24.04, Terraform `1.13.5`, TFLint `0.66.0`, Python `3.12`, `gh` CLI, `make platform-tools`, `TMPDIR=/tmp`).
 
 ## 4. One-Time Owner Setup for `npmjs.org` Trusted Publishing
 

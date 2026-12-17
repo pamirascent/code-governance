@@ -62,7 +62,7 @@ jobs:
           chmod +x osv-scanner
           fetch requirements.txt https://raw.githubusercontent.com/pamirascent/code-governance/d223c78775b35297139f136428e9f5008f87c9d2/scanners/semgrep-requirements.txt \
             d0c13313fb643f578a8116375078d344bfcf74748380ca88acd6e0d7d467c520
-          python3 -m venv sast
+          python3 -I -m venv sast
           sast/bin/pip install --quiet --require-hashes --only-binary=:all: --no-deps -r requirements.txt
       - name: Semgrep CE
         if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
