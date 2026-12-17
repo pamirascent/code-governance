@@ -40,7 +40,7 @@ test("[RRDPLAT-651-1] Semgrep installs only the verified lock on both runners", 
   assert.equal(scan.env.ACTION_PATH, "${{ github.action_path }}");
   assert.ok(
     scan.run.includes(
-      'python" -m pip install ' +
+      'python" -I -m pip install ' +
         flags +
         ' -r "$ACTION_PATH/../../../' +
         semgrepPin.requirements +
@@ -50,7 +50,7 @@ test("[RRDPLAT-651-1] Semgrep installs only the verified lock on both runners", 
   assert.doesNotMatch(scan.run, /semgrep==|\[ -x/);
   const internal = read(
     ".github/workflows/internal-security-scan.yml",
-  ).replaceAll(/\\\s+/g, " ");
+  ).replaceAll(/\\\n +/g, "");
   assert.ok(
     internal.includes(
       "/" +
@@ -61,8 +61,8 @@ test("[RRDPLAT-651-1] Semgrep installs only the verified lock on both runners", 
   );
   assert.ok(internal.includes(flags + " -r requirements.txt"));
   const quality = read(".github/workflows/quality-scan.yml").replaceAll(
-    /\\\s+/g,
-    " ",
+    /\\\n +/g,
+    "",
   );
   assert.ok(
     quality.includes(flags + " -r .quality-tool/" + semgrepPin.requirements),
@@ -88,4 +88,23 @@ test("[RRDPLAT-651-2] Gitleaks archives and Terraform template match scanner met
     ].tflint,
     tflintPin.version,
   );
+});
+
+// Test classification: unit
+// Review status: Not Reviewed
+// Evidence: synthetic
+// Scope: Detect additional unguarded pip commands in scanner automation.
+test("[RRDPLAT-651-3] Every scanner pip install enforces the hash lock", () => {
+  for (const path of [
+    ".github/actions/security-scan/action.yml",
+    ".github/workflows/internal-security-scan.yml",
+    ".github/workflows/quality-scan.yml",
+  ]) {
+    const commands = read(path)
+      .replaceAll(/\\\n +/g, "")
+      .match(/\bpip(?:3(?:\.\d+)?)?["']?\s+install\b[^;&|\n]*/g);
+    assert.ok(commands, path);
+    for (const command of commands)
+      assert.ok(command.includes(flags + " -r "), path + ": " + command);
+  }
 });

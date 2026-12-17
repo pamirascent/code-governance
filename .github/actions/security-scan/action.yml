@@ -14,7 +14,7 @@ runs:
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.cache/security-scan-tools
-        key: security-scan-${{ runner.os }}-${{ runner.arch }}-gl8.30.1-tv0.76.2-sg1.186.0-zm1.32.0
+        key: security-scan-${{ runner.os }}-${{ runner.arch }}-gl8.30.1-tv0.76.2-zm1.32.0
     - name: gitleaks
       shell: bash
       env:
@@ -78,16 +78,15 @@ runs:
       if: ${{ !cancelled() }}
       shell: bash
       env:
-        SEMGREP_VERSION: 1.186.0
+        ACTION_PATH: ${{ github.action_path }}
       run: |
         set -euo pipefail
-        semgrep_dir="$HOME/.cache/security-scan-tools/semgrep-${SEMGREP_VERSION}"
-        if [ ! -x "$semgrep_dir/bin/semgrep" ]; then
-          rm -rf "$semgrep_dir"
-          mkdir -p "$HOME/.cache/security-scan-tools"
-          python3 -m venv "$semgrep_dir"
-          "$semgrep_dir/bin/pip" install --quiet "semgrep==${SEMGREP_VERSION}"
-        fi
+        semgrep_dir="$(mktemp -d "$RUNNER_TEMP/semgrep.XXXXXXXX")"
+        # The locked wheels support Python 3.10 through 3.14.
+        python=python3
+        if command -v python3.14 >/dev/null; then python=python3.14; fi
+        "$python" -I -m venv "$semgrep_dir"
+        "$semgrep_dir/bin/python" -I -m pip install --require-hashes --only-binary=:all: --no-deps -r "$ACTION_PATH/../../../scanners/semgrep-requirements.txt"
         # One rule is excluded, for this reason: npm-missing-minimum-release-age wants `min-release-age = 7` in .npmrc,
         # which needs npm >= 11.10 (we pin 11.4.2) and would block our own @buildproveship packages for 7 days after
         # each release. Versions are pinned by the lockfile and Renovate. Revisit when npm is upgraded.
