@@ -1,0 +1,91 @@
+# Copyright (c) 2026 BuildProveShip. All rights reserved.
+# First-party operational checks for internal use only.
+rules:
+  - id: cd.unbounded-download
+    languages: [generic]
+    severity: ERROR
+    message: Bound curl connect, transfer and retry budgets.
+    paths:
+      include:
+        [
+          "/scripts/install-terraform.sh",
+          "/scripts/aws-oidc-login.sh",
+          "/scripts/load-test.sh",
+        ]
+    pattern-regex: '(?m)^\s*curl\s+(?![^\n]*--connect-timeout 5 --max-time 30 --retry 3)'
+  - id: cd.approval-line-filter
+    languages: [generic]
+    severity: ERROR
+    message: Match an entire approval body in jq.
+    paths:
+      include: ["/scripts/owner-approval.sh"]
+    pattern-regex: '(?m)^\s*grep\s+.*approv'
+  - id: cd.unsafe-token
+    languages: [generic]
+    severity: ERROR
+    message: Keep bearer secrets and JWTs out of command arguments.
+    paths:
+      include: ["/scripts/aws-oidc-login.sh"]
+    pattern-regex: '(?:--web-identity-token\s+"\$token"|-H\s+"(?i:Authorization:[ \t]*bearer))'
+  - id: cd.insecure-http
+    languages: [generic]
+    severity: ERROR
+    message: Do not disable TLS validation in shell scripts.
+    paths:
+      include: ["**/*.sh"]
+    pattern-regex: '(?m)^\s*curl\s+(?:[^\n]*\s)?(?:--insecure\b|-k\b)'
+  - id: launch.no-decrypted-ssm-data
+    languages: [terraform]
+    severity: ERROR
+    message: Avoid importing secret plaintext through SSM data sources.
+    pattern: |
+      data "aws_ssm_parameter" $NAME {
+        ...
+        with_decryption = true
+        ...
+      }
+  - id: launch.no-plaintext-state-reference
+    languages: [terraform]
+    severity: ERROR
+    message: Resolve the sensitive value outside Terraform.
+    pattern-regex: 'data\.aws_ssm_parameter\.(?:linkedin_client_secret|google_client_secret|header)(?:\[0\])?\.value\b'
+  - id: launch.no-fleet-postcondition
+    languages: [terraform]
+    severity: ERROR
+    message: Validate the requested template instead of blocking destroy on live instances.
+    pattern-regex: '(?ms)^data "aws_instances?" "server" \{(?:(?!^\}).)*?postcondition\s*\{'
+  - id: launch.no-shell-string
+    languages: [python]
+    severity: ERROR
+    message: Pass a fixed argument vector to the child.
+    pattern: subprocess.$METHOD(..., shell=True, ...)
+  - id: launch.no-shell-eval
+    languages: [bash]
+    severity: ERROR
+    message: Do not evaluate untrusted shell expressions.
+    pattern: eval $X
+  - id: launch.no-oneshot-restart
+    languages: [generic]
+    paths:
+      include: ["*.tftpl", "*.service"]
+    severity: ERROR
+    message: Avoid restart directives in launch oneshots.
+    # Either order, without crossing a section header.
+    pattern-regex: |-
+      (?mx)
+      ^[ \t]*(?:
+        Type[ \t]*=[ \t]*oneshot[ \t]*\r?\n
+        (?:(?![ \t]*\[)[^\n]*\n)*?
+        [ \t]*Restart[ \t]*=[ \t]*on-failure
+        |
+        Restart[ \t]*=[ \t]*on-failure[ \t]*\r?\n
+        (?:(?![ \t]*\[)[^\n]*\n)*?
+        [ \t]*Type[ \t]*=[ \t]*oneshot
+      )[ \t]*\r?$
+  - id: launch.no-single-byte-tail
+    languages: [generic]
+    paths:
+      include: ["*.tftpl", "*.sh"]
+    severity: ERROR
+    message: Use buffered access log reads.
+    pattern-regex: '\bdd\s+[^\n]*\bbs=1(?:\s|$)'

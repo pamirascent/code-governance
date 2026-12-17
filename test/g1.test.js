@@ -15,6 +15,7 @@ import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { resolve, join, dirname } from "node:path";
 import { parse } from "yaml";
+import { applyAllowlist } from "../guardrails/index.js";
 import { screenPolicy } from "../guardrails/screen-policy.js";
 
 /** @param {string} source @param {string} [path] @param {boolean} [enabled] */
@@ -93,7 +94,27 @@ test("[G1-2] flags customer-facing strings and markup", () => {
     assert.equal(scan(source, path).length, 1, path);
 });
 
-const rules = resolve("rules/semgrep/operations/ar059.yaml");
+test("[G1-5] scopes reviewed exceptions to matching phrases", () => {
+  const findings = scan(
+    "<p>... for the masses</p>\\n<p>/start shows Pro details</p>",
+    "web/a.html",
+  );
+  const { reported, allowed } = applyAllowlist(findings, [
+    {
+      rule: "respectful-copy-tone",
+      path: "web/a.html",
+      match: "for the masses",
+      reason: "Reviewed quotation",
+    },
+  ]);
+  assert.equal(allowed, 1);
+  assert.deepEqual(
+    reported.map((f) => f.text),
+    ["Pro details"],
+  );
+  assert.equal(scan("<p>Welcome\nSimple\nVibe</p>", "web/a.html")[0]?.line, 2);
+});
+const rules = resolve("rules/semgrep-operations/ar059.yaml");
 const fixtures = [
   [
     "cd.unbounded-download",
@@ -112,6 +133,7 @@ const fixtures = [
     "scripts/aws-oidc-login.sh",
     'aws sts assume-role-with-web-identity --web-identity-token "$token"',
     "aws sts assume-role-with-web-identity --web-identity-token file://jwt",
+    'curl --connect-timeout 5 --max-time 30 --retry 3 -H "Authorization: Bearer $token" https://example.org',
   ],
   [
     "cd.insecure-http",
@@ -148,7 +170,8 @@ const fixtures = [
     "launch.no-oneshot-restart",
     "launch.service",
     "[Service]\nType=oneshot\nRestart=on-failure",
-    "[Service]\nType=simple\nRestart=on-failure",
+    "[Service]\nType=oneshot\n[Other]\nRestart=on-failure",
+    "[Service]\nRestart=on-failure\n\nType=oneshot",
   ],
   [
     "launch.no-single-byte-tail",
@@ -170,11 +193,11 @@ test(
   () => {
     const cwd = mkdtempSync(join(tmpdir(), "g1-fixtures-"));
     try {
-      for (const column of [2, 3]) {
+      for (const column of [2, 3, 4]) {
         for (const row of fixtures) {
           const file = join(cwd, String(row[1]));
           mkdirSync(dirname(file), { recursive: true });
-          writeFileSync(file, String(row[column]) + "\n");
+          writeFileSync(file, String(row[column] ?? row[3]) + "\n");
         }
         const output = JSON.parse(
           execFileSync(
@@ -201,7 +224,10 @@ test(
               r.path,
             ])
             .sort(),
-          column === 2 ? fixtures.map((f) => f.slice(0, 2)).sort() : [],
+          fixtures
+            .filter((row) => column !== 3 && row[column] !== undefined)
+            .map((f) => f.slice(0, 2))
+            .sort(),
         );
       }
     } finally {

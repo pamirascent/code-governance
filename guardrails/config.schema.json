@@ -74,6 +74,7 @@
               "old-brand",
               "local-ui-component",
               "release-approval-copy",
+              "respectful-copy-tone",
               "data-resilience",
               "literal-colour",
               "tracked-ds-store",
@@ -144,6 +145,11 @@
       "additionalProperties": false,
       "required": ["paths"],
       "properties": {
+        "respectfulCopyTone": {
+          "type": "boolean",
+          "default": false,
+          "description": "Opt in to DR-081 customer-facing copy checks. Use allow entries for reviewed exceptions."
+        },
         "paths": {
           "type": "array",
           "items": { "type": "string", "minLength": 1 },

@@ -32,6 +32,7 @@
     "src/osv-schema-LICENSE.txt",
     "src/osv-schema-NOTICE.txt",
     "rules/semgrep",
+    "rules/semgrep-operations",
     "gates",
     "scanners",
     "quality.ignore",
