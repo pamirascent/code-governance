@@ -1,3 +1,6 @@
+import ts from "typescript";
+import { Lang, parse as parseMarkup } from "@ast-grep/napi";
+import { parse, walk, lineLocator } from "./syntax.js";
 import { matches, skillCopies, testGlobs } from "./shared.js";
 
 // Reviewed copy policy. Human review actions and evidence summaries remain valid.
@@ -77,6 +80,10 @@ export function screenPolicy(repo, config) {
   const paths = config.designSystem?.paths ?? [];
   /** @type {import("./shared.js").Finding[]} */
   const findings = [];
+  if (config.designSystem?.respectfulCopyTone) {
+    for (const finding of respectfulCopyTone(repo, config))
+      findings.push(finding);
+  }
   for (const path of repo.paths) {
     if (
       !matches(path, paths) ||
@@ -119,6 +126,154 @@ export function screenPolicy(repo, config) {
         message: "Invalid screen JSON",
       });
     }
+  }
+  return findings;
+}
+
+const toneRules = [
+  {
+    id: "patronizing-audience",
+    pattern:
+      /\b(?:for\s+the\s+masses|mass-first|mass\s+front\s+door|dead-?simple|everyday\s+(?:non-technical\s+)?builders?|non-technical\s+(?:users?|builders?|founders?)|for\s+dummies|casual\s+vibe-?coders?)\b/i,
+    message:
+      "Remove condescending audience labels; address builders and teams respectfully.",
+  },
+  {
+    id: "defensive-hiding",
+    pattern:
+      /\b(?:zero\s+scary|scary\s+(?:Git|CLI|dashboards?)|backed\s+silently|with\s+zero\s+(?:Jira|BDD)\s+jargon|no\s+Jira\s+or\s+BDD\s+syntax\s+needed)\b/i,
+    message:
+      "Describe what the product does positively instead of saying it hides scary tools or jargon.",
+  },
+  {
+    id: "app-insult-or-hype",
+    pattern:
+      /\b(?:ugly\s+(?:mobile\s+)?(?:layouts?|screens?|UI)|messy\s+(?:app|spreadsheets?|changes?)|like\s+ChatGPT(?:'s|\u2019s)?\s+voice\s+dot)\b/i,
+    message:
+      "Replace app insults and third-party comparisons with neutral, concrete descriptions (e.g. 'mobile layout issues').",
+  },
+  {
+    id: "internal-pitch-or-ticket-in-ui",
+    pattern:
+      /\b(?:Additive\s+Front\s+Door|80%\s+Vibe-?Coding\s+Cliff|RRDPLAT-\d+|RRDSCRUM-\d+|HIVE-\d+|BPSDS-\d+|Stronger\s+QA|QA\s+(?:career|community|professionals))\b/i,
+    message:
+      "Remove internal pitch-deck slogans, Jira keys, and QA-only slogans from customer-facing strings.",
+  },
+  {
+    id: "internal-codename-in-copy",
+    // Applied strictly inside string/JSX text literals (not import paths, routes `/api/singularity/...`, or symbols):
+    pattern: /\b(?:Ask|Fix\s+with)\s+Singularity\b|^Singularity\b/i,
+    message:
+      "Use 'Assistant' or 'NEMO' instead of the internal 'Singularity' codename in customer-facing strings.",
+  },
+  {
+    id: "unbalanced-mode-toggle",
+    pattern:
+      /\b(?:Simple\s+Vibe(?:\s+Mode)?|Pro\s+details|Pro\s+Mode|Full\s+Pro|Hide\s+Details)\b/i,
+    message:
+      "Use balanced disclosure labels: 'Simple mode' or 'Focused view' paired with 'View Details' or 'Engineering details'.",
+  },
+  {
+    id: "ui-text-exclamation",
+    pattern: /^[^/\n]*[A-Za-z0-9]!\s*$/mu,
+    message: "Use calm punctuation for interface copy.",
+  },
+];
+
+const excludedCopy = [
+  ...testGlobs,
+  ...skillCopies,
+  "**/*.{test,spec}.*",
+  "**/{tests,test,__tests__,generated}/**",
+  "design/library/**",
+  "docs/design/**",
+  "products/design-studio/web/hub-journeys-*.ts",
+];
+const identifier =
+  /^(?:id|className|class|style|key|src|href|path|url|route|data-.*)$/iu;
+
+/** @param {ts.Node} node */
+function codeOnly(node) {
+  const parent = node.parent;
+  if (
+    ts.isTypeNode(parent) ||
+    ts.isImportDeclaration(parent) ||
+    ts.isExportDeclaration(parent) ||
+    ts.isExternalModuleReference(parent)
+  )
+    return true;
+  if (
+    ts.isCallExpression(parent) &&
+    (parent.expression.kind === ts.SyntaxKind.ImportKeyword ||
+      parent.expression.getText() === "require")
+  )
+    return true;
+  if (ts.isPropertyAssignment(parent) && parent.name === node) return true;
+  const container = ts.isJsxExpression(parent) ? parent.parent : parent;
+  return (
+    (ts.isJsxAttribute(container) || ts.isPropertyAssignment(container)) &&
+    identifier.test(container.name.getText().replace(/["']/gu, ""))
+  );
+}
+
+/** @param {string} source @param {string} path @param {(text:string, offset:number)=>void} check */
+function scanCopy(source, path, check) {
+  if (matches(path, "**/*.{html,astro,md}")) {
+    const body = path.endsWith(".astro")
+      ? source.replace(
+          /^---[ \t]*\r?\n[\s\S]*?\n---[ \t]*(?=\r?\n|$)/u,
+          (front) => front.replace(/[^\n]/gu, " "),
+        )
+      : source;
+    const root = parseMarkup(Lang.Html, body).root();
+    for (const node of root.findAll({
+      rule: { any: [{ kind: "text" }, { kind: "attribute_value" }] },
+    })) {
+      const attr = node.ancestors().find((a) => a.kind() === "attribute");
+      if (attr && identifier.test(attr.child(0)?.text() ?? "")) continue;
+      check(node.text(), node.range().start.index);
+    }
+    return;
+  }
+  const file = parse(source, path);
+  walk(file, (node) => {
+    if (
+      ts.isJsxText(node) ||
+      ((ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node)) &&
+        !codeOnly(node))
+    )
+      check(node.text, ts.isJsxText(node) ? node.pos : node.getStart(file) + 1);
+  });
+}
+
+/** @type {import("./shared.js").Rule} */
+function respectfulCopyTone(repo, config) {
+  /** @type {import("./shared.js").Finding[]} */
+  const findings = [];
+  for (const path of repo.paths) {
+    if (
+      !matches(path, config.designSystem?.paths ?? []) ||
+      matches(path, excludedCopy) ||
+      !matches(path, "**/*.{ts,tsx,js,jsx,html,astro,md,json}")
+    )
+      continue;
+    const source = repo.read(path);
+    const locate = lineLocator(source);
+    scanCopy(source, path, (text, offset) => {
+      const copy = text.trim();
+      if (/^(?:\.{0,2}\/|[a-z]+:\/\/)\S*$/iu.test(copy)) return;
+      for (const { id, pattern, message } of toneRules) {
+        const match = pattern.exec(copy);
+        if (match)
+          findings.push({
+            rule: "respectful-copy-tone",
+            path,
+            line: locate(offset + text.indexOf(copy) + match.index),
+            text: match[0],
+            message: id + " — " + message,
+          });
+      }
+    });
   }
   return findings;
 }
