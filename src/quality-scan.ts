@@ -1,7 +1,4 @@
-export {
-  detectApplicability,
-  type Applicability,
-} from "./quality-applicability.js";
+export { detectApplicability } from "./quality-applicability.js";
 import type { AdapterEnvelope, AdapterFinding } from "./adapter-envelope.js";
 import { renderLanguages, type LanguageReport } from "./language-detection.js";
 
@@ -493,4 +490,8 @@ export function renderSummary(input: {
     "",
   );
   return lines.join("\n");
+}
+export interface Applicability {
+  applicable: boolean;
+  reason?: string;
 }

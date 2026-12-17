@@ -1,4 +1,4 @@
-import type { EngineId } from "./quality-scan.js";
+import type { Applicability, EngineId } from "./quality-scan.js";
 import { osvArtefactKind } from "./osv-artefacts.js";
 import {
   isDockerfile,
@@ -16,10 +16,6 @@ const shellFile = /\.(?:sh|bash|ksh)$/;
 const workflowFile = /(?:^|\/)\.github\/workflows\/[^/]+\.ya?ml$/;
 const iacFile =
   /(?:\.(?:tf|tfvars|tf\.json|ya?ml|json|toml)|(?:^|\/)(?:Dockerfile|Containerfile)(?:\.[A-Za-z0-9_-]+)?)$/;
-export interface Applicability {
-  applicable: boolean;
-  reason?: string;
-}
 /** Which engines have anything to look at in a list of committed paths. */
 export function detectApplicability(
   paths: readonly string[],
