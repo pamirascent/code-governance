@@ -1,9 +1,7 @@
-/*
-Test classification: unit
-Review status: Not Reviewed
-Evidence: synthetic
-Scope: Checks coverage, jscpd duplication and new-code measure calculations against fixed synthetic reports with known totals; does not run jscpd or customer tests.
-*/
+// Test classification: unit
+// Review status: Not Reviewed
+// Evidence: synthetic
+// Scope: Checks coverage, jscpd duplication and new-code measure calculations against fixed synthetic reports with known totals; does not run jscpd or customer tests.
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -23,7 +21,6 @@ import {
   newCodeMeasures,
   overallMeasures,
 } from "../src/quality-measures.js";
-
 const A = "a".repeat(40);
 const B = "b".repeat(40);
 const root = "/repo";
@@ -62,7 +59,6 @@ const summaryReport = JSON.stringify({
   "/repo/src/a.ts": { lines: counts(3, 4), branches: counts(1, 2) },
   "/repo/src/b.ts": { lines: counts(0, 2), branches: counts(0, 0) },
 });
-
 await test("coverage keeps exact line and branch numerators and denominators", () => {
   for (const [raw, format] of [
     [summaryReport, "json-summary"],
@@ -81,7 +77,6 @@ await test("coverage keeps exact line and branch numerators and denominators", (
     );
   }
 });
-
 await test("missing, unsupported, invalid and stale reports are not zero coverage", () => {
   const state = (
     raw: unknown,
@@ -122,7 +117,6 @@ await test("missing, unsupported, invalid and stale reports are not zero coverag
   const m = overallMeasures(z);
   assert.equal(m[0]?.state === "known" && m[0].percent, 0);
 });
-
 await test("partial reports, exclusions and renamed files", () => {
   const partial = parseCoverageDetail(
     summaryReport,
@@ -132,7 +126,6 @@ await test("partial reports, exclusions and renamed files", () => {
   assert.equal(partial.state, "partial");
   assert.deepEqual(partial.missing, ["src/c.ts"]);
   assert.equal(overallMeasures(partial)[0]?.state, "unknown");
-
   const excluded = parseCoverageDetail(
     summaryReport,
     "json-summary",
@@ -141,7 +134,6 @@ await test("partial reports, exclusions and renamed files", () => {
   assert.equal(excluded.state, "complete");
   assert.deepEqual(excluded.excluded, ["src/b.ts"]);
   assert.deepEqual(excluded.lines, { covered: 3, total: 4 });
-
   const old = summaryReport.replace("/repo/src/b.ts", "/repo/src/old.ts");
   const unmatched = parseCoverageDetail(old, "json-summary", ctx());
   assert.equal(unmatched.state, "unmatched");
@@ -159,7 +151,6 @@ await test("partial reports, exclusions and renamed files", () => {
     "unmatched",
   );
 });
-
 const diff = (over: Partial<ChangedLinesDiff> = {}): ChangedLinesDiff => ({
   baseCommitSha: A,
   headCommitSha: B,
@@ -172,13 +163,17 @@ const diff = (over: Partial<ChangedLinesDiff> = {}): ChangedLinesDiff => ({
 });
 const id = (ms: ReturnType<typeof newCodeMeasures>, key: string) =>
   ms.find((m) => m.id === key);
-
 await test("new-code coverage counts only executable changed lines", () => {
   const coverage = parseCoverageDetail(finalReport, "coverage-final", ctx());
   const ms = newCodeMeasures({
     referenceCommitSha: A,
     headCommitSha: B,
-    diff: diff(),
+    diff: diff({
+      files: [
+        ...diff().files,
+        { path: "readme.md", status: "added", lines: [1] },
+      ],
+    }),
     coverage,
   });
   // a.ts line 2 hit, line 3 not hit, line 5 not executable; b.ts line 1 not hit.

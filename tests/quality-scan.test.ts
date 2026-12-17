@@ -1,9 +1,7 @@
-/*
-Test classification: unit
-Review status: Not Reviewed
-Evidence: synthetic
-Scope: Proves engine selection, applicability detection, severity normalisation, the advisory/enforce decision, baseline comparison and Markdown summary rendering on synthetic engine results; runs no engine and reads no repository.
-*/
+// Test classification: unit
+// Review status: Not Reviewed
+// Evidence: synthetic
+// Scope: Proves engine selection, applicability detection, severity normalisation, the advisory/enforce decision, baseline comparison and Markdown summary rendering on synthetic engine results; runs no engine and reads no repository.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { AdapterFinding } from "../src/adapter-envelope.js";
@@ -239,4 +237,10 @@ await test("report artefact carries fingerprints so it can serve as a later base
   });
   const base = parseBaseline(JSON.stringify(report));
   assert.equal(newFindings(results[0], base)?.length, 0);
+});
+
+await test("[G2-652b] applicability follows OSV artefact support", () => {
+  for (const path of ["requirements.txt", "sub/a.cdx.json", "b.spdx.json"])
+    assert.equal(detectApplicability([path]).osv.applicable, true);
+  assert.equal(detectApplicability(["gradle.lockfile"]).osv.applicable, false);
 });

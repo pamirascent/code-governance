@@ -1,3 +1,4 @@
+import { probeImage } from "./scan-session.js";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import {
@@ -249,11 +250,14 @@ export async function pinnedVersionOutput(
   versionArgs: readonly string[],
   version: string,
 ): Promise<string> {
-  const { stdout } = await exec(executable, [...versionArgs], {
-    env: { LANG: "C", LC_ALL: "C", TZ: "UTC" },
-    timeout: 10000,
-  });
-  const output = stdout.trim();
+  const output =
+    (await probeImage(executable, versionArgs)) ??
+    (
+      await exec(executable, [...versionArgs], {
+        env: { LANG: "C", LC_ALL: "C", TZ: "UTC" },
+        timeout: 10000,
+      })
+    ).stdout.trim();
   const token = new RegExp(
     `(?<![0-9A-Za-z.])v?${version.replace(/\./g, "\\.")}(?![0-9A-Za-z.])`,
   );

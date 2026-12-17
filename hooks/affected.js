@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
-import ts from "typescript";
+/** @import ts from "typescript" */
+import { typescript } from "./typescript.js";
 
 // Which tests and type-check projects a change can affect (RRDPLAT-171, generalising the behaviour-test selector of
 // RRDSCRUM-778). A file is affected when it changed or imports an affected file, directly or through other files.
@@ -39,6 +40,7 @@ function sourceFiles(root, directory) {
  * @returns {ts.CompilerOptions}
  */
 function rootCompilerOptions(rootAbsolute) {
+  const ts = typescript();
   const path = join(rootAbsolute, "tsconfig.json");
   if (!existsSync(path)) return {};
   const { config } = ts.readConfigFile(path, ts.sys.readFile);
@@ -57,6 +59,7 @@ function rootCompilerOptions(rootAbsolute) {
  * @returns {Map<string, Set<string>>}
  */
 export function importersOf(root, options = {}) {
+  const ts = typescript();
   const rootAbsolute = resolve(root);
   const compilerOptions = {
     moduleResolution: ts.ModuleResolutionKind.Bundler,
@@ -155,6 +158,7 @@ const under = (file, folder) =>
  * @returns {string[]}
  */
 export function affectedProjects(root, projects, changed, options = {}) {
+  const ts = typescript();
   if (changesEverything(changed)) return [...projects];
   const selected = affectedFiles(importersOf(root, options), changed);
   return projects.filter((project) => {

@@ -1,6 +1,6 @@
 // AST helpers for anti-repeat guardrails: uncapped Map/Set replay stores and non-atomic config writes.
-import ts from "typescript";
-
+/** @import ts from "typescript" */
+import { typescript } from "../hooks/typescript.js";
 const handlerContextPattern =
   /(?:handler|middleware|controller|server|subscrib|subscription|webhook|listener|router)/i;
 const replayNamePattern =
@@ -12,20 +12,9 @@ const syncArrayMethods = new Set(
     " ",
   ),
 );
-const K = ts.SyntaxKind;
-const comparisonOps = new Set([
-  K.LessThanToken,
-  K.LessThanEqualsToken,
-  K.GreaterThanToken,
-  K.GreaterThanEqualsToken,
-  K.EqualsEqualsToken,
-  K.EqualsEqualsEqualsToken,
-  K.ExclamationEqualsToken,
-  K.ExclamationEqualsEqualsToken,
-]);
-
 /** @param {ts.Node} node */
 export function isFunctionLike(node) {
+  const ts = typescript();
   return (
     ts.isFunctionDeclaration(node) ||
     ts.isFunctionExpression(node) ||
@@ -35,9 +24,9 @@ export function isFunctionLike(node) {
     ts.isSetAccessorDeclaration(node)
   );
 }
-
 /** @param {ts.Expression | undefined} expr @returns {ts.Expression | undefined} */
 export function unwrapExpr(expr) {
+  const ts = typescript();
   let current = expr;
   while (current) {
     if (
@@ -54,9 +43,9 @@ export function unwrapExpr(expr) {
   }
   return current;
 }
-
 /** @param {ts.Expression | undefined} expr */
 function isMapOrSetNew(expr) {
+  const ts = typescript();
   const inner = unwrapExpr(expr);
   return (
     inner !== undefined &&
@@ -65,9 +54,9 @@ function isMapOrSetNew(expr) {
     (inner.expression.text === "Map" || inner.expression.text === "Set")
   );
 }
-
 /** @param {ts.Node} node */
 function enclosingBlockScope(node) {
+  const ts = typescript();
   let current = node.parent;
   while (current) {
     if (
@@ -82,9 +71,9 @@ function enclosingBlockScope(node) {
   }
   return node.getSourceFile();
 }
-
 /** @param {ts.Node} fn */
 function functionNameText(fn) {
+  const ts = typescript();
   if (
     (ts.isFunctionDeclaration(fn) || ts.isMethodDeclaration(fn)) &&
     fn.name &&
@@ -96,9 +85,9 @@ function functionNameText(fn) {
     ? fn.parent.name.text
     : "";
 }
-
 /** @param {ts.Node} fn @param {ts.Node} outerFn */
 function isAsyncOrReturnedNestedFn(fn, outerFn) {
+  const ts = typescript();
   if (fn === outerFn || !isDescendant(fn, outerFn)) return false;
   const parent = fn.parent;
   if (
@@ -118,7 +107,6 @@ function isDescendant(node, maybeAncestor) {
   }
   return false;
 }
-
 /**
  * Find 1-based declaration lines of uncapped in-memory `Map`/`Set` caches or replay stores in long-lived handlers.
  *
@@ -127,6 +115,19 @@ function isDescendant(node, maybeAncestor) {
  * @returns {number[]}
  */
 export function unboundedMapSetLocations(source, path) {
+  const ts = typescript();
+  const K = ts.SyntaxKind;
+  const comparisonOps = new Set([
+    K.LessThanToken,
+    K.LessThanEqualsToken,
+    K.GreaterThanToken,
+    K.GreaterThanEqualsToken,
+    K.EqualsEqualsToken,
+    K.EqualsEqualsEqualsToken,
+    K.ExclamationEqualsToken,
+    K.ExclamationEqualsEqualsToken,
+  ]);
+
   if (!/\bnew\s+(?:Map|Set)\b/.test(source)) return [];
   const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true);
   /**
@@ -151,7 +152,6 @@ export function unboundedMapSetLocations(source, path) {
   const fnStack = [];
   /** @type {ts.ClassLikeDeclaration[]} */
   const classStack = [];
-
   /** @param {Pick<Candidate, "kind" | "scopeNode" | "declaringFn" | "name" | "isPersistent" | "isHandlerNamed">} info @param {ts.Node} declNode */
   function pushCandidate(info, declNode) {
     if (
@@ -176,7 +176,6 @@ export function unboundedMapSetLocations(source, path) {
       guardedCalls: new Set(),
     });
   }
-
   /** @param {ts.Node} node */
   function collectCandidates(node) {
     const pushedFn = isFunctionLike(node);
@@ -184,7 +183,6 @@ export function unboundedMapSetLocations(source, path) {
     if (pushedFn) fnStack.push(node);
     if (pushedClass) classStack.push(node);
     const classNode = classStack.at(-1);
-
     const addProp = (/** @type {string} */ name) => {
       if (classNode) {
         pushCandidate(
@@ -237,14 +235,12 @@ export function unboundedMapSetLocations(source, path) {
         node,
       );
     }
-
     ts.forEachChild(node, collectCandidates);
     if (pushedClass) classStack.pop();
     if (pushedFn) fnStack.pop();
   }
   collectCandidates(file);
   if (candidates.length === 0) return [];
-
   /** @param {ts.Node} node @param {"var" | "prop"} kind @param {string} name */
   function findCandidate(node, kind, name) {
     /** @type {Candidate | undefined} */
@@ -256,7 +252,6 @@ export function unboundedMapSetLocations(source, path) {
     }
     return best;
   }
-
   /** @param {ts.Node} node */
   function visitUsages(node) {
     const pushedFn = isFunctionLike(node);

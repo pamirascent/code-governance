@@ -159,17 +159,11 @@
     "console": 4,
     "environment": 1
   },
-  "src/committed-snapshot.ts": {
-    "lines": 534
-  },
   "src/eslint-scan-config.ts": {
     "retired-reference": 2
   },
   "src/eslint-unresolved-module.ts": {
     "retired-reference": 2
-  },
-  "src/external-scanners.ts": {
-    "lines": 511
   },
   "src/lint-adapters.ts": {
     "retired-reference": 1
@@ -185,10 +179,7 @@
   },
   "src/quality-scan-run.ts": {
     "retired-reference": 3,
-    "environment": 2
-  },
-  "src/quality-scan.ts": {
-    "lines": 584
+    "environment": 1
   },
   "src/scanner-process.ts": {
     "environment": 1

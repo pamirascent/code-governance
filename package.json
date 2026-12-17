@@ -225,14 +225,9 @@
     "check:metadata": "node scripts/repository-settings.js"
   },
   "peerDependencies": {
-    "eslint": "^10.0.0",
-    "prettier": "^3.6.0",
-    "typescript": ">=5.8.0 <6.1.0"
-  },
-  "peerDependenciesMeta": {
-    "prettier": {
-      "optional": true
-    }
+    "eslint": "10.15.0",
+    "prettier": "3.10.1",
+    "typescript": "5.9.3"
   },
   "dependencies": {
     "@ast-grep/lang-bash": "^0.0.8",

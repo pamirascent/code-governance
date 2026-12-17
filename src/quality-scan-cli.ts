@@ -17,7 +17,6 @@ import {
   parseOsvMode,
   parseScanners,
   renderSummary,
-  type EngineResult,
 } from "./quality-scan.js";
 import {
   buildLocalManifest,
@@ -41,7 +40,7 @@ import {
   installEngine,
   installableEngines,
   installOnDemand,
-  runEngines,
+  runTrackedEngines,
   scopeFromEnvironment,
   trackedPaths,
 } from "./quality-scan-run.js";
@@ -197,17 +196,14 @@ async function run(args: string[], audience: Audience): Promise<number> {
   }
   const gitOverride = env.CODE_QUALITY_GIT_EXECUTABLE;
   let gitExecutable: string;
-  if (gitOverride !== undefined) {
-    try {
-      gitExecutable = systemGit(process.platform, gitOverride);
-    } catch (error) {
-      process.stderr.write(
-        `invalid input: ${error instanceof Error ? error.message : "invalid CODE_QUALITY_GIT_EXECUTABLE"}\n`,
-      );
-      return 2;
-    }
-  } else {
-    gitExecutable = (await exec("sh", ["-c", "command -v git"])).stdout.trim();
+
+  try {
+    gitExecutable = systemGit(process.platform, gitOverride);
+  } catch (error) {
+    process.stderr.write(
+      `invalid input: ${error instanceof Error ? error.message : "invalid CODE_QUALITY_GIT_EXECUTABLE"}\n`,
+    );
+    return 2;
   }
   const enforce = option(args, "enforce") === "true";
   // Reviewed, time-bounded gitleaks exceptions. Pull requests use the BASE
@@ -321,8 +317,7 @@ async function run(args: string[], audience: Audience): Promise<number> {
     "HEAD",
   ]);
   const commitSha = head.trim();
-  const repoTrackedPaths = await trackedPaths(repo, gitExecutable);
-  const scanned: EngineResult[] = await runEngines({
+  const { repoTrackedPaths, scanned } = await runTrackedEngines({
     repo,
     audience,
     scope: scopeFromEnvironment(env, commitSha, local.flags?.repository),

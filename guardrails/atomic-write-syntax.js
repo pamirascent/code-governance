@@ -1,5 +1,6 @@
 // AST helper for detecting non-atomic live-config overwrites and broken multi-file swap rollbacks.
-import ts from "typescript";
+/** @import ts from "typescript" */
+import { typescript } from "../hooks/typescript.js";
 import { isFunctionLike, unwrapExpr } from "./anti-repeat-syntax.js";
 
 const liveConfigNamePattern =
@@ -17,6 +18,7 @@ const stagingSegmentPattern =
  * @returns {{ line: number; message: string }[]}
  */
 export function nonAtomicConfigWriteLocations(source, path) {
+  const ts = typescript();
   if (
     !/\b(?:writeFile(?:Sync)?|rename(?:Sync)?|unlink(?:Sync)?|rm(?:Sync)?)\b/.test(
       source,

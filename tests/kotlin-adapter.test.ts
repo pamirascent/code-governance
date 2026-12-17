@@ -1,9 +1,8 @@
-/*
-Test classification: integration
-Review status: Not Reviewed
-Evidence: synthetic
-Scope: Proves detekt and ktlint report parsing, severity mapping, fixed arguments, the sha256 pin guard, the Java-missing skip and the no-Kotlin skip by running a fake java through runAdapter and runEngines on synthetic Kotlin sources; does not run the real detekt or ktlint jars (the pull request's quality scan job does).
-*/
+// Test classification: integration
+// Review status: Not Reviewed
+// Evidence: synthetic
+// Scope: Proves detekt and ktlint report parsing, severity mapping, fixed arguments, the sha256 pin guard, the Java-missing skip and the no-Kotlin skip by running a fake java through runAdapter and runEngines on synthetic Kotlin sources; does not run the real detekt or ktlint jars (the pull request's quality scan job does).
+import { systemGit } from "../src/system-git.js";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { access, mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -292,7 +291,7 @@ const scanRepo = async (repo: string, java?: string) =>
       selected,
       tools: java ? { java } : {},
       installErrors: {},
-      gitExecutable: "git",
+      gitExecutable: systemGit(process.platform),
       rulesDirectory: repo,
     })
   ).filter((r) => selected.includes(r.engine));

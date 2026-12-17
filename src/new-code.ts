@@ -1,3 +1,4 @@
+import { analyzedExtension, snapshotTextLimitBytes } from "./source-limits.js";
 import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { promisify } from "node:util";
@@ -178,10 +179,6 @@ export async function changedLinesDiff(
   }
 }
 
-/** Source extensions jscpd analyzes; changed files outside it are not counted. */
-const analyzedExtension =
-  /\.(?:[cm]?[jt]sx?|py|java|kt|kts|swift|go|rb|rs|php|cs|c|h|cc|cpp|hpp|scala|sh|bash|vue|svelte)$/;
-
 async function lineCount(
   git: string,
   repo: string,
@@ -192,7 +189,7 @@ async function lineCount(
     const { stdout } = await exec(
       git,
       ["-C", repo, "show", `${headSha}:${path}`],
-      { maxBuffer: 1048576 },
+      { maxBuffer: snapshotTextLimitBytes },
     );
     const n = stdout.split("\n").length - 1;
     return stdout.length > 0 && !stdout.endsWith("\n") ? n + 1 : n;

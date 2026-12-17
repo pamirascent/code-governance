@@ -1,11 +1,13 @@
 // Narrow syntax checks. Never execute scanned modules or echo request data.
-import ts from "typescript";
+/** @import ts from "typescript" */
+import { typescript } from "../hooks/typescript.js";
 import { isFunctionLike, unwrapExpr } from "./anti-repeat-syntax.js";
 import { matches, sourceGlob, skillCopies, testGlobs } from "./shared.js";
 import { parse, walk } from "./syntax.js";
 
 /** @param {ts.Node} node */
 function owner(node) {
+  const ts = typescript();
   const fn = ts.findAncestor(node, isFunctionLike);
   if (!fn || !isFunctionLike(fn)) return "";
   const binding = fn.parent;
@@ -19,6 +21,7 @@ function owner(node) {
 
 /** @param {ts.CallExpression} call */
 function clientFailure(call) {
+  const ts = typescript();
   const target = call.expression.getText();
   const value = call.arguments[0]?.getText();
   const status =
@@ -73,6 +76,7 @@ function clientFailure(call) {
 
 /** @param {ts.CallExpression} call */
 function digest(call) {
+  const ts = typescript();
   const name = owner(call);
   if (
     !/(tenant|actor|scope|idempotency)/i.test(name) ||
@@ -94,6 +98,7 @@ function digest(call) {
 
 /** @param {ts.CallExpression} call */
 function immediateRevoke(call) {
+  const ts = typescript();
   const stmt = call.parent;
   const url = call.arguments[0];
   if (!url || !ts.isIdentifier(url) || !ts.isExpressionStatement(stmt))
@@ -138,6 +143,7 @@ function immediateRevoke(call) {
 
 /** @param {ts.CallExpression} call */
 function missingCatch(call) {
+  const ts = typescript();
   const method = call.expression;
   if (
     call.arguments.length !== 2 ||
@@ -178,6 +184,7 @@ function missingCatch(call) {
 
 /** @type {import("./shared.js").Rule} */
 export function waveTwo(repo) {
+  const ts = typescript();
   /** @type {import("./shared.js").Finding[]} */
   const findings = [];
   for (const path of repo.paths) {

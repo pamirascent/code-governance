@@ -1,7 +1,14 @@
-import { createHash } from "node:crypto";
-import { constants } from "node:fs";
+import { envelopeLimits } from "./adapter-envelope.js";
 import {
-  open,
+  BoundedReadTooLargeError,
+  readBoundedRegular,
+  digest,
+} from "./bounded-read.js";
+export {
+  BoundedReadTooLargeError,
+  readBoundedRegular,
+} from "./bounded-read.js";
+import {
   realpath,
   mkdtemp,
   writeFile,
@@ -54,39 +61,6 @@ export interface ExternalResult {
   config: string;
 }
 
-/** Thrown by `readBoundedRegular` when the file exceeds the byte limit. */
-export class BoundedReadTooLargeError extends Error {}
-
-export async function readBoundedRegular(
-  path: string,
-  limit: number,
-): Promise<Buffer> {
-  const handle = await open(
-    path,
-    constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
-  );
-  try {
-    const stat = await handle.stat();
-    if (!stat.isFile()) throw new Error();
-    if (stat.size > limit) throw new BoundedReadTooLargeError();
-    const bytes = Buffer.alloc(stat.size);
-    let offset = 0;
-    while (offset < bytes.length) {
-      const read = await handle.read(
-        bytes,
-        offset,
-        bytes.length - offset,
-        offset,
-      );
-      if (!read.bytesRead) throw new Error();
-      offset += read.bytesRead;
-    }
-    if ((await handle.stat()).size !== stat.size) throw new Error();
-    return bytes;
-  } finally {
-    await handle.close();
-  }
-}
 const record = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -116,7 +90,11 @@ export function parseExternalReport(
     if (id === "gitleaks") {
       const parsed = parseGitleaksReport(text, false, pathRoot);
       // Any skipped or truncated entry means the report is not trustworthy.
-      if (!parsed || parsed.partial || parsed.findings.length > 10000)
+      if (
+        !parsed ||
+        parsed.partial ||
+        parsed.findings.length > envelopeLimits.findings
+      )
         return null;
       return {
         findingCount: parsed.findings.length,
@@ -130,10 +108,12 @@ export function parseExternalReport(
     });
     const covered = detail.sourceCount;
     if (detail.state !== "complete" || covered === 0) return null;
+    const findings = jscpdFindings(detail.clones);
+    if (findings.length > envelopeLimits.findings) return null;
     return {
       findingCount: detail.cloneCount,
       coveredFileCount: covered,
-      findings: jscpdFindings(detail.clones),
+      findings,
     };
   } catch {
     return null;
@@ -183,8 +163,7 @@ async function runExternalScannerInner(
     )
       throw new Error();
     binary = await readBoundedRegular(executable, 67108864);
-    if (createHash("sha256").update(binary).digest("hex") !== pin.sha256)
-      throw new Error();
+    if (digest(binary) !== pin.sha256) throw new Error();
   } catch {
     return {
       ...result,

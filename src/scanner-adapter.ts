@@ -1,5 +1,5 @@
 import { validatedStreamResult, type StreamResult } from "./scanner-pages.js";
-import { createHash } from "node:crypto";
+import { verifiedImage, probeKey } from "./scan-session.js";
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join } from "node:path";
@@ -271,24 +271,19 @@ export async function runAdapter(
       await writeFile(target, content, { mode: 0o600, flag: "wx" });
     }
     let executable = adapter.executable;
+    let image;
     if (adapter.executableSha256 !== undefined) {
-      let bytes: Buffer;
       try {
-        bytes = await readBoundedRegular(
+        image = await verifiedImage(
           adapter.executable,
+          adapter.executableSha256,
           adapter.executableMaxBytes ?? adapterLimits.executableBytes,
         );
       } catch {
         return build("failed", "engine-version-mismatch");
       }
-      if (
-        createHash("sha256").update(bytes).digest("hex") !==
-        adapter.executableSha256
-      )
-        return build("failed", "engine-version-mismatch");
-      // Run the verified bytes, not a path that could change after the check.
       executable = join(workspace, "engine");
-      await writeFile(executable, bytes, { mode: 0o700, flag: "wx" });
+      await writeFile(executable, image.bytes, { mode: 0o700, flag: "wx" });
     }
     if (adapter.outputFile)
       await mkdir(dirname(join(workspace, adapter.outputFile.path)), {
@@ -308,23 +303,32 @@ export async function runAdapter(
             ],
           }
         : { executable, args };
-    const version = await runScannerProcess({
-      ...launch(adapter.versionArgs),
-      cwd: workspace,
-      timeoutMs: Math.min(timeoutMs, 10000),
-      outputLimit: 4096,
-      signal: request.signal,
-      systemPath: adapter.systemPath,
-      // No `home` here: the version probe needs none, and some engines print
-      // extra lines about loaded plugins once they can find a home.
-    });
-    if (version.state === "cancelled") return build("incomplete", "cancelled");
-    if (
-      version.state !== "exited" ||
-      version.code !== 0 ||
-      version.stdout.toString("utf8").trim() !== adapter.versionOutput
-    )
-      return build("failed", "engine-version-mismatch");
+    const probe = probeKey(
+      adapter.versionArgs,
+      adapter.versionOutput,
+      adapter.systemPath,
+    );
+    if (adapter.runtime || image?.probe !== probe) {
+      const version = await runScannerProcess({
+        ...launch(adapter.versionArgs),
+        cwd: workspace,
+        timeoutMs: Math.min(timeoutMs, 10000),
+        outputLimit: 4096,
+        signal: request.signal,
+        systemPath: adapter.systemPath,
+        // No `home` here: the version probe needs none, and some engines print
+        // extra lines about loaded plugins once they can find a home.
+      });
+      if (version.state === "cancelled")
+        return build("incomplete", "cancelled");
+      if (
+        version.state !== "exited" ||
+        version.code !== 0 ||
+        version.stdout.toString("utf8").trim() !== adapter.versionOutput
+      )
+        return build("failed", "engine-version-mismatch");
+      if (image && !adapter.runtime) image.probe = probe;
+    }
     const stream = adapter.stream?.(source);
     const run = await runScannerProcess({
       ...launch([...adapter.fixedArgs, ...args]),

@@ -193,6 +193,16 @@ await test(
         'import {value} from "typed-fixture"; export const answer: number = value;\n',
       );
       const options = { ...f.options, commitSha: f.commit() };
+      const subset = await scanCommittedSource({
+        ...options,
+        scanners: ["gitleaks", "jscpd"],
+        declarationBundle: {},
+      });
+      assert.equal(subset.provenance, "committed-tree-snapshot");
+      for (const slot of subset.scanners.filter((s) =>
+        ["typescript", "eslint", "osv"].includes(s.id),
+      ))
+        assert.equal(slot.state, "missing");
       const missing = await scanCommittedSource(options);
       assert.equal(missing.scanners[1].state, "limited");
       const declarationBundle = {

@@ -5,6 +5,7 @@ export const maxStreamPages = 32;
 
 export interface ProcessRequest {
   executable: string;
+  input?: string;
   args: readonly string[];
   cwd: string;
   timeoutMs: number;
@@ -55,7 +56,7 @@ const finish = (result) => {
 setTimeout(() => finish({state:'timed-out'}), Number(timeout));
 process.on('message', () => finish({state:'output-limit'}));
 process.on('disconnect', () => finish({state:'failed'}));
-const tool = spawn(executable, args, {shell:false, stdio:['ignore',1,2], env:process.env});
+const tool = spawn(executable, args, {shell:false, stdio:[0,1,2], env:process.env});
 tool.on('error', () => finish({state:'failed'}));
 tool.on('exit', (code) => finish(code === null ? {state:'failed'} : {state:'exited',code}));
 `;
@@ -85,7 +86,8 @@ export async function runScannerProcess(
     request.timeoutMs > 120000 ||
     !Number.isSafeInteger(request.outputLimit) ||
     request.outputLimit < 1 ||
-    request.outputLimit > 16777216
+    (request.input !== undefined && Buffer.byteLength(request.input) > 65536) ||
+    request.outputLimit > (request.input === undefined ? 16777216 : 16777344)
   )
     return { state: "failed" };
   if (request.signal?.aborted) return { state: "cancelled" };
@@ -104,7 +106,12 @@ export async function runScannerProcess(
         cwd: request.cwd,
         detached: true,
         shell: false,
-        stdio: ["ignore", "pipe", "pipe", "ipc"],
+        stdio: [
+          request.input === undefined ? "ignore" : "pipe",
+          "pipe",
+          "pipe",
+          "ipc",
+        ],
         env: {
           ...(request.systemPath ? { PATH: "/usr/bin:/bin" } : {}),
           ...(request.home === undefined ? {} : { HOME: request.home }),
@@ -126,6 +133,10 @@ export async function runScannerProcess(
         },
       },
     );
+    child.stdin?.on("error", () => {
+      if (child.connected) child.send("stop", () => undefined);
+    });
+    child.stdin?.end(request.input);
     let result: ProcessOutcome | undefined;
     let size = 0;
     let stderrBytes = 0;

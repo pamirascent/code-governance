@@ -1,3 +1,4 @@
+import { verifiedImage, probeImage } from "./scan-session.js";
 import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
 import { constants } from "node:fs";
@@ -94,9 +95,37 @@ export async function readFileNoFollow(path: string): Promise<Buffer> {
 export async function executableMatches(
   path: string,
   expected: string,
+  buffered = true,
 ): Promise<boolean> {
   try {
-    return sha256(await readFileNoFollow(resolve(path))) === expected;
+    if (!buffered) {
+      const handle = await open(
+        resolve(path),
+        constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
+      );
+      try {
+        const stat = await handle.stat();
+        if (!stat.isFile() || stat.size > 512 * 1024 * 1024 || !stat.size)
+          return false;
+        const hash = createHash("sha256");
+        for await (const chunk of handle.createReadStream({
+          autoClose: false,
+          highWaterMark: 65536,
+          end: stat.size - 1,
+        })) {
+          if (!Buffer.isBuffer(chunk)) return false;
+          hash.update(chunk);
+        }
+        return (
+          (await handle.stat()).size === stat.size &&
+          hash.digest("hex") === expected
+        );
+      } finally {
+        await handle.close();
+      }
+    }
+    await verifiedImage(resolve(path), expected, 134217728);
+    return true;
   } catch {
     return false;
   }
@@ -160,6 +189,8 @@ export async function execVersionOutput(
   args: readonly string[],
   timeout = 10000,
 ): Promise<string> {
+  const pinned = await probeImage(command, args);
+  if (pinned !== undefined) return pinned;
   const { stdout } = await exec(command, args, { env: versionEnv, timeout });
   return stdout.trim();
 }

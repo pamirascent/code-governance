@@ -13,9 +13,47 @@ function isRecord(value) {
 
 /** @param {string} url */
 function githubRepository(url) {
-  return /^(?:https:\/\/github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)([\w-]+\/[\w.-]+?)(?:\.git)?$/u.exec(
-    url,
-  )?.[1];
+  const raw = url.startsWith("git@github.com:")
+    ? "ssh://git@github.com/" + url.slice("git@github.com:".length)
+    : url;
+  if (/[\\\s]/u.test(raw)) return undefined;
+  try {
+    const remote = new URL(raw);
+    if (
+      remote.host !== "github.com" ||
+      remote.search ||
+      remote.hash ||
+      !(
+        remote.protocol === "https:" ||
+        (remote.protocol === "ssh:" &&
+          remote.username === "git" &&
+          !remote.password)
+      ) ||
+      !raw.endsWith(remote.pathname) ||
+      raw.slice(0, -remote.pathname.length).split("/").length !== 3
+    )
+      return undefined;
+    const slug = remote.pathname.slice(1).replace(/\.git$/u, "");
+    return slug.split("/").length === 2 &&
+      slug
+        .split("/")
+        .every(
+          (part) => /^[\w.-]+$/u.test(part) && part !== "." && part !== "..",
+        )
+      ? slug
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** @param {string} stdout @returns {unknown} */
+function parseResponse(stdout) {
+  try {
+    return JSON.parse(stdout);
+  } catch {
+    return undefined;
+  }
 }
 
 /**
@@ -89,10 +127,10 @@ function hasEnforcedHostedCheck(root, repository, context) {
     ],
     { cwd: root, timeout: LOOKUP_TIMEOUT_MS },
   );
-  if (rulesResponse.status !== 0) return false;
   if (
+    rulesResponse.status === 0 &&
     hasRequiredRulesetCheck(
-      JSON.parse(rulesResponse.stdout),
+      parseResponse(rulesResponse.stdout),
       repository,
       context,
     )
@@ -111,7 +149,7 @@ function hasEnforcedHostedCheck(root, repository, context) {
   );
   if (protectionResponse.status !== 0) return false;
   return hasRequiredBranchProtectionCheck(
-    JSON.parse(protectionResponse.stdout),
+    parseResponse(protectionResponse.stdout),
     context,
   );
 }
