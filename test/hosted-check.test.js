@@ -13,6 +13,7 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import {
   hasPassedHostedCheck,
+  isHostedMergeGate,
   verifyMergeProof,
 } from "../hooks/hosted-check.js";
 
@@ -99,7 +100,11 @@ function withFakeGh(work, handler, fn) {
       ? process.env["FAKE_GH_EXTRA_SUFFIXES"].split(",")
       : []),
   ]) {
-    for (const repo of ["buildproveship/buildproveship", "example/consumer"]) {
+    for (const repo of [
+      "buildproveship/buildproveship",
+      "example/consumer",
+      "example.org/consumer",
+    ]) {
       const apiPath = `repos/${repo}/${suffix}`;
       responses[apiPath] = handler(apiPath);
     }
@@ -332,4 +337,43 @@ test("verifyMergeProof accepts green Cloud CI (ci / ci) on hosted-merge-gate rep
     if (prevExtra === undefined) delete process.env["FAKE_GH_EXTRA_SUFFIXES"];
     else process.env["FAKE_GH_EXTRA_SUFFIXES"] = prevExtra;
   }
+});
+
+test("[G2-649] classic protection survives unavailable or malformed rulesets", () => {
+  const work = initHostedRepo({
+    "package.json": JSON.stringify({
+      "buildproveship-hooks": {
+        "hosted-status-check": "ci / ci",
+        "push-policy": "hosted-merge-gate",
+      },
+    }),
+  });
+  const url = "https://user:fixture@github.com/example.org/consumer.git";
+  for (const status of [0, 1])
+    withFakeGh(
+      work,
+      (path) =>
+        path.endsWith("rules/branches/main")
+          ? { status, body: "{" }
+          : {
+              status: 0,
+              body: { checks: [{ context: "ci / ci", app_id: 15368 }] },
+            },
+      () => {
+        assert.equal(isHostedMergeGate(work, "origin", url), true);
+        assert.equal(
+          isHostedMergeGate(
+            work,
+            "origin",
+            url.replace("github.com", "github.com.invalid"),
+          ),
+          false,
+        );
+      },
+    );
+  withFakeGh(
+    work,
+    () => ({ status: 0, body: "{" }),
+    () => assert.equal(isHostedMergeGate(work, "origin", url), false),
+  );
 });

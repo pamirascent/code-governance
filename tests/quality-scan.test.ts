@@ -240,3 +240,9 @@ await test("report artefact carries fingerprints so it can serve as a later base
   const base = parseBaseline(JSON.stringify(report));
   assert.equal(newFindings(results[0], base)?.length, 0);
 });
+
+await test("[G2-652b] applicability follows OSV artefact support", () => {
+  for (const path of ["requirements.txt", "sub/a.cdx.json", "b.spdx.json"])
+    assert.equal(detectApplicability([path]).osv.applicable, true);
+  assert.equal(detectApplicability(["gradle.lockfile"]).osv.applicable, false);
+});

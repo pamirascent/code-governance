@@ -124,3 +124,20 @@ await test("only internal grants permit explicit grouping across organizations",
   session.purge();
   assert.throws(session.read, denied);
 });
+
+await test("[G2-652] mixed sources count exclusions and retain supported matches", () => {
+  const result = reuseSession(policy).scan([
+    {
+      ...a,
+      files: {
+        "a.ts": fixtures.ts,
+        "x.md": "doc",
+        "y.go": "package main",
+        "z.tsx": "<View/>",
+      },
+    },
+    { ...b, files: { "b.ts": fixtures.ts } },
+  ]);
+  assert.equal(result.excluded, 3);
+  assert.equal(result.matches.length, 1);
+});

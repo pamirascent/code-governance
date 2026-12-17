@@ -15,7 +15,10 @@ test("December build pins and compiler ceiling", () => {
     read("templates/devcontainer-node.json"),
     /prepare pnpm@12 --activate/,
   );
-  assert.equal(pkg.peerDependencies.typescript, ">=5.8.0 <6.1.0");
+  for (const name of ["typescript", "eslint", "prettier"]) {
+    assert.equal(pkg.peerDependencies[name], pkg.devDependencies[name]);
+    assert.notEqual(pkg.peerDependenciesMeta?.[name]?.optional, true);
+  }
   assert.match(pkg.scripts["renovate:check"], /renovate@45\.32\.4 /);
   const scan = read(".github/workflows/internal-security-scan.yml");
   assert.ok(scan.includes("v12.29.0/pnpm-linux-x64.tar.gz"));
