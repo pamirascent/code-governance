@@ -1,3 +1,4 @@
+import { workerPins } from "./worker-pins.js";
 import { fileURLToPath } from "node:url";
 import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
@@ -120,12 +121,12 @@ export const executionManifest = immutableMetadata({
       "Entire bounded object store copied and fsck validates ancestry; unsupported shallow/alternate/worktree object stores rejected",
   },
   eslint: {
-    version: "10.15.0",
+    version: workerPins.eslint,
     license: "MIT",
     rules: "@eslint/js@10.0.1 + typescript-eslint@8.73.0 recommended (MIT)",
   },
   typescript: {
-    version: "5.9.3",
+    version: workerPins.typescript,
     license: "Apache-2.0",
     coverage:
       "Fixed strict ES2022/Bundler semantic profile with pinned standard libs; optional explicit declaration-only bundle; no project config, plugins, scripts or filesystem fallback",
@@ -147,6 +148,8 @@ export async function scanCommittedSource(options: {
   gitDirectory: string;
   commitSha: string;
   tools?: { gitleaks?: string; jscpd?: string; osv?: string };
+  /** Omit to run all scanners. Unselected slots remain missing. */
+  scanners?: readonly ScannerId[];
   /** Also attach detailed envelope findings to each external slot. */
   detailedFindings?: boolean;
   osvDatabase?: OsvDatabaseInput;
@@ -154,6 +157,7 @@ export async function scanCommittedSource(options: {
   imports?: unknown;
   coverageSummary?: unknown;
 }): Promise<ExecutionReport> {
+  const selected = (id: ScannerId) => options.scanners?.includes(id) ?? true;
   const scanners: ExecutionSlot[] = scannerIds.map((id) => ({
     id,
     state: "missing",
@@ -206,7 +210,7 @@ export async function scanCommittedSource(options: {
   let bundlePath = "";
   let invalidBundle = false;
   try {
-    if (options.declarationBundle !== undefined) {
+    if (selected("typescript") && options.declarationBundle !== undefined) {
       const bundle = validateDeclarationBundle(options.declarationBundle);
       if (bundle === null) invalidBundle = true;
       else {
@@ -227,6 +231,7 @@ export async function scanCommittedSource(options: {
       }
     }
     for (const id of ["eslint", "typescript"] as const) {
+      if (!selected(id)) continue;
       const slot = slotFor(scanners, id);
       if (id === "typescript" && invalidBundle) {
         slot.state = "failed";
@@ -309,6 +314,7 @@ export async function scanCommittedSource(options: {
     }
     if (report.cleanup !== "uncertain-retained") {
       for (const id of ["gitleaks", "jscpd"] as const) {
+        if (!selected(id)) continue;
         const result = await runExternalScanner(
           id,
           snapshot.directory,
@@ -329,7 +335,7 @@ export async function scanCommittedSource(options: {
         }
       }
     }
-    if (report.cleanup !== "uncertain-retained") {
+    if (selected("osv") && report.cleanup !== "uncertain-retained") {
       const result = await runOfflineOsv(
         snapshot.directory,
         options.tools?.osv,
@@ -348,9 +354,13 @@ export async function scanCommittedSource(options: {
           slot.state = "limited";
           slot.reason = "snapshot-entries-omitted";
         }
-    if (options.imports !== undefined) {
+    if (
+      (selected("coverage") || selected("tests")) &&
+      options.imports !== undefined
+    ) {
       const imported = aggregateScanReport(snapshot.commitSha, options.imports);
       for (const id of ["tests", "coverage"] as const) {
+        if (!selected(id)) continue;
         const claim = slotFor(imported.scanners, id);
         const slot = slotFor(scanners, id);
         if (claim.state === "missing") continue;

@@ -1,3 +1,4 @@
+import { snapshotTextLimitBytes } from "./source-limits.js";
 import { closeSync, fstatSync, openSync, readSync } from "node:fs";
 import { join } from "node:path";
 import type { ScannerAdapter } from "./scanner-adapter.js";
@@ -403,7 +404,8 @@ export function snapshotLineCounter(
     try {
       fd = openSync(join(root, path), "r");
       const stat = fstatSync(fd);
-      if (!stat.isFile() || stat.size > 1048576) return undefined;
+      if (!stat.isFile() || stat.size > snapshotTextLimitBytes)
+        return undefined;
       const buffer = Buffer.alloc(stat.size);
       if (readSync(fd, buffer, 0, stat.size, 0) !== stat.size) return undefined;
       let lines = 0;

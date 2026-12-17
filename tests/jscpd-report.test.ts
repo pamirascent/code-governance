@@ -1,9 +1,7 @@
-/*
-Test classification: component
-Review status: Not Reviewed
-Evidence: real
-Scope: Parses a report recorded from the real pinned jscpd 5.4.3 binary (run over the recorded source tree) with line counts taken from a snapshot directory; does not execute jscpd or run the full scan.
-*/
+// Test classification: component
+// Review status: Not Reviewed
+// Evidence: real
+// Scope: Parses a report recorded from the real pinned jscpd 5.4.3 binary (run over the recorded source tree) with line counts taken from a snapshot directory; does not execute jscpd or run the full scan.
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -101,6 +99,11 @@ await test("snapshot line counter is bounded to the snapshot root", async () => 
     assert.equal(count("/etc/passwd"), undefined);
     await writeFile(join(directory, "noeol.ts"), "a\nb");
     assert.equal(count("noeol.ts"), 2);
+    await writeFile(
+      join(directory, "large.ts"),
+      "a".repeat(2 * 1024 * 1024) + "\nb",
+    );
+    assert.equal(count("large.ts"), 2);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

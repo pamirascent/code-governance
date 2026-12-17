@@ -1,9 +1,7 @@
-/*
-Test classification: unit
-Review status: Not Reviewed
-Evidence: synthetic
-Scope: Local language parsing, comparison, isolation and review lifetime.
-*/
+// Test classification: unit
+// Review status: Not Reviewed
+// Evidence: synthetic
+// Scope: Local language parsing, comparison, isolation and review lifetime.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -80,7 +78,6 @@ await test("approval applies at ingestion, comparison and every read", () => {
     { repository: "absent" },
     { complete: false },
     { files: { "bad.ts": "function {" } },
-    { files: { "bad.xyz": "x" } },
   ];
   for (const delta of deltas) {
     const bad: Snapshot = { ...second, ...delta };
@@ -131,6 +128,7 @@ await test("[G2-652] mixed sources count exclusions and retain supported matches
       ...a,
       files: {
         "a.ts": fixtures.ts,
+        "bad.xyz": "x",
         "x.md": "doc",
         "y.go": "package main",
         "z.tsx": "<View/>",
@@ -138,6 +136,6 @@ await test("[G2-652] mixed sources count exclusions and retain supported matches
     },
     { ...b, files: { "b.ts": fixtures.ts } },
   ]);
-  assert.equal(result.excluded, 3);
+  assert.equal(result.excluded, 4);
   assert.equal(result.matches.length, 1);
 });

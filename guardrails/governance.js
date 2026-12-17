@@ -1,4 +1,5 @@
-import ts from "typescript";
+/** @import ts from "typescript" */
+import { typescript } from "../hooks/typescript.js";
 import { parse, walk } from "./syntax.js";
 import {
   acceptanceTest,
@@ -16,6 +17,7 @@ const caseId = /^\[([A-Z][A-Z0-9_-]*-\d+)\](?:\s|$)/;
 
 /** @param {ts.Node} node */
 function replacement(node) {
+  const ts = typescript();
   if (
     ts.isFunctionDeclaration(node) ||
     (ts.isVariableDeclaration(node) &&
@@ -101,6 +103,7 @@ function scenarios(source) {
  * @param {Set<string>} [changed] Header checks only apply to the PR delta.
  */
 export function governance(repo, config, changed = new Set(repo.paths)) {
+  const ts = typescript();
   /** @type {Finding[]} */
   const hits = [];
   /** @type {Map<string,string>} */

@@ -322,10 +322,15 @@ async function runSwiftlintEngine(
 
 /** Run the standard non-Semgrep engines using `guard`. */
 export async function runCoreEngines(
-  guard: EngineGuard,
+  execute: EngineGuard,
   options: RunOptions,
   paths: readonly string[],
 ): Promise<void> {
+  const jobs: (() => Promise<void>)[] = [];
+  const guard: EngineGuard = (id, run) => {
+    jobs.push(() => execute(id, run));
+    return Promise.resolve();
+  };
   await guard("eslint", () => runEslintEngine(options, paths));
   await guard("prettier", () => runPrettierEngine(options, paths));
   await guard("ruff", () => runRuffEngine(options, paths));
@@ -361,4 +366,8 @@ export async function runCoreEngines(
     }),
   );
   await runOpsLintEngines(guard, options, paths);
+  const worker = async () => {
+    for (let job = jobs.shift(); job; job = jobs.shift()) await job();
+  };
+  await Promise.all([worker(), worker()]);
 }

@@ -1,10 +1,8 @@
+import { workerPins } from "./worker-pins.js";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { snapshotBounds } from "./committed-snapshot.js";
 import { join, dirname } from "node:path";
-import { ESLint } from "eslint";
-import js from "@eslint/js";
-import tseslint from "typescript-eslint";
-import ts from "typescript";
+import type { CompilerOptions, CompilerHost } from "typescript";
 import { validateDeclarationBundle } from "./declaration-bundle.js";
 
 // Private worker: fixed bundled config only; no repository modules/config/scripts.
@@ -12,7 +10,7 @@ async function main() {
   const [id, root] = process.argv.slice(2);
   const bundlePath = process.argv.at(4);
   if ((id !== "eslint" && id !== "typescript") || !root) throw new Error();
-  if (ESLint.version !== "10.15.0" || ts.version !== "5.9.3") throw new Error();
+
   const files: string[] = [];
   let unresolved = 0;
   const walk = async (directory: string): Promise<void> => {
@@ -39,7 +37,13 @@ async function main() {
   });
   let findings = 0;
   let suppressionCount = 0;
+  const { default: ts } = await import("typescript");
+  if (ts.version !== workerPins.typescript) throw new Error();
   if (id === "eslint") {
+    const { ESLint } = await import("eslint");
+    const { default: js } = await import("@eslint/js");
+    const { default: tseslint } = await import("typescript-eslint");
+    if (ESLint.version !== workerPins.eslint) throw new Error();
     const lint = new ESLint({
       cwd: root,
       overrideConfigFile: true,
@@ -89,7 +93,7 @@ async function main() {
         sources.set(target, content);
       }
     }
-    const options: ts.CompilerOptions = {
+    const options: CompilerOptions = {
       noEmit: true,
       allowJs: true,
       checkJs: true,
@@ -114,7 +118,7 @@ async function main() {
         directory = dirname(directory);
       }
     }
-    const host: ts.CompilerHost = {
+    const host: CompilerHost = {
       getSourceFile: (name, languageVersion) => {
         const text = sources.get(name);
         return text === undefined

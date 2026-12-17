@@ -1,9 +1,7 @@
-/*
-Test classification: unit
-Review status: Not Reviewed
-Evidence: synthetic
-Scope: Proves engine selection, applicability detection, severity normalisation, the advisory/enforce decision, baseline comparison and Markdown summary rendering on synthetic engine results; runs no engine and reads no repository.
-*/
+// Test classification: unit
+// Review status: Not Reviewed
+// Evidence: synthetic
+// Scope: Proves engine selection, applicability detection, severity normalisation, the advisory/enforce decision, baseline comparison and Markdown summary rendering on synthetic engine results; runs no engine and reads no repository.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { AdapterFinding } from "../src/adapter-envelope.js";

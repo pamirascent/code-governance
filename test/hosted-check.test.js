@@ -1,4 +1,7 @@
-// Classification: integration; synthetic git repositories and fake gh CLI; Not Reviewed.
+// Test classification: integration
+// Review status: Not Reviewed
+// Evidence: synthetic
+// Scope: Synthetic Git repositories with a fake gh responder.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {

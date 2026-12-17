@@ -1,3 +1,4 @@
+import { workerPins } from "./worker-pins.js";
 import { createRequire } from "node:module";
 import { basename, dirname, extname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,7 +21,7 @@ import {
 
 /** Versions approved in docs/scanner-licensing.md; anything else is refused. */
 export const approvedVersions = Object.freeze({
-  eslint: "10.15.0",
+  eslint: workerPins.eslint,
   typescriptEslint: "8.73.0",
 });
 export const eslintConfigVersion = "bundled-1";

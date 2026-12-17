@@ -234,6 +234,13 @@ function newCodeCoverage(
   const lines: Ratio = { covered: 0, total: 0 };
   const branches: Ratio = { covered: 0, total: 0 };
   for (const file of changed) {
+    if (
+      /\.(?:mdx?|rst|txt|json|ya?ml|toml|png|jpe?g|svg|gif|webp|pdf|lock)$/i.test(
+        file.path,
+      ) &&
+      !byPath.has(file.path)
+    )
+      continue;
     const report = byPath.get(file.path);
     if (!report) return fail("changed-file-not-in-report");
     if (!report.lineHits || !report.branchHits) return fail("no-line-data");

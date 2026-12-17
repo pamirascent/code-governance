@@ -157,7 +157,8 @@ export function reuseSession(policy: ReusePolicy) {
     return guarded(() => {
       clear();
       generation++;
-      if (snapshots.length < 2 || snapshots.length > 20) deny();
+      if (signal?.aborted || snapshots.length < 2 || snapshots.length > 20)
+        deny();
       refs = snapshots.map((s) => Object.freeze(ref.parse(s)));
       check();
       const keyOf = (r: Ref) => r.org + "/" + r.repository;
@@ -190,7 +191,10 @@ export function reuseSession(policy: ReusePolicy) {
             continue;
           }
           const language = languages.get(extname(path));
-          if (!language) deny();
+          if (!language) {
+            excluded++;
+            continue;
+          }
           profiles.set(language, parserProfile(language));
           for (const symbol of indexSymbols(language, source)) {
             if (symbol.size < 12) {

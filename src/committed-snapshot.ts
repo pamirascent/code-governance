@@ -1,3 +1,6 @@
+import { copyStore } from "./snapshot-store.js";
+import { blobBatch } from "./snapshot-batch.js";
+import { snapshotTextLimitBytes } from "./source-limits.js";
 import { createHash } from "node:crypto";
 import {
   mkdtemp,
@@ -5,11 +8,9 @@ import {
   writeFile,
   rm,
   lstat,
-  readdir,
   realpath,
-  open,
 } from "node:fs/promises";
-import { constants } from "node:fs";
+
 import { tmpdir } from "node:os";
 import { join, dirname, isAbsolute, resolve } from "node:path";
 import { runScannerProcess } from "./scanner-process.js";
@@ -94,7 +95,7 @@ export const snapshotBounds = Object.freeze({
    * Largest TEXT blob materialised (was 1 MiB). Beyond it a text blob is an
    * `oversized-blob` omission and the engines stay incomplete.
    */
-  sourceFileBytes: 4194304,
+  sourceFileBytes: snapshotTextLimitBytes,
   /**
    * Per-file bound of the engines that run on the snapshot in this process
    * (ESLint/TypeScript worker). Unchanged by `sourceFileBytes`: a larger file
@@ -213,96 +214,12 @@ export async function createCommittedSnapshot(options: {
       }
       throw fail(detail);
     }
-    // Copy only bounded ordinary object files into a config-free owned Git-dir.
-    // Original local config, include/includeIf, refs and credentials are NEVER read.
-    // Copying also closes races with concurrent repository object repacking.
-    const objects = join(options.gitDirectory, "objects");
-    if (
-      !(await lstat(objects)).isDirectory() ||
-      (await realpath(objects)) !== objects
-    )
-      throw fail("object-store-unsafe");
-    await mkdir(join(gitDirectory, "objects"), { mode: 0o700 });
-    await mkdir(join(gitDirectory, "refs"), { mode: 0o700 });
-    await writeFile(join(gitDirectory, "HEAD"), "ref: refs/heads/unused\n", {
-      mode: 0o600,
-    });
-    await writeFile(
-      join(gitDirectory, "config"),
-      "[core]\nrepositoryformatversion = 0\nbare = true\n",
-      { mode: 0o600 },
-    );
-    let objectBytes = 0;
-    let objectFiles = 0;
-    const chunk = Buffer.alloc(1048576);
-    for (const name of await readdir(objects)) {
-      checkDeadline();
-      if (!/^(?:[a-f0-9]{2}|pack|info)$/.test(name))
-        throw fail("object-store-unexpected-entry");
-      const from = join(objects, name);
-      if (!(await lstat(from)).isDirectory() || (await realpath(from)) !== from)
-        throw fail("object-store-unsafe");
-      if (name === "info") {
-        const names = await readdir(from);
-        if (names.includes("alternates") || names.includes("http-alternates"))
-          throw fail("alternates");
-        continue;
-      }
-      await mkdir(join(gitDirectory, "objects", name), { mode: 0o700 });
-      for (const file of await readdir(from)) {
-        checkDeadline();
-        if (
-          !(name === "pack"
-            ? /^pack-[a-f0-9]{40}\.(?:pack|idx|rev)$/.test(file)
-            : /^[a-f0-9]{38}$/.test(file))
-        )
-          throw fail("object-store-unexpected-entry");
-        if (++objectFiles > snapshotBounds.objectFiles)
-          throw fail("object-file-count");
-        const handle = await open(
-          join(from, file),
-          constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
-        );
-        try {
-          const stat = await handle.stat();
-          if (!stat.isFile()) throw fail("object-store-unsafe");
-          if (stat.size > snapshotBounds.objectStoreBytes - objectBytes)
-            throw fail("object-store-bytes");
-          objectBytes += stat.size;
-          // Stream in fixed chunks so large packs never sit in memory.
-          const target = await open(
-            join(gitDirectory, "objects", name, file),
-            "wx",
-            0o600,
-          );
-          try {
-            let offset = 0;
-            while (offset < stat.size) {
-              checkDeadline();
-              const read = await handle.read(
-                chunk,
-                0,
-                Math.min(chunk.length, stat.size - offset),
-                offset,
-              );
-              if (!read.bytesRead) throw fail("object-store-unstable");
-              await target.write(chunk, 0, read.bytesRead);
-              offset += read.bytesRead;
-            }
-          } finally {
-            await target.close();
-          }
-          if ((await handle.stat()).size !== stat.size)
-            throw fail("object-store-unstable");
-        } finally {
-          await handle.close();
-        }
-      }
-    }
+    await copyStore(options, gitDirectory, snapshotBounds, checkDeadline, fail);
     const git = async (
       args: string[],
       limit: number,
       detail = "git-failed",
+      input?: string,
     ) => {
       checkDeadline();
       const result = await runScannerProcess({
@@ -325,6 +242,7 @@ export async function createCommittedSnapshot(options: {
           Math.min(snapshotBounds.gitCallMs, deadline - Date.now()),
         ),
         outputLimit: limit,
+        input,
       });
       if (result.state === "cleanup-uncertain") {
         cleanup.uncertain = true;
@@ -394,7 +312,12 @@ export async function createCommittedSnapshot(options: {
     let probedBytes = 0;
     let largestOversizedBytes = 0;
     let byteCount = 0;
+    const records: string[] = [];
+    const batch = blobBatch(async (input, limit) =>
+      git(["cat-file", "--batch"], limit, "blob-read", input),
+    );
     for (const entry of entries) {
+      const index = records.push("") - 1;
       const match =
         /^(\d{6}) (blob|commit) ([a-f0-9]{40}) +(\d+|-)\t(.+)$/s.exec(entry);
       if (!match) throw fail("tree-entry-format");
@@ -417,7 +340,7 @@ export async function createCommittedSnapshot(options: {
       // and stay bound into the manifest hash.
       const omit = (reason: OmissionReason): void => {
         omitted[reason] += 1;
-        manifest.update(`omitted:${reason}\0${mode}\0${path}\0${oid}\0`);
+        records[index] = `omitted:${reason}\0${mode}\0${path}\0${oid}\0`;
       };
       if (mode === "120000") {
         omit("symlink");
@@ -453,47 +376,43 @@ export async function createCommittedSnapshot(options: {
         }
         probedBytes += blobSize;
       }
-      const bytes = await git(
-        ["cat-file", "blob", oid],
-        overLimit
-          ? snapshotBounds.binaryBlobBytes
-          : snapshotBounds.sourceFileBytes,
-        "blob-read",
-      );
-      if (bytes.length !== blobSize) throw fail("blob-size-mismatch");
-      if (isBinaryContent(bytes)) {
-        if (
-          skippedBinary.count >= snapshotBounds.binaryFiles ||
-          skippedBinary.bytes + blobSize > snapshotBounds.binaryTotalBytes
-        ) {
-          omit("binary-limit");
-          continue;
+      await batch.add(oid, blobSize, async (bytes) => {
+        if (isBinaryContent(bytes)) {
+          if (
+            skippedBinary.count >= snapshotBounds.binaryFiles ||
+            skippedBinary.bytes + blobSize > snapshotBounds.binaryTotalBytes
+          ) {
+            omit("binary-limit");
+            return;
+          }
+          skippedBinary.count += 1;
+          skippedBinary.bytes += blobSize;
+          records[index] = `binary\0${mode}\0${path}\0${oid}\0`;
+          return;
         }
-        skippedBinary.count += 1;
-        skippedBinary.bytes += blobSize;
-        manifest.update(`binary\0${mode}\0${path}\0${oid}\0`);
-        continue;
-      }
-      if (overLimit) {
-        omit("oversized-blob");
-        largestOversizedBytes = Math.max(largestOversizedBytes, blobSize);
-        continue;
-      }
-      byteCount += blobSize;
-      if (byteCount > snapshotBounds.sourceBytes) throw fail("source-bytes");
-      manifest.update(`${mode}\0${path}\0${oid}\0`);
-      const blobPath = join(directory, path);
-      await mkdir(dirname(blobPath), {
-        recursive: true,
-        mode: 0o700,
+        if (overLimit) {
+          omit("oversized-blob");
+          largestOversizedBytes = Math.max(largestOversizedBytes, blobSize);
+          return;
+        }
+        byteCount += blobSize;
+        if (byteCount > snapshotBounds.sourceBytes) throw fail("source-bytes");
+        records[index] = `${mode}\0${path}\0${oid}\0`;
+        const blobPath = join(directory, path);
+        await mkdir(dirname(blobPath), {
+          recursive: true,
+          mode: 0o700,
+        });
+        await writeFile(blobPath, bytes, {
+          flag: "wx",
+          mode: 0o600,
+        });
+        blobPaths.push(blobPath);
+        expectedBlobIds.push(`${oid}\n`);
       });
-      await writeFile(blobPath, bytes, {
-        flag: "wx",
-        mode: 0o600,
-      });
-      blobPaths.push(blobPath);
-      expectedBlobIds.push(`${oid}\n`);
     }
+    await batch.flush();
+    for (const record of records) manifest.update(record);
     // Use Git's object-format implementation to verify the bytes the scanners
     // will read. Batched so neither argv nor output size bounds the file count.
     for (let from = 0; from < blobPaths.length; from += 200) {

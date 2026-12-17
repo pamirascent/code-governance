@@ -20,9 +20,9 @@ import {
   planBatches,
 } from "./lint-engines.js";
 import { lookup } from "./lookup.js";
-import { osvLockfileNames, runOsvScan } from "./osv-adapter.js";
+import { osvArtefactKind, runOsvScan } from "./osv-adapter.js";
 import type { EngineGuard, RunOptions } from "./quality-scan-engines.js";
-import { baseName, readBoundedFiles } from "./quality-scan-files.js";
+import { readBoundedFiles } from "./quality-scan-files.js";
 import {
   execVersionOutput,
   executableMatches,
@@ -56,7 +56,10 @@ async function runTrivyEngine(
   paths: readonly string[],
 ): Promise<EngineResult> {
   const executable = options.tools.trivy;
-  if (!executable || !(await executableMatches(executable, trivyPin.sha256)))
+  if (
+    !executable ||
+    !(await executableMatches(executable, trivyPin.sha256, false))
+  )
     return failed(
       "trivy",
       options.installErrors.trivy ?? "trivy missing or sha256 mismatch",
@@ -145,7 +148,7 @@ async function runOsvEngine(
       "osv",
       options.installErrors.osv ?? "osv-scanner missing or sha256 mismatch",
     );
-  const lockfiles = paths.filter((p) => osvLockfileNames.includes(baseName(p)));
+  const lockfiles = paths.filter((p) => osvArtefactKind(p) !== undefined);
   if (!lockfiles.length)
     return skipped("osv", "unavailable", "no lockfile the OSV adapter accepts");
   const versionOutput = await execVersionOutput(executable, ["--version"]);
@@ -155,8 +158,8 @@ async function runOsvEngine(
   for (const lockfile of lockfiles.slice(0, maxLockfiles)) {
     const { files, omitted: skippedFiles } = await readBoundedFiles(
       options.repo,
-      paths,
-      (p) => p === lockfile,
+      [lockfile],
+      () => true,
     );
     omitted += skippedFiles;
     const content = lookup(files, lockfile);
@@ -287,7 +290,10 @@ export async function runOpsLintEngines(
   });
   await guard("markdownlint", async () => {
     const script = options.tools.markdownlint;
-    if (!script || !(await executableMatches(script, markdownlintPin.sha256)))
+    if (
+      !script ||
+      !(await executableMatches(script, markdownlintPin.sha256, false))
+    )
       return failed(
         "markdownlint",
         options.installErrors.markdownlint ??

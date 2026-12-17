@@ -1,9 +1,8 @@
-/*
-Test classification: integration
-Review status: Not Reviewed
-Evidence: synthetic
-Scope: Runs the real pinned ESLint with the type-aware opt-in on synthetic TypeScript fixtures (a type-only violation, partial type information, refused tsconfigs through runEngines on a temp git repository) and checks the default run is unchanged; does not run the reusable workflow or install dependencies.
-*/
+// Test classification: integration
+// Review status: Not Reviewed
+// Evidence: synthetic
+// Scope: Runs the real pinned ESLint with the type-aware opt-in on synthetic TypeScript fixtures (a type-only violation, partial type information, refused tsconfigs through runEngines on a temp git repository) and checks the default run is unchanged; does not run the reusable workflow or install dependencies.
+import { systemGit } from "../src/system-git.js";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
@@ -237,7 +236,7 @@ const scanRepo = async (repo: string, eslintTsconfig?: string) => {
     selected: ["eslint"],
     tools: {},
     installErrors: {},
-    gitExecutable: "git",
+    gitExecutable: systemGit(process.platform),
     rulesDirectory: repo,
     ...(eslintTsconfig === undefined ? {} : { eslintTsconfig }),
   });

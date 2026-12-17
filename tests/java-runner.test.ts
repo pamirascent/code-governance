@@ -1,9 +1,8 @@
-/*
-Test classification: integration
-Review status: Not Reviewed
-Evidence: synthetic
-Scope: Verifies Java runner policy, launcher checks and tree integrity against synthetic repositories and binary fixtures.
-*/
+// Test classification: integration
+// Review status: Not Reviewed
+// Evidence: synthetic
+// Scope: Verifies Java runner policy, launcher checks and tree integrity against synthetic repositories and binary fixtures.
+import { systemGit } from "../src/system-git.js";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import {
@@ -90,7 +89,7 @@ const runAll = (repo: string, tools: Record<string, string> = {}) =>
     selected: ["pmd", "checkstyle", "spotbugs"] satisfies EngineId[],
     tools,
     installErrors: {},
-    gitExecutable: "git",
+    gitExecutable: systemGit(process.platform),
     rulesDirectory: repo,
   });
 
@@ -108,7 +107,7 @@ await test(
         selected: ["pmd", "checkstyle"],
         tools: { java: fakeJava.path, pmd: pmdDirectory, checkstyle: jar },
         installErrors: {},
-        gitExecutable: "git",
+        gitExecutable: systemGit(process.platform),
         rulesDirectory: repo,
       });
       const byEngine = new Map(results.map((r) => [r.engine, r]));
@@ -225,7 +224,7 @@ await test("Java files without the engines installed fail, never pass; SpotBugs 
       selected: ["spotbugs", "checkstyle"],
       tools: {},
       installErrors: {},
-      gitExecutable: "git",
+      gitExecutable: systemGit(process.platform),
       rulesDirectory: repo,
     });
     for (const engine of ["spotbugs", "checkstyle"]) {

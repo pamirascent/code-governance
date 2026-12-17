@@ -1,9 +1,8 @@
-/*
-Test classification: integration
-Review status: Not Reviewed
-Evidence: synthetic
-Scope: Proves Ruff report parsing, the gate severity mapping, fixed isolated arguments, sha256 refusal and failure states by running a fake executable through runAdapter on synthetic Python sources, plus runEngines reporting mypy as skipped; does not run the real ruff or mypy binaries (the pull request's quality scan job does).
-*/
+// Test classification: integration
+// Review status: Not Reviewed
+// Evidence: synthetic
+// Scope: Proves Ruff report parsing, the gate severity mapping, fixed isolated arguments, sha256 refusal and failure states by running a fake executable through runAdapter on synthetic Python sources, plus runEngines reporting mypy as skipped; does not run the real ruff or mypy binaries (the pull request's quality scan job does).
+import { systemGit } from "../src/system-git.js";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { access, mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -271,7 +270,7 @@ await test("mypy is reported skipped with a reason and ruff without an install f
       selected,
       tools: {},
       installErrors: {},
-      gitExecutable: "git",
+      gitExecutable: systemGit(process.platform),
       rulesDirectory: repo,
     });
     const byEngine = new Map(results.map((r) => [r.engine, r]));

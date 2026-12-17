@@ -1,3 +1,4 @@
+import { inEngineSession } from "./scan-session.js";
 import { legalDenial, customerEngineAllowed } from "./scanner-policy.js";
 import { execFile } from "node:child_process";
 import { resolve } from "node:path";
@@ -7,7 +8,7 @@ import { describeOmissions } from "./committed-snapshot.js";
 import { scanCommittedSource } from "./customer-scan.js";
 import { type RunOptions, runCoreEngines } from "./quality-scan-engines.js";
 import { readBoundedFiles } from "./quality-scan-files.js";
-import { executableMatches } from "./quality-scan-install.js";
+
 import {
   applyOmitted,
   failed,
@@ -22,7 +23,7 @@ import {
   detectApplicability,
   engineIds,
 } from "./quality-scan.js";
-import { externalPins } from "./scanner-pins.js";
+
 import { releaseReadyRulesVersion, runSemgrepScan } from "./semgrep-adapter.js";
 import { systemGit } from "./system-git.js";
 
@@ -61,11 +62,10 @@ export async function trackedPaths(
   repo: string,
   gitExecutable?: string,
 ): Promise<string[]> {
-  const git =
-    gitExecutable ??
-    (process.env.CODE_QUALITY_GIT_EXECUTABLE !== undefined
-      ? systemGit(process.platform, process.env.CODE_QUALITY_GIT_EXECUTABLE)
-      : "git");
+  const git = systemGit(
+    process.platform,
+    gitExecutable ?? process.env.CODE_QUALITY_GIT_EXECUTABLE,
+  );
   const { stdout } = await exec(git, ["-C", repo, "ls-files", "-z"], {
     maxBuffer: 64 * 1024 * 1024,
     encoding: "buffer",
@@ -104,7 +104,10 @@ export function scopeFromEnvironment(
 
 /** Run every selected engine against the checked-out commit. Never throws. */
 export async function runEngines(options: RunOptions): Promise<EngineResult[]> {
-  const paths = await trackedPaths(options.repo);
+  return (await runTrackedEngines(options)).scanned;
+}
+export async function runTrackedEngines(options: RunOptions) {
+  const paths = await trackedPaths(options.repo, options.gitExecutable);
   const applicability = detectApplicability(paths);
   const out = new Map<EngineId, EngineResult>();
   const todo = (engine: EngineId): boolean => {
@@ -129,7 +132,7 @@ export async function runEngines(options: RunOptions): Promise<EngineResult[]> {
   ): Promise<void> => {
     if (!todo(engine)) return;
     try {
-      out.set(engine, await run());
+      out.set(engine, await inEngineSession(run));
     } catch {
       out.set(engine, failed(engine, "engine runner threw unexpectedly"));
     }
@@ -189,14 +192,14 @@ export async function runEngines(options: RunOptions): Promise<EngineResult[]> {
       const tools: { gitleaks?: string; jscpd?: string } = {};
       for (const id of snapshotEngines) {
         const path = options.tools[id];
-        if (path && (await executableMatches(path, externalPins[id].sha256)))
-          tools[id] = path;
+        if (path) tools[id] = path;
       }
       const report = await scanCommittedSource({
         gitExecutable: options.gitExecutable,
         gitDirectory,
         commitSha: options.scope.commitSha,
         tools,
+        scanners: snapshotEngines,
         detailedFindings: true,
       });
       for (const id of snapshotEngines) {
@@ -233,5 +236,8 @@ export async function runEngines(options: RunOptions): Promise<EngineResult[]> {
         out.set(id, failed(id, "committed-snapshot scan threw unexpectedly"));
     }
   }
-  return engineIds.map((id) => out.get(id) ?? failed(id, "no result"));
+  return {
+    repoTrackedPaths: paths,
+    scanned: engineIds.map((id) => out.get(id) ?? failed(id, "no result")),
+  };
 }

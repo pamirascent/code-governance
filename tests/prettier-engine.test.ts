@@ -1,9 +1,8 @@
-/*
-Test classification: integration
-Review status: Not Reviewed
-Evidence: synthetic
-Scope: Runs runEngines with the real Prettier on a synthetic git repository per case (tracked-only, .prettierignore, JS config refusal, parse errors), then checks the severity mapping, applicability and the advisory gate; does not run the CLI, the workflow or any other engine.
-*/
+// Test classification: integration
+// Review status: Not Reviewed
+// Evidence: synthetic
+// Scope: Runs runEngines with the real Prettier on a synthetic git repository per case (tracked-only, .prettierignore, JS config refusal, parse errors), then checks the severity mapping, applicability and the advisory gate; does not run the CLI, the workflow or any other engine.
+import { systemGit } from "../src/system-git.js";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { access, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -60,7 +59,7 @@ async function scan(
     selected: ["prettier"],
     tools: {},
     installErrors: {},
-    gitExecutable: "git",
+    gitExecutable: systemGit(process.platform),
     rulesDirectory: repo,
   });
   const result = results.find((r) => r.engine === "prettier");

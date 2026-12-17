@@ -1,12 +1,8 @@
+export {
+  detectApplicability,
+  type Applicability,
+} from "./quality-applicability.js";
 import type { AdapterEnvelope, AdapterFinding } from "./adapter-envelope.js";
-import {
-  isDockerfile,
-  isMarkdownFile,
-  isTerraformFile,
-  isYamlFile,
-} from "./lint-adapters.js";
-import { isJavaFile } from "./java-adapters.js";
-import { isPrettierFile } from "./prettier-adapter.js";
 import { renderLanguages, type LanguageReport } from "./language-detection.js";
 
 /** Engines the reusable `quality-scan` workflow can run, in report order. */
@@ -101,90 +97,6 @@ export function parseScanners(input: string): {
 }
 const isEngine = (value: string): value is EngineId =>
   (engineIds as readonly string[]).includes(value);
-
-const eslintExtension = /\.(?:[cm]?[jt]s)$/;
-const semgrepExtension = /\.(?:[cm]?[jt]s|[jt]sx)$/;
-const pythonExtension = /\.pyi?$/;
-const kotlinExtension = /\.kts?$/;
-const shellFile = /\.(?:sh|bash|ksh)$/;
-const workflowFile = /(?:^|\/)\.github\/workflows\/[^/]+\.ya?ml$/;
-const iacFile =
-  /(?:\.(?:tf|tfvars|tf\.json|ya?ml|json|toml)|(?:^|\/)(?:Dockerfile|Containerfile)(?:\.[A-Za-z0-9_-]+)?)$/;
-/** Lockfiles osv-scanner understands; the offline adapter itself is npm-only. */
-const supportedLockfiles: readonly string[] = [
-  "package-lock.json",
-  "npm-shrinkwrap.json",
-  "yarn.lock",
-  "pnpm-lock.yaml",
-  "poetry.lock",
-  "Pipfile.lock",
-  "Cargo.lock",
-  "go.mod",
-  "Gemfile.lock",
-  "composer.lock",
-  "pom.xml",
-  "gradle.lockfile",
-  "packages.lock.json",
-  "pubspec.lock",
-  "mix.lock",
-];
-const baseName = (path: string): string =>
-  path.slice(path.lastIndexOf("/") + 1);
-
-export interface Applicability {
-  applicable: boolean;
-  reason?: string;
-}
-/** Which engines have anything to look at in a list of committed paths. */
-export function detectApplicability(
-  paths: readonly string[],
-): Record<EngineId, Applicability> {
-  const some = (test: (path: string) => boolean): boolean => paths.some(test);
-  const yes: Applicability = { applicable: true };
-  const no = (reason: string): Applicability => ({ applicable: false, reason });
-  return {
-    eslint: some((p) => eslintExtension.test(p))
-      ? yes
-      : no("no JavaScript or TypeScript files"),
-    prettier: some(isPrettierFile)
-      ? yes
-      : no("no JS, TS, JSON, YAML, Markdown or CSS files"),
-    gitleaks: yes,
-    jscpd: yes,
-    osv: some((p) => supportedLockfiles.includes(baseName(p)))
-      ? yes
-      : no("no supported lockfile"),
-    trivy: some((p) => iacFile.test(p))
-      ? yes
-      : no("no IaC or configuration files"),
-    semgrep: some((p) => semgrepExtension.test(p))
-      ? yes
-      : no("no JavaScript or TypeScript files"),
-    ruff: some((p) => pythonExtension.test(p)) ? yes : no("no Python files"),
-    mypy: some((p) => pythonExtension.test(p)) ? yes : no("no Python files"),
-    pmd: some((p) => isJavaFile(p)) ? yes : no("no Java files"),
-    checkstyle: some((p) => isJavaFile(p)) ? yes : no("no Java files"),
-    spotbugs: some((p) => isJavaFile(p)) ? yes : no("no Java files"),
-    detekt: some((p) => kotlinExtension.test(p)) ? yes : no("no Kotlin files"),
-    ktlint: some((p) => kotlinExtension.test(p)) ? yes : no("no Kotlin files"),
-    swiftlint: some((p) => p.endsWith(".swift")) ? yes : no("no Swift files"),
-    "swiftlint-analyze": some((p) => p.endsWith(".swift"))
-      ? yes
-      : no("no Swift files"),
-    shellcheck: some((p) => shellFile.test(p)) ? yes : no("no shell scripts"),
-    shfmt: some((p) => shellFile.test(p)) ? yes : no("no shell scripts"),
-    actionlint: some((p) => workflowFile.test(p))
-      ? yes
-      : no("no GitHub Actions workflows"),
-    zizmor: some((p) => workflowFile.test(p))
-      ? yes
-      : no("no GitHub Actions workflows"),
-    hadolint: some(isDockerfile) ? yes : no("no Dockerfile or Containerfile"),
-    tflint: some(isTerraformFile) ? yes : no("no Terraform (.tf) files"),
-    yamllint: some(isYamlFile) ? yes : no("no YAML files"),
-    markdownlint: some(isMarkdownFile) ? yes : no("no Markdown files"),
-  };
-}
 
 /**
  * Normalised severity used only for the enforce threshold. Engine-native

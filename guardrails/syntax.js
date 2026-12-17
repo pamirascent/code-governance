@@ -1,4 +1,5 @@
-import ts from "typescript";
+/** @import ts from "typescript" */
+import { typescript } from "../hooks/typescript.js";
 import { iterateComments } from "ts-api-utils";
 
 /** Tolerant syntax only: no project, type checking, configuration loading or source execution.
@@ -6,11 +7,13 @@ import { iterateComments } from "ts-api-utils";
  * @param {string} path
  */
 export function parse(source, path) {
+  const ts = typescript();
   return ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true);
 }
 
 /** @param {ts.Node} node @param {(node: ts.Node) => void} visit */
 export function walk(node, visit) {
+  const ts = typescript();
   visit(node);
   ts.forEachChild(node, (child) => walk(child, visit));
 }
@@ -53,6 +56,7 @@ export function commentsOf(source, path) {
 
 /** @param {ts.Expression} expression */
 function terminalName(expression) {
+  const ts = typescript();
   return ts.isIdentifier(expression)
     ? expression.text
     : ts.isPropertyAccessExpression(expression)
@@ -62,6 +66,7 @@ function terminalName(expression) {
 
 /** @param {string} source @param {string} path */
 export function skippedTestLines(source, path) {
+  const ts = typescript();
   const file = parse(source, path);
   const lines = new Set();
   walk(file, (node) => {
@@ -97,6 +102,7 @@ export function skippedTestLines(source, path) {
 
 /** @param {string} source @param {string} path */
 export function severityLocations(source, path) {
+  const ts = typescript();
   const file = parse(source, path);
   /** @type {{ start: number; end: number }[]} */
   const ranges = [];
@@ -138,6 +144,7 @@ export function severityLocations(source, path) {
  * @param {string} source @param {string} path @param {number} min
  */
 export function longStringLiterals(source, path, min) {
+  const ts = typescript();
   const file = parse(source, path);
   /** @type {{ text: string; line: number }[]} */
   const literals = [];
@@ -163,6 +170,7 @@ export function longStringLiterals(source, path, min) {
  * @param {string} source @param {string} path
  */
 export function explicitAnyLocations(source, path) {
+  const ts = typescript();
   const file = parse(source, path);
   const lines = new Set();
   walk(file, (node) => {
@@ -215,6 +223,7 @@ const sleepHostObjects = new Set([
  * @returns {number[]}
  */
 export function realtimeWaitLines(source, path) {
+  const ts = typescript();
   if (!/\b(?:setTimeout|sleep)\b|timers(?:\/promises)?/.test(source)) return [];
   const file = parse(source, path);
   /** @type {Set<string>} */

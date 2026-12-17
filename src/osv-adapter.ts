@@ -1,11 +1,14 @@
 import { normaliseSeverity, severityLevels } from "./quality-scan.js";
-import { basename } from "node:path";
+import {
+  osvLockfileNames,
+  osvArtefactKind,
+  type OsvArtefactKind,
+} from "./osv-artefacts.js";
 import {
   type AdapterEnvelope,
   type AdapterFinding,
   type EnvelopeScope,
   findingFingerprint,
-  isSafeRelativePath,
   redactMessage,
 } from "./adapter-envelope.js";
 import { osvPin } from "./scanner-pins.js";
@@ -20,29 +23,11 @@ export const osvAdapterEngine = Object.freeze({
   id: "osv-scanner",
   version: osvPin.version,
 });
-export const osvLockfileNames: readonly string[] = [
-  "package-lock.json",
-  "yarn.lock",
-  "pnpm-lock.yaml",
-  "requirements.txt",
-  "poetry.lock",
-  "Pipfile.lock",
-  "Gemfile.lock",
-  "Cargo.lock",
-  "go.mod",
-  "composer.lock",
-  "pom.xml",
-];
-const sbomPattern = /\.(?:cdx|spdx)\.json$/;
-
-export type OsvArtefactKind = "lockfile" | "sbom";
-/** Kind of a supported artefact path, or `undefined` when unsupported. */
-export function osvArtefactKind(path: string): OsvArtefactKind | undefined {
-  if (!isSafeRelativePath(path) || path.startsWith("-")) return undefined;
-  const name = basename(path);
-  if (osvLockfileNames.includes(name)) return "lockfile";
-  return sbomPattern.test(name) ? "sbom" : undefined;
-}
+export {
+  osvLockfileNames,
+  osvArtefactKind,
+  type OsvArtefactKind,
+} from "./osv-artefacts.js";
 
 export interface OsvAffectedRange {
   /** OSV range type, for example SEMVER, ECOSYSTEM or GIT. */

@@ -1,9 +1,8 @@
-/*
-Test classification: integration
-Review status: Not Reviewed
-Evidence: synthetic
-Scope: Proves SwiftLint report parsing, severity mapping, fixed arguments, the plain-YAML config guard, the sha256 pin guard, the unrunnable-binary failure, the no-Swift skip (including no download) and the analyze skip by running a fake swiftlint through runAdapter and runEngines on synthetic Swift sources; does not run the real SwiftLint binary (the pull request's quality scan job does).
-*/
+// Test classification: integration
+// Review status: Not Reviewed
+// Evidence: synthetic
+// Scope: Proves SwiftLint report parsing, severity mapping, fixed arguments, the plain-YAML config guard, the sha256 pin guard, the unrunnable-binary failure, the no-Swift skip (including no download) and the analyze skip by running a fake swiftlint through runAdapter and runEngines on synthetic Swift sources; does not run the real SwiftLint binary (the pull request's quality scan job does).
+import { systemGit } from "../src/system-git.js";
 import assert from "node:assert/strict";
 import { access, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -314,7 +313,7 @@ const scanRepo = async (repo: string, tools: { swiftlint?: string } = {}) =>
       selected,
       tools,
       installErrors: {},
-      gitExecutable: "git",
+      gitExecutable: systemGit(process.platform),
       rulesDirectory: repo,
     })
   ).filter((r) => selected.includes(r.engine));
