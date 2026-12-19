@@ -4,6 +4,7 @@ import { screenPolicy } from "./screen-policy.js";
 // (skills/buildproveship-code-quality/SKILL.md) explains the fix. Every rule is a pure function of the repo's files.
 import { ar059Rules } from "./ar059-rules.js";
 import { waveRules } from "./ar085-ar096-rules.js";
+import { ar097Ar103Rules } from "./ar097-ar103-rules.js";
 import { ar074Ar084Rules } from "./ar074-ar084-rules.js";
 import { ar074Ar084WorkspaceRules } from "./ar074-ar084-workspace-rules.js";
 import { ciRules } from "./ci-rules.js";
@@ -247,6 +248,7 @@ export const rules = [
   ...ar074Ar084Rules,
   ...ar074Ar084WorkspaceRules,
   ...waveRules,
+  ...ar097Ar103Rules,
   productPolicy,
   readmeHistory,
   oldBrand,
