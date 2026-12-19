@@ -109,7 +109,7 @@ test("cutover-probe-origin-verify: allows :33101 loopback and X-Origin-Verify on
   ].join("\n");
   const badPy = [
     "import urllib.request",
-    'def probe():',
+    "def probe():",
     '    return urllib.request.urlopen("http://127.0.0.1:3001/api/health/v2")',
   ].join("\n");
   const goodPy = [
@@ -156,7 +156,7 @@ test("spending-currency-and-banner-contract: rejects spaced decimals and red ban
   ].join("\n");
   const spacedView = [
     "export function SpendingView() {",
-    '  return <span>US$1 . 44</span>;',
+    "  return <span>US$1 . 44</span>;",
     "}",
   ].join("\n");
   const bannerView = [
