@@ -46,6 +46,7 @@ const jscpdFormats = "javascript,typescript,jsx,tsx,python";
  * @property {{ maxOldSpaceSizeMb?: number; reason?: string }} [memoryBudget]
  * @property {string[]} [enforce]
  * @property {{ allowedHosts: string[] }} [ciCurl]
+ * @property {{v8Paths?: string[], shellPaths?: string[], copyPaths?: string[], allowedSchemas?: string[], ownerGates?: string[], denyPhrases?: string[]}} [wave89]
  */
 
 /**
@@ -175,7 +176,9 @@ export function baseline(findings) {
   /** @type {Map<string, AllowEntry>} */
   const entries = new Map();
   for (const f of findings.filter(
-    (x) => x.rule !== "skill-drift" && x.severity !== "warning",
+    (x) =>
+      !["skill-drift", "community-name", "shell-strict-csp"].includes(x.rule) &&
+      x.severity !== "warning",
   )) {
     const key = `${f.rule}\0${f.path}`;
     const entry = entries.get(key) ?? {

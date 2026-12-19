@@ -378,7 +378,8 @@ describe("AR-074 to AR-084 and DR-128 guardrails", () => {
       ".npmrc": "ignore-scripts=true\n",
       "src/ai/router.ts": `export const model = "${retiredPro}";\n`,
       "infra/main.tf": `source = "${devSecretPath}"\n`,
-      "migrations/001.sql": "UPDATE hive_doc_versions SET body = 'x';\n",
+      "migrations/20261219000000_hive_01.sql":
+        "UPDATE hive_doc_versions SET body = 'x';\n",
       "package.json": JSON.stringify({
         devDependencies: { typescript: "^5.9.3" },
       }),

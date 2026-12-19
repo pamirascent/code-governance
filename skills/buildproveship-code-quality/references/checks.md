@@ -177,3 +177,45 @@ Pin approved exceptions to rule, path, match, max and a reason. Keep header corr
 Adopt templates/workflows/test-first.yml after upgrading. The opt-in PR command requires full Git history,
 and a pull_request event on stdin (redirect from "$GITHUB_EVENT_PATH"). For JS/TS logic it requires a preceding named test commit and a changed test file.
 Review the actual red output and coverage yourself. History alone cannot prove a failure or the requester's agreement.
+
+## Wave 8 and 9 policy ledger
+
+**AR-096 · Always-Free Non-Blocking Coordinator Rule.** Keep the coordinator available for decisions,
+routing and integration. Assign long-running checks, polling and evidence collection to the owning lane.
+Record the owner, current head, next checkpoint and blocker. Release the coordinator immediately.
+Return with results or a decision request. A waiting lane never reserves the coordinator.
+
+**AR-087** warns through `affected-tests-only` on direct full checks in routine YAML steps.
+Select affected suites and run them through `checked-test.mjs 900 -- <command>`. The wrapper limits
+elapsed time and does not select affected suites. Dedicated release, nightly and RC workflow filenames
+are outside this routine check. Use `enforce` to promote the warning. All other checks below are errors.
+
+| Policy               | Rule IDs                                                                                            | What the checker inspects                                                                                                                                   |
+| -------------------- | --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| DR-130 / AR-095      | `v8-no-root`                                                                                        | CSS and SCSS below packages/ui-web/src/v8. Use .bps-ui-v8 or html.bps-ui-v8.                                                                                |
+| AR-095               | `shell-strict-csp`                                                                                  | Shell, auth and portal markup, JSX and static HTML strings. Use classes, escaped children and external scripts.                                             |
+| AG-34                | `community-name`                                                                                    | UI, copy and documentation. Use Community or Community Labs.                                                                                                |
+| AG-35                | `peer-grade-copy`                                                                                   | User-facing phrases. Give a concrete next action in neutral language.                                                                                       |
+| PG17                 | `pg17-migration-name`, `pg17-force-rls`, `pg17-no-database-create`, `pg17-no-public`, `pg17-schema` | Use YYYYMMDDHHMMSS_scope_seq.sql. Force RLS on each new tenant table in the same migration. Limit grants and schema creation.                               |
+| AR-088 / Decision 46 | `owner-internal-only`                                                                               | Singularity and Founder OS manifests and route registrations need an explicit OWNER_INTERNAL_ONLY gate on each entry. Reject public or anonymous overrides. |
+
+In buildproveship-guardrails.json the optional `wave89` object accepts arrays of strings.
+`v8Paths`, `shellPaths` and `copyPaths` add repository-relative globs. `denyPhrases` adds literal
+case-insensitive phrases. `allowedSchemas` replaces the default list of just public.
+`ownerGates` adds reviewed equivalents of the owner gate. Verify authorization at runtime separately.
+
+For a historical label put a standalone comment immediately above its line, for example
+`<!-- migration-note: former display name in archived export -->` or `// historical: archived label`.
+No config exemption exists for AG-34. A CSP exception requires the exact file path, a matching
+substring, max of 1 and a specific reason. Neither rule receives automatic baseline entries.
+
+### Decision coverage outside the shared scanner
+
+| Decision | Policy                 | Downstream evidence still required                                                                                        |
+| -------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| 43       | AR-085                 | Validate manifest shape, unique routes and generated registry in the product workspace. AR-084 checks production imports. |
+| 44       | AR-086                 | Run the clean export gate and retain handover evidence.                                                                   |
+| 47       | AR-089                 | Verify hosted CI tiers, shard allocation and deployment timing. AR-087 covers routine commands only.                      |
+| 48       | AR-090                 | Verify SaaS readiness and recovery drills. The SQL checks cover migration text only.                                      |
+| 49–51    | AR-091, AR-092, AR-093 | Exercise the design critic, redesign engine and flow auditor. AR-088 covers their private routes.                         |
+| 52       | AR-094                 | Keep regional membership and partner onboarding parked until the post-pilot decision.                                     |
