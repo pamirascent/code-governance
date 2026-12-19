@@ -9,6 +9,7 @@ import {
   buildReport,
   decide,
   detectApplicability,
+  type Applicability,
   engineIds,
   newFindings,
   normaliseSeverity,
@@ -49,7 +50,10 @@ await test("scanner list: all by default, subsets honoured, unknown names report
 });
 
 await test("applicability: engines only apply when their inputs exist", () => {
-  const none = detectApplicability(["README.md", "docs/a.md"]);
+  const none: Record<EngineId, Applicability> = detectApplicability([
+    "README.md",
+    "docs/a.md",
+  ]);
   assert.equal(none.eslint.applicable, false);
   assert.equal(none.semgrep.applicable, false);
   assert.equal(none.osv.applicable, false);

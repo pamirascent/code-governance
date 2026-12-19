@@ -103,7 +103,19 @@
               "build-prerequisite",
               "duplicated-long-literal",
               "broken-markdown-link",
-              "doc-version-mismatch"
+              "doc-version-mismatch",
+              "npmrc-missing-ignore-scripts",
+              "workflow-unpinned-privileged-action",
+              "retired-aws-region",
+              "pnpm-duplicate-package-lock",
+              "duplicate-claude-skills",
+              "committed-cache-dir",
+              "no-deprecated-dec2026-gemini-models",
+              "no-personal-secret-path-in-deploy",
+              "no-mutable-hive-version-overwrite",
+              "no-prod-import-from-devdeps",
+              "no-anti-download-copy-on-app-goal",
+              "no-unbounded-shell-sleep"
             ]
           },
           "path": { "type": "string", "minLength": 1 },

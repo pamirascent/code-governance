@@ -1,4 +1,6 @@
-// Classification: integration; synthetic git repo fixtures; Not Reviewed.
+// Test classification: integration
+// Review status: Not Reviewed
+// Evidence: synthetic
 // Scope: automated guardrails for Nov 2026 "defects we don't create" gaps (RRDPLAT-323).
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
@@ -159,6 +161,7 @@ describe("Nov 2026 defect-prevention rules (RRDPLAT-323)", () => {
 
   test("e2e-test-classification and component-test-realtime-wait default to warning and respect enforce", async () => {
     const warnRoot = await repo({
+      ".npmrc": "ignore-scripts=true\n",
       "package.json": JSON.stringify({
         scripts: {
           test: "node --test --test-concurrency=4 tests/*.e2e.test.ts web/tests/*.component.test.tsx",

@@ -163,7 +163,6 @@ or edit a hook, and never push to `main`; a failing hook is fixed at its cause. 
 `github.token` as `NODE_AUTH_TOKEN`. Call these from the repo's own workflows with the templates in [`templates/workflows/`](templates/workflows), pinned to
 the full commit sha of a release tag:
 
-- [`reusable-nightly.yml`](.github/workflows/reusable-nightly.yml): the full E2E (`pnpm run check:full`), by hand only (`workflow_dispatch`): E2E runs only during testing cycles and for E2E tickets, never per pull request, on `main` or on a schedule.
 - [`reusable-release-npm.yml`](.github/workflows/reusable-release-npm.yml): publishes packages to GitHub Packages from the `release` environment (the owner approves), after `pnpm run check` / `npm run check` and an optional packed-consumer e2e (`package-manager` input selects `pnpm` or `npm`). Caller: `templates/workflows/release-npm.yml`.
 - [`reusable-deploy-pages.yml`](.github/workflows/reusable-deploy-pages.yml): builds a static site and deploys it to Cloudflare Pages (the coming-soon site). Caller: `templates/workflows/deploy-pages.yml`, passing the two Cloudflare secrets by name.
 - [`reusable-buildproveship-deploy.yml`](.github/workflows/reusable-buildproveship-deploy.yml), [`reusable-terraform.yml`](.github/workflows/reusable-terraform.yml) and [`reusable-production-users.yml`](.github/workflows/reusable-production-users.yml): the BuildProveShip build and server deploy, a cloud-platform Terraform plan or apply, and Production sign-in account management. Every job runs in a GitHub environment and AWS comes from the environment's OIDC role. A Terraform `apply` plans, opens an approval issue and ends; the owner's own `approve` comment on it (typed by him, not posted through a GitHub App) starts a run that plans again and applies only if the plan is the one he approved, so no runner waits and there is no time limit (the caller's `scripts/terraform-approval.sh`). A UAT plan that the caller's `scripts/terraform-plan-risk.sh` calls safe (no delete or replace, nothing security-sensitive) applies at once with no issue; any other verdict asks the owner. Callers (continuous-deployment): `templates/workflows/buildproveship-deploy.yml`, `terraform.yml` and `production-users.yml`, passing each secret the reusable workflow declares by name (`secrets: inherit` does not cross organizations) and the job's permissions. The reusable workflow checks out the caller, so the caller's `scripts/` are used.
@@ -219,21 +218,11 @@ For the WebdriverIO and Playwright frameworks (appium2, UPF); synthetic values o
 
 ## Security scanners
 
-`.github/actions/security-scan` runs gitleaks (full git history), trivy fs (vuln, secret, misconfig; HIGH and CRITICAL,
-fixed only), semgrep (`p/default`) and zizmor on demand. It runs on Linux x64 and on macOS arm64 (the self-hosted
-`rr-local` runner; python3 must be installed for semgrep) and picks the pinned, checksum-verified binary by `runner.os` and
-`runner.arch`. Run it from a workflow of the repo's own (the shared PR CI is gone), for example:
+`.github/workflows/internal-security-scan.yml` runs Trivy (`fs`), Semgrep (`p/default` via hash-locked `scanners/semgrep-requirements.txt`), OSV-Scanner, and `pnpm audit --prod`; `.github/actions/install-gitleaks` provides the pinned, checksum-verified `gitleaks` binary for Linux x64 and macOS arm64. Run internal security scanning from a workflow in a BuildProveShip organization repository:
 
 ```yaml
 security:
-  runs-on: ubuntu-24.04 # a self-hosted repo: [self-hosted, rr-local]
-  timeout-minutes: 15
-  steps:
-    - uses: actions/checkout@<sha> # same pin as the other jobs
-      with:
-        fetch-depth: 0
-        persist-credentials: false
-    - uses: pamirascent/code-governance/.github/actions/security-scan@<full commit sha of the release tag>
+  uses: pamirascent/code-governance/.github/workflows/internal-security-scan.yml@<full commit sha of the release tag>
 ```
 
 Existing findings go in a baseline in the consumer repo, never a switch-off:
@@ -298,3 +287,7 @@ removing the suppression or independent policy review. Missing or stale refs fai
 This opt-in command issues no merge or status update. To enforce it, the repository owner must
 authorize a server-side required check with strict up-to-date semantics, bound to the tested result
 and refreshed on every base or head change. A local pass alone cannot authorize a later merge.
+
+### Scanner installation
+
+The base governance package includes lint, hooks, guardrails and the quality scan CLI. Install the matching version of `@pamirascent/quality-scanner` alongside it for language adapters, reuse analysis and AI review. The optional peer owns the native grammars and Gemini SDK. The workspace links it for CI and tests. Publish the companion from `scanner/` before releasing a corresponding governance version.

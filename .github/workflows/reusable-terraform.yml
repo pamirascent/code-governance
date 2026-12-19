@@ -219,7 +219,7 @@ jobs:
       - name: Sign in to AWS (OIDC)
         env:
           ROLE_ARN: ${{ vars.TF_ROLE_ARN }}
-        run: bash "$GITHUB_WORKSPACE/cd/scripts/aws-oidc-login.sh" "$ROLE_ARN" "terraform-${{ github.run_id }}" ap-south-1
+        run: bash "$GITHUB_WORKSPACE/cd/scripts/aws-oidc-login.sh" "$ROLE_ARN" "terraform-${{ github.run_id }}" us-east-1
       - id: tf-cache
         name: Cache Terraform binary
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

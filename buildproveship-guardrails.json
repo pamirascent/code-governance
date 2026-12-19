@@ -180,6 +180,24 @@
       "match": "-authored",
       "max": 2,
       "reason": "Scanner provenance union and runtime values must agree."
+    },
+    {
+      "rule": "retired-aws-region",
+      "path": ".github/workflows/infra-drift.yml",
+      "max": 1,
+      "reason": "Opt-in Bucket-C ci-spot drift check retained pending founder sign-off on zero live runners."
+    },
+    {
+      "rule": "retired-aws-region",
+      "path": "infra/ci-runners/variables.tf",
+      "max": 2,
+      "reason": "Opt-in Bucket-C ci-spot Terraform defaults retained pending founder sign-off on zero live runners."
+    },
+    {
+      "rule": "retired-aws-region",
+      "path": "infra/ci-runners/image/github_agent.ubuntu-noble.pkr.hcl",
+      "max": 1,
+      "reason": "Opt-in Bucket-C ci-spot Packer image builder retained pending founder sign-off on zero live runners."
     }
   ],
   "enforce": [

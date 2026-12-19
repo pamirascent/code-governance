@@ -1,6 +1,8 @@
 variable "aws_region" {
+  # nosemgrep: rules.semgrep-operations.bps.ar059.retired-aws-region-runtime -- Opt-in Bucket-C ci-spot Terraform variable retained pending zero-runner sign-off.
   description = "Region for the runners. ap-south-1 is the owner's region for every BuildProveShip resource."
   type        = string
+  # nosemgrep: rules.semgrep-operations.bps.ar059.retired-aws-region-runtime -- Opt-in Bucket-C ci-spot Terraform default retained pending zero-runner sign-off.
   default     = "ap-south-1"
 }
 

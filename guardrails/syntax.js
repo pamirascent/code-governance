@@ -277,3 +277,79 @@ export function realtimeWaitLines(source, path) {
   });
   return [...lines].sort((a, b) => a - b);
 }
+
+const cCommentExt = /\.(?:[cm]?[jt]sx?|tf|tfvars|hcl|tftpl)$/i;
+const hashCommentExt =
+  /\.(?:ya?ml|sh|bash|zsh|py|toml|tf|tfvars|hcl|tftpl|service)$/i;
+const sqlCommentExt = /\.sql$/i;
+const envFilePattern = /(?:^|\/)\.env(?:\.[^/]+)?$|Dockerfile/i;
+
+/**
+ * Strip line and multi-line comments outside string literals so active code/values
+ * after inline block comments are checked and trailing comments never false-positive.
+ *
+ * @param {string} source
+ * @param {string} path
+ * @returns {string[]}
+ */
+export function stripCommentsByLine(source, path) {
+  const cComments = cCommentExt.test(path);
+  const hashComments = hashCommentExt.test(path) || envFilePattern.test(path);
+  const sqlComments = sqlCommentExt.test(path);
+  const lines = source.replace(/\r\n|\r/g, "\n").split("\n");
+  /** @type {string[]} */
+  const result = [];
+  let inBlock = false;
+  for (const line of lines) {
+    let out = "";
+    /** @type {string | null} */
+    let quote = null;
+    for (let i = 0; i < line.length; i += 1) {
+      const ch = line[i] ?? "";
+      const next = line[i + 1] ?? "";
+      if (inBlock) {
+        if (ch === "*" && next === "/") {
+          inBlock = false;
+          i += 1;
+        }
+        continue;
+      }
+      if (quote !== null) {
+        out += ch;
+        if (ch === "\\" && i + 1 < line.length) {
+          out += next;
+          i += 1;
+        } else if (ch === quote) {
+          quote = null;
+        }
+        continue;
+      }
+      if (
+        ch === '"' ||
+        ch === "'" ||
+        ((cComments || !sqlComments) && !hashComments && ch === "`")
+      ) {
+        quote = ch;
+        out += ch;
+        continue;
+      }
+      if ((cComments || sqlComments) && ch === "/" && next === "*") {
+        inBlock = true;
+        i += 1;
+        continue;
+      }
+      if (cComments && ch === "/" && next === "/") break;
+      if (sqlComments && ch === "-" && next === "-") break;
+      if (
+        hashComments &&
+        ch === "#" &&
+        (i === 0 || /\s/.test(line[i - 1] ?? ""))
+      ) {
+        break;
+      }
+      out += ch;
+    }
+    result.push(out);
+  }
+  return result;
+}

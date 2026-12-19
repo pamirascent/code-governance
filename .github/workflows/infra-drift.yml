@@ -33,6 +33,7 @@ jobs:
       - uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
         with:
           role-to-assume: ${{ vars.CI_RUNNERS_DRIFT_ROLE_ARN }}
+          # nosemgrep: rules.semgrep-operations.bps.ar059.retired-aws-region-workflow -- Opt-in Bucket-C ci-spot drift check retained pending zero-runner sign-off.
           aws-region: ap-south-1
       - name: Compare the live Lambda with variables.tf
         run: |

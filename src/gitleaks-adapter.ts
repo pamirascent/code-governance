@@ -9,7 +9,7 @@ import {
 } from "./adapter-envelope.js";
 import { assembleFindings } from "./finding-assembly.js";
 import { externalPins } from "./scanner-pins.js";
-import type { ParsedOutput, ScannerAdapter } from "./scanner-adapter.js";
+import type { ParsedOutput, ScannerAdapter } from "./scanner-adapter-types.js";
 
 /** Pinned, approved Gitleaks CLI (MIT). gitleaks-action is never used. */
 export const gitleaksVersion = externalPins.gitleaks.version;

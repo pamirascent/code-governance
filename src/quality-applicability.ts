@@ -1,4 +1,4 @@
-import type { Applicability, EngineId } from "./quality-scan.js";
+import type { Applicability, EngineId } from "./quality-scan-shared.js";
 import { osvArtefactKind } from "./osv-artefacts.js";
 import {
   isDockerfile,

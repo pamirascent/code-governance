@@ -1,0 +1,177 @@
+rules:
+  - id: bps.ar059.npmrc-ignore-scripts-disabled
+    message: >-
+      AR-059 / AR-050: .npmrc must set ignore-scripts=true, never false, disabled, or empty.
+    severity: ERROR
+    languages: [generic]
+    paths:
+      include:
+        - /.npmrc
+        - "**/.npmrc"
+    pattern-regex: "(?im)^[ \\t]*ignore-scripts[ \\t]*=[ \\t]*(?!true\\b(?:[ \\t]*(?:#|;|\\r?$)))(?:\\r?$|[^\\r\\n]+)"
+
+  - id: bps.ar059.retired-aws-region-workflow
+    message: >-
+      AR-059 / Decision #14: retired AWS region ap-south-1 must not be configured in live workflows.
+    severity: ERROR
+    languages: [yaml]
+    paths:
+      include:
+        - /.github/workflows/*.yml
+        - /.github/workflows/*.yaml
+    pattern-regex: "(?m)^(?![ \\t]*#)(?:[^#\\r\\n\"']|\"(?:(?!ap-south-1)[^\"\\r\\n])*\"|'(?:(?!ap-south-1)[^'\\r\\n])*')*?(?:\"(?:(?!ap-south-1)[^\"\\r\\n])*|'(?:(?!ap-south-1)[^'\\r\\n])*)?(?:^|(?<=[^a-zA-Z0-9-]))\\Kap-south-1(?:(?=[_-])|(?=[a-zA-Z](?:[^a-zA-Z0-9-]|$))|[^a-zA-Z0-9-]|$)"
+
+  - id: bps.ar059.retired-aws-region-runtime
+    message: >-
+      AR-059 / Decision #14: retired AWS region ap-south-1 must not remain in active Terraform, scripts, code, or settings.
+    severity: ERROR
+    languages: [generic]
+    paths:
+      include:
+        - "**/*.tf"
+        - "**/*.tfvars"
+        - "**/*.pkr.hcl"
+        - "**/*.tftpl"
+        - "**/*.service"
+        - "**/settings/**/*.json"
+        - "**/*settings*.json"
+        - "**/*.sh"
+        - "**/*.bash"
+        - "**/*.ts"
+        - "**/*.mts"
+        - "**/*.cts"
+        - "**/*.js"
+        - "**/*.mjs"
+        - "**/*.cjs"
+        - "**/*.py"
+        - "**/*.yaml"
+        - "**/*.yml"
+        - "**/.env"
+        - "**/.env.*"
+        - "**/Dockerfile"
+        - "**/*.Dockerfile"
+      exclude:
+        - "**/*.tftest.hcl"
+        - "**/*.test.*"
+        - "**/*.spec.*"
+        - "**/*fixture*"
+        - /docs/**
+        - /skills/**
+        - /templates/**
+        - /presets/**
+        - /rules/**
+        - /test/**
+        - /tests/**
+        - "**/.github/**"
+    patterns:
+      - pattern-regex: "(?m)^(?![ \\t]*(?:#|//|\\*))(?:[^/\\r\\n#\"']|/(?![/*])|\"(?:(?!ap-south-1)[^\"\\r\\n])*\"|'(?:(?!ap-south-1)[^'\\r\\n])*'|/\\*(?:(?!\\*/).)*\\*/)*?(?:\"(?:(?!ap-south-1)[^\"\\r\\n])*|'(?:(?!ap-south-1)[^'\\r\\n])*)?(?:^|(?<=[^a-zA-Z0-9-]))\\Kap-south-1(?:(?=[_-])|(?=[a-zA-Z](?:[^a-zA-Z0-9-]|$))|[^a-zA-Z0-9-]|$)"
+      - pattern-not-regex: "(?s)/\\*(?:(?!\\*/).)*\\*/"
+
+  - id: bps.ar059.workflow-unpinned-job-uses
+    message: >-
+      AR-059: jobs granting id-token: write or packages: write must pin third-party actions to a full 40-char commit SHA.
+    severity: ERROR
+    languages: [yaml]
+    paths:
+      include:
+        - /.github/workflows/*.yml
+        - /.github/workflows/*.yaml
+    patterns:
+      - pattern: "uses: $ACTION"
+      - pattern-either:
+          - pattern-inside: |
+              runs-on: $R
+              permissions:
+                ...
+                id-token: write
+                ...
+              ...
+          - pattern-inside: |
+              runs-on: $R
+              permissions:
+                ...
+                packages: write
+                ...
+              ...
+          - pattern-inside: |
+              runs-on: $R
+              permissions: write-all
+              ...
+          - pattern-inside: |
+              permissions:
+                ...
+                id-token: write
+                ...
+              uses: $ACTION
+              ...
+          - pattern-inside: |
+              permissions:
+                ...
+                packages: write
+                ...
+              uses: $ACTION
+              ...
+          - pattern-inside: |
+              permissions: write-all
+              uses: $ACTION
+              ...
+      - metavariable-regex:
+          metavariable: $ACTION
+          regex: "^(?!\\./)(?!docker://.+@sha256:[0-9a-fA-F]{64}(?:[ \\t]*#.*)?$)(?!.+@[0-9a-fA-F]{40}(?:[ \\t]*#.*)?$).+"
+
+  - id: bps.ar059.workflow-unpinned-inherited-uses
+    message: >-
+      AR-059: workflows granting id-token: write or packages: write must pin third-party actions in inheriting jobs to a full 40-char commit SHA.
+    severity: ERROR
+    languages: [yaml]
+    paths:
+      include:
+        - /.github/workflows/*.yml
+        - /.github/workflows/*.yaml
+    patterns:
+      - pattern: "uses: $ACTION"
+      - pattern-either:
+          - pattern-inside: |
+              permissions:
+                ...
+                id-token: write
+                ...
+              ...
+              jobs:
+                ...
+          - pattern-inside: |
+              permissions:
+                ...
+                packages: write
+                ...
+              ...
+              jobs:
+                ...
+          - pattern-inside: |
+              permissions: write-all
+              ...
+              jobs:
+                ...
+      - pattern-not-inside: |
+          runs-on: $R
+          permissions:
+            $K: $V
+            ...
+          ...
+      - pattern-not-inside: |
+          runs-on: $R
+          permissions: $SCALAR
+          ...
+      - pattern-not-inside: |
+          uses: $U
+          permissions:
+            $K: $V
+            ...
+          ...
+      - pattern-not-inside: |
+          uses: $U
+          permissions: $SCALAR
+          ...
+      - metavariable-regex:
+          metavariable: $ACTION
+          regex: "^(?!\\./)(?!docker://.+@sha256:[0-9a-fA-F]{64}(?:[ \\t]*#.*)?$)(?!.+@[0-9a-fA-F]{40}(?:[ \\t]*#.*)?$).+"

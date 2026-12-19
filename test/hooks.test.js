@@ -18,7 +18,6 @@ import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { parse } from "yaml";
 import { capture } from "../hooks/run.js";
 
 const fixtureRoot = mkdtempSync(join(tmpdir(), "config-hooks-"));
@@ -137,7 +136,7 @@ test("gitleaks is installed (the secret test must run, never skip)", () => {
   assert.equal(
     result.status,
     0,
-    "install gitleaks: brew install gitleaks, or see .github/actions/security-scan",
+    "install gitleaks: brew install gitleaks, or see .github/actions/install-gitleaks",
   );
 });
 
@@ -599,27 +598,8 @@ test("install points git at Husky and writes the three hooks; CI skips it", () =
   assert.match(`${commit.stdout}${commit.stderr}`, /Jira key/);
 });
 
-/**
- * @param {string} file
- * @returns {{ on: Record<string, unknown>; jobs: Record<string, { if?: string; "runs-on"?: string; with?: Record<string, string>; uses?: string; needs?: string; steps?: { run?: string; id?: string }[] }>; concurrency?: { "cancel-in-progress": string } }}
- */
-function workflow(file) {
-  return parse(readFileSync(join(REPO, file), "utf8"));
-}
-
-test("the manual E2E workflow runs only by hand, never for pull requests, pushes or a schedule", () => {
-  const nightly = workflow(".github/workflows/reusable-nightly.yml");
-  assert.match(nightly.jobs["e2e"]?.if ?? "", /workflow_dispatch/);
-  assert.doesNotMatch(nightly.jobs["e2e"]?.if ?? "", /schedule|push/);
-  assert.doesNotMatch(nightly.jobs["e2e"]?.if ?? "", /pull_request/);
-  assert.equal(nightly.jobs["e2e"]?.["runs-on"], "${{ inputs.runner }}");
-});
-
 test("workflows install from GitHub Packages with a token, and the ones that run the hook tests install gitleaks", () => {
-  for (const file of [
-    ".github/workflows/reusable-nightly.yml",
-    "templates/copilot-setup-steps.yml",
-  ]) {
+  for (const file of ["templates/copilot-setup-steps.yml"]) {
     const text = readFileSync(join(REPO, file), "utf8");
     assert.match(text, /registry-url: https:\/\/npm\.pkg\.github\.com/, file);
     assert.match(text, /NODE_AUTH_TOKEN: \$\{\{ github\.token \}\}/, file);

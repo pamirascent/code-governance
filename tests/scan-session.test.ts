@@ -17,8 +17,23 @@ import { scopeFromEnvironment, runEngines } from "../src/quality-scan-run.js";
 await test("[G2-650] manifest requires exactly the guarded runtime versions", async () => {
   const manifest = JSON.parse(await readFile("package.json", "utf8")) as {
     peerDependencies: Record<string, string>;
+    peerDependenciesMeta: Record<string, { optional: boolean }>;
+    dependencies: Record<string, string>;
   };
+  const companion = JSON.parse(
+    await readFile("scanner/package.json", "utf8"),
+  ) as { version: string; dependencies: Record<string, string> };
+  const scanner = "@pamirascent/quality-scanner";
+  assert.deepEqual(manifest.peerDependenciesMeta, {
+    [scanner]: { optional: true },
+  });
+  const heavy = (name: string) =>
+    name.startsWith("@ast-grep/") || name === "@google/genai";
+  assert.deepEqual(Object.keys(manifest.dependencies).filter(heavy), []);
+  assert.ok(companion.dependencies["@ast-grep/napi"]);
+  assert.ok(companion.dependencies["@google/genai"]);
   assert.deepEqual(manifest.peerDependencies, {
+    [scanner]: companion.version,
     ...workerPins,
     prettier: approvedPrettierVersion,
   });

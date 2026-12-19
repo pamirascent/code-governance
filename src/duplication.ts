@@ -1,7 +1,7 @@
 import { snapshotTextLimitBytes } from "./source-limits.js";
 import { closeSync, fstatSync, openSync, readSync } from "node:fs";
 import { join } from "node:path";
-import type { ScannerAdapter } from "./scanner-adapter.js";
+import type { ScannerAdapter } from "./scanner-adapter-types.js";
 import {
   type Ratio,
   compareText,

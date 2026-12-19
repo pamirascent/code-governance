@@ -12,17 +12,21 @@ import {
   readFile,
   rm,
   rename,
+  symlink,
   writeFile,
 } from "node:fs/promises";
 import { join, resolve, dirname } from "node:path";
+import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { OSV_SCHEMA_METADATA } from "../src/osv-database.js";
 
 await test("packed consumer receives exact schema/notices and public scan API without README access", async () => {
   const root = resolve(import.meta.dirname, "../..");
-  await mkdir(join(root, ".fixtures"), { recursive: true });
-  const directory = await mkdtemp(join(root, ".fixtures/scanner-package-"));
+  const scratch = await mkdtemp(join(tmpdir(), "scanner-package-"));
+  const directory = join(scratch, "pkg");
+  await mkdir(directory);
+  await symlink(join(root, "node_modules"), join(scratch, "node_modules"));
   try {
     // Explicit allowlist: never copy/read repository README or unrelated files.
     // npm 10 runs `prepare` during `npm pack` even with --ignore-scripts. In this
@@ -147,6 +151,6 @@ await test("packed consumer receives exact schema/notices and public scan API wi
     );
     assert.equal(consumer.status, 0, consumer.stderr);
   } finally {
-    await rm(directory, { recursive: true, force: true });
+    await rm(scratch, { recursive: true, force: true });
   }
 });

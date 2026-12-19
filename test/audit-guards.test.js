@@ -1,4 +1,6 @@
-// Classification: unit; synthetic structural assertions; Not Reviewed.
+// Test classification: unit
+// Review status: Not Reviewed
+// Evidence: synthetic
 // Scope: RRDPLAT-156 regression guards — 500-LOC ceiling on decomposed guardrail/scanner modules, schema parity, and test coverage of all emitted rules.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -21,6 +23,12 @@ const decomposedFiles = [
   "guardrails/ci-curl-scope.js",
   "guardrails/ci-curl-syntax.js",
   "guardrails/review-rules.js",
+  "guardrails/ar059-rules.js",
+  "guardrails/ar074-ar084-rules.js",
+  "guardrails/ar074-ar084-workspace-rules.js",
+  "guardrails/ar074-ar084-syntax.js",
+  "guardrails/ar074-ar084-campaign.js",
+  "guardrails/ar074-ar084-shell.js",
   "guardrails/unrun-test-rule.js",
   "guardrails/anti-repeat-syntax.js",
   "guardrails/atomic-write-syntax.js",
@@ -98,6 +106,12 @@ test("every guardrail rule module imports cleanly in isolation without ESM initi
     "guardrails/defect-rules.js",
     "guardrails/old-code-rules.js",
     "guardrails/review-rules.js",
+    "guardrails/ar059-rules.js",
+    "guardrails/ar074-ar084-rules.js",
+    "guardrails/ar074-ar084-workspace-rules.js",
+    "guardrails/ar074-ar084-syntax.js",
+    "guardrails/ar074-ar084-campaign.js",
+    "guardrails/ar074-ar084-shell.js",
     "guardrails/unrun-test-rule.js",
     "guardrails/anti-repeat-syntax.js",
     "guardrails/atomic-write-syntax.js",

@@ -1,4 +1,4 @@
-import type { EngineId } from "./quality-scan.js";
+import type { EngineId } from "./quality-scan-shared.js";
 
 /**
  * Languages and file types the quality standard covers (docs/language-profiles.md).

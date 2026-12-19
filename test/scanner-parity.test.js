@@ -17,8 +17,8 @@ import {
 /** @param {string} path */
 const read = (path) =>
   readFileSync(new URL("../" + path, import.meta.url), "utf8");
-const steps = parse(read(".github/actions/security-scan/action.yml")).runs
-  .steps;
+const gitleaksSteps = parse(read(".github/actions/install-gitleaks/action.yml"))
+  .runs.steps;
 const flags = "--require-hashes --only-binary=:all: --no-deps";
 
 test("[RRDPLAT-651-1] Semgrep installs only the verified lock on both runners", () => {
@@ -34,20 +34,6 @@ test("[RRDPLAT-651-1] Semgrep installs only the verified lock on both runners", 
     "d54c7dc22f6f360e0f9f850b1ecdfe00ec755600f9cf2ec6be3928b42818f1b4",
   ])
     assert.ok(blocks[0].includes("--hash=sha256:" + hash));
-  const scan = steps.find(
-    (/** @type {{name:string}} */ step) => step.name === "semgrep",
-  );
-  assert.equal(scan.env.ACTION_PATH, "${{ github.action_path }}");
-  assert.ok(
-    scan.run.includes(
-      'python" -I -m pip install ' +
-        flags +
-        ' -r "$ACTION_PATH/../../../' +
-        semgrepPin.requirements +
-        '"',
-    ),
-  );
-  assert.doesNotMatch(scan.run, /semgrep==|\[ -x/);
   const internal = read(
     ".github/workflows/internal-security-scan.yml",
   ).replaceAll(/\\\n +/g, "");
@@ -70,8 +56,9 @@ test("[RRDPLAT-651-1] Semgrep installs only the verified lock on both runners", 
 });
 
 test("[RRDPLAT-651-2] Gitleaks archives and Terraform template match scanner metadata", () => {
-  const { env } = steps.find(
-    (/** @type {{name:string}} */ step) => step.name === "gitleaks",
+  const { env } = gitleaksSteps.find(
+    (/** @type {{env?: {GITLEAKS_VERSION?: string}}} */ step) =>
+      typeof step.env?.GITLEAKS_VERSION === "string",
   );
   assert.equal(env.GITLEAKS_VERSION, externalPins.gitleaks.version);
   assert.equal(
@@ -96,7 +83,6 @@ test("[RRDPLAT-651-2] Gitleaks archives and Terraform template match scanner met
 // Scope: Detect additional unguarded pip commands in scanner automation.
 test("[RRDPLAT-651-3] Every scanner pip install enforces the hash lock", () => {
   for (const path of [
-    ".github/actions/security-scan/action.yml",
     ".github/workflows/internal-security-scan.yml",
     ".github/workflows/quality-scan.yml",
   ]) {

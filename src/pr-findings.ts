@@ -1,4 +1,4 @@
-import type { ChangedFile } from "./quality-measures.js";
+import type { ChangedFile } from "./quality-measures-types.js";
 import {
   normaliseSeverity,
   severityLevels,

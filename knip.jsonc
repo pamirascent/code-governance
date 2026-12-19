@@ -32,7 +32,7 @@
   // markdownlint-cli2 is executed by path from quality-scan.yml and scanner-adapter.
   "ignoreDependencies": ["jscpd", "markdownlint-cli2"],
   // gitleaks is a system binary: the pre-commit hook runs it and test/hooks.test.js needs it installed (brew, or the
-  // pinned download in the security-scan action). playwright is invoked by reusable-buildproveship-deploy.yml inside the
+  // pinned download in install-gitleaks). playwright is invoked by reusable-buildproveship-deploy.yml inside the
   // checked-out consumer repository, not from code-governance's own dependencies.
   "ignoreBinaries": ["gitleaks", "playwright"],
 }

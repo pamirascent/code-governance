@@ -54,7 +54,7 @@ jobs:
       - name: Sign in to AWS (OIDC)
         env:
           ROLE_ARN: ${{ vars.TF_ROLE_ARN }}
-        run: scripts/aws-oidc-login.sh "$ROLE_ARN" "users-${{ github.run_id }}-${{ github.actor }}" ap-south-1
+        run: scripts/aws-oidc-login.sh "$ROLE_ARN" "users-${{ github.run_id }}-${{ github.actor }}" us-east-1
       - name: Run
         env:
           ACTION: ${{ inputs.action }}

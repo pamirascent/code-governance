@@ -19,6 +19,7 @@ variable "runner_version" {
 variable "region" {
   description = "The region to build the image in"
   type        = string
+  # nosemgrep: rules.semgrep-operations.bps.ar059.retired-aws-region-runtime -- Opt-in Bucket-C ci-spot Packer default retained pending zero-runner sign-off.
   default     = "ap-south-1"
 }
 

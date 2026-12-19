@@ -1,4 +1,7 @@
-// Integration: guardrails CLI parses benign source fixtures without executing consumer code.
+// Test classification: integration
+// Review status: Not Reviewed
+// Evidence: synthetic
+// Scope: guardrails CLI parses benign source fixtures without executing consumer code.
 import assert from "node:assert/strict";
 import { spawnSync, execFileSync } from "node:child_process";
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
@@ -17,7 +20,11 @@ async function check(files) {
     for (const name of ["AGENTS.md", "CLAUDE.md"]) {
       writeFileSync(join(directory, name), skillPointer);
     }
-    for (const [name, text] of Object.entries(files))
+    const allFiles =
+      Object.hasOwn(files, "package.json") && !Object.hasOwn(files, ".npmrc")
+        ? { ".npmrc": "ignore-scripts=true\n", ...files }
+        : files;
+    for (const [name, text] of Object.entries(allFiles))
       writeFileSync(join(directory, name), text);
     return spawnSync(
       process.execPath,

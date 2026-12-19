@@ -1,4 +1,7 @@
-// Integration: exercise the published guardrails CLI against synthetic consumer repositories.
+// Test classification: integration
+// Review status: Not Reviewed
+// Evidence: synthetic
+// Scope: exercise the published guardrails CLI against synthetic consumer repositories.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -20,6 +23,7 @@ async function check(files) {
     for (const [name, content] of Object.entries({
       "AGENTS.md": skillPointer,
       "CLAUDE.md": skillPointer,
+      ".npmrc": "ignore-scripts=true\n",
       ...files,
     })) {
       writeFileSync(join(root, name), content);
