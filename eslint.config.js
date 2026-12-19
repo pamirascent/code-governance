@@ -13,7 +13,6 @@ export default defineConfig(
       "test/fixtures/**",
       "types/**",
       "dist/**",
-      ".fixtures/**",
       "tests/kotlinsamples/**",
       "tests/swiftsamples/**",
       "tests/python-samples/**",

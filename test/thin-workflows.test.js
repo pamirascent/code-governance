@@ -95,7 +95,6 @@ describe("shared callers and reusable workflows", () => {
   for (const template of [
     "release-npm",
     "deploy-pages",
-    "nightly",
     "buildproveship-deploy",
     "terraform",
     "production-users",

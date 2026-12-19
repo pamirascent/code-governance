@@ -1,6 +1,5 @@
 # Puts the pinned, checksum-verified gitleaks on the PATH. Config's own workflows use it because test/hooks.test.js runs the
-# real pre-commit hook. The version and checksums match .github/actions/security-scan (a composite action cannot call a
-# sibling by relative path, so keep the two in step when upgrading).
+# real pre-commit hook. The version and checksums match the shipped scanner pins in src/scanner-pins.ts.
 name: install gitleaks
 description: Install gitleaks on Linux x64 or macOS arm64.
 runs:

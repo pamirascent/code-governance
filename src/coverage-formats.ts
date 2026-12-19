@@ -1,6 +1,6 @@
 import { SaxesParser } from "saxes";
 import { z } from "zod";
-import type { CoverageContext, FileCoverage } from "./coverage-detail.js";
+import type { CoverageContext, FileCoverage } from "./coverage-detail-types.js";
 import { exclusionMatcher, toRepositoryPath } from "./measure-common.js";
 
 export type AdditionalFormat = "lcov" | "cobertura" | "v8";

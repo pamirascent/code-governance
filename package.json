@@ -225,25 +225,15 @@
     "check:metadata": "node scripts/repository-settings.js"
   },
   "peerDependencies": {
+    "@pamirascent/quality-scanner": "14.36.0",
     "eslint": "10.15.0",
     "prettier": "3.10.1",
     "typescript": "5.9.3"
   },
   "dependencies": {
-    "@ast-grep/lang-bash": "^0.0.8",
-    "@ast-grep/lang-csharp": "^0.0.6",
-    "@ast-grep/lang-dart": "^0.0.7",
-    "@ast-grep/lang-go": "^0.0.6",
-    "@ast-grep/lang-java": "^0.0.7",
-    "@ast-grep/lang-kotlin": "^0.0.7",
-    "@ast-grep/lang-python": "^0.0.6",
-    "@ast-grep/lang-rust": "^0.0.7",
-    "@ast-grep/lang-swift": "^0.0.8",
-    "@ast-grep/napi": "^0.51.3",
     "@eslint-community/eslint-plugin-eslint-comments": "4.8.1",
     "@eslint-react/eslint-plugin": "5.30.4",
     "@eslint/js": "10.0.1",
-    "@google/genai": "^3.9.0",
     "@typescript-eslint/eslint-plugin": "8.73.0",
     "@typescript-eslint/parser": "8.73.0",
     "ajv": "8.20.0",
@@ -255,6 +245,7 @@
     "eslint-plugin-react-hooks": "7.1.1",
     "espree": "11.2.0",
     "globals": "17.14.0",
+    "htmlparser2": "9.1.0",
     "husky": "9.1.7",
     "ignore": "7.0.14",
     "jiti": "2.7.0",
@@ -272,6 +263,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@pamirascent/quality-scanner": "workspace:*",
     "@types/node": "24.19.2",
     "@types/semver": "7.8.0",
     "@types/yauzl": "3.4.0",
@@ -293,5 +285,10 @@
     "pre-commit": [
       "node guardrails/arch-cli.js --staged"
     ]
+  },
+  "peerDependenciesMeta": {
+    "@pamirascent/quality-scanner": {
+      "optional": true
+    }
   }
 }

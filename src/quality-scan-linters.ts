@@ -21,7 +21,7 @@ import {
 } from "./lint-engines.js";
 import { lookup } from "./lookup.js";
 import { osvArtefactKind, runOsvScan } from "./osv-adapter.js";
-import type { EngineGuard, RunOptions } from "./quality-scan-engines.js";
+import type { EngineGuard, RunOptions } from "./quality-scan-engines-types.js";
 import { readBoundedFiles } from "./quality-scan-files.js";
 import {
   execVersionOutput,

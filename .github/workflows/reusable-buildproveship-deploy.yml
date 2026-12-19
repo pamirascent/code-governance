@@ -88,7 +88,7 @@ jobs:
       - name: Sign in to AWS (OIDC)
         env:
           ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
-        run: bash "$GITHUB_WORKSPACE/cd/scripts/aws-oidc-login.sh" "$ROLE_ARN" "build-${{ github.run_id }}" ap-south-1
+        run: bash "$GITHUB_WORKSPACE/cd/scripts/aws-oidc-login.sh" "$ROLE_ARN" "build-${{ github.run_id }}" us-east-1
       - id: ecr
         name: Check if images already exist in ECR
         env:
@@ -215,7 +215,7 @@ jobs:
       - name: Sign in to AWS (OIDC)
         env:
           ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
-        run: scripts/aws-oidc-login.sh "$ROLE_ARN" "deploy-${{ github.run_id }}" ap-south-1
+        run: scripts/aws-oidc-login.sh "$ROLE_ARN" "deploy-${{ github.run_id }}" us-east-1
       # One tag, both architectures: the server pulls whichever matches its CPU.
       - id: push
         name: Join the ARM and x86 images

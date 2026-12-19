@@ -1,6 +1,6 @@
 import { parseOsvReport } from "./osv-adapter.js";
 import { parseTrivyReport } from "./trivy-adapter.js";
-import { decideWithGate, type QualityGate } from "./quality-gate.js";
+import { decideWithGate, type QualityGate } from "./quality-gate-shared.js";
 
 type Report =
   | { engine: "osv"; artefactPath: string; json: string }

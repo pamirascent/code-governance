@@ -47,6 +47,7 @@ describe("buildproveship-guardrails rules", () => {
   test("a clean repo has no findings", async () => {
     assert.deepEqual(
       await rulesHit({
+        ".npmrc": "ignore-scripts=true\n",
         "package.json": JSON.stringify({
           dependencies: { "@buildproveship/ui-web": "^0.9.0", ajv: "8.20.0" },
         }),
@@ -152,6 +153,7 @@ describe("buildproveship-guardrails rules", () => {
 
   test("unpublished-internal-dependency: registry versions and workspace links pass", async () => {
     const hits = await rulesHit({
+      ".npmrc": "ignore-scripts=true\n",
       "package.json": JSON.stringify({
         workspaces: ["packages/*"],
         dependencies: { "@buildproveship/ui-web": "^0.9.0" },
@@ -240,6 +242,7 @@ describe("buildproveship-guardrails rules", () => {
 
   test("build-in-node-modules", async () => {
     const hits = await rulesHit({
+      ".npmrc": "ignore-scripts=true\n",
       "package.json": JSON.stringify(
         {
           scripts: {
@@ -339,6 +342,7 @@ describe("buildproveship-guardrails rules", () => {
     assert.deepEqual(await rulesHit(source), []);
     const hits = await rulesHit({
       ...source,
+      ".npmrc": "ignore-scripts=true\n",
       "package.json": JSON.stringify({
         dependencies: { "@buildproveship/test-management": "^0.2.0" },
       }),

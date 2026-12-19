@@ -185,36 +185,6 @@ importers:
 
   .:
     dependencies:
-      '@ast-grep/lang-bash':
-        specifier: ^0.0.8
-        version: 0.0.8
-      '@ast-grep/lang-csharp':
-        specifier: ^0.0.6
-        version: 0.0.6
-      '@ast-grep/lang-dart':
-        specifier: ^0.0.7
-        version: 0.0.7
-      '@ast-grep/lang-go':
-        specifier: ^0.0.6
-        version: 0.0.6
-      '@ast-grep/lang-java':
-        specifier: ^0.0.7
-        version: 0.0.7
-      '@ast-grep/lang-kotlin':
-        specifier: ^0.0.7
-        version: 0.0.7
-      '@ast-grep/lang-python':
-        specifier: ^0.0.6
-        version: 0.0.6
-      '@ast-grep/lang-rust':
-        specifier: ^0.0.7
-        version: 0.0.7
-      '@ast-grep/lang-swift':
-        specifier: ^0.0.8
-        version: 0.0.8
-      '@ast-grep/napi':
-        specifier: ^0.51.3
-        version: 0.51.3
       '@eslint-community/eslint-plugin-eslint-comments':
         specifier: 4.8.1
         version: 4.8.1(eslint@10.15.0(jiti@2.7.0))
@@ -224,9 +194,6 @@ importers:
       '@eslint/js':
         specifier: 10.0.1
         version: 10.0.1(eslint@10.15.0(jiti@2.7.0))
-      '@google/genai':
-        specifier: ^3.9.0
-        version: 3.9.0
       '@typescript-eslint/eslint-plugin':
         specifier: 8.73.0
         version: 8.73.0(@typescript-eslint/parser@8.73.0(eslint@10.15.0(jiti@2.7.0))(typescript@5.9.3))(eslint@10.15.0(jiti@2.7.0))(typescript@5.9.3)
@@ -260,6 +227,9 @@ importers:
       globals:
         specifier: 17.14.0
         version: 17.14.0
+      htmlparser2:
+        specifier: 9.1.0
+        version: 9.1.0
       husky:
         specifier: 9.1.7
         version: 9.1.7
@@ -306,6 +276,9 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
+      '@pamirascent/quality-scanner':
+        specifier: workspace:*
+        version: link:scanner
       '@types/node':
         specifier: 24.19.2
         version: 24.19.2
@@ -327,6 +300,42 @@ importers:
       typescript:
         specifier: 5.9.3
         version: 5.9.3
+
+  scanner:
+    dependencies:
+      '@ast-grep/lang-bash':
+        specifier: ^0.0.8
+        version: 0.0.8
+      '@ast-grep/lang-csharp':
+        specifier: ^0.0.6
+        version: 0.0.6
+      '@ast-grep/lang-dart':
+        specifier: ^0.0.7
+        version: 0.0.7
+      '@ast-grep/lang-go':
+        specifier: ^0.0.6
+        version: 0.0.6
+      '@ast-grep/lang-java':
+        specifier: ^0.0.7
+        version: 0.0.7
+      '@ast-grep/lang-kotlin':
+        specifier: ^0.0.7
+        version: 0.0.7
+      '@ast-grep/lang-python':
+        specifier: ^0.0.6
+        version: 0.0.6
+      '@ast-grep/lang-rust':
+        specifier: ^0.0.7
+        version: 0.0.7
+      '@ast-grep/lang-swift':
+        specifier: ^0.0.8
+        version: 0.0.8
+      '@ast-grep/napi':
+        specifier: ^0.51.3
+        version: 0.51.3
+      '@google/genai':
+        specifier: ^3.9.0
+        version: 3.9.0
 
 packages:
 
@@ -1275,6 +1284,19 @@ packages:
   devlop@1.1.0:
     resolution: {integrity: sha512-RWmIqhcFf1lRYBvNmr7qTNuyCt/7/ns2jbpp1+PalgE/rDQcBT0fioSMUpJ93irlUhC5hrg4cYqe6U+0ImW0rA==}
 
+  dom-serializer@2.0.0:
+    resolution: {integrity: sha512-wIkAryiqt/nV5EQKqQpo3SToSOV9J0DnbJqwK7Wv/Trc92zIAYZ4FlMu+JPFW1DfGFt81ZTCGgDEabffXeLyJg==}
+
+  domelementtype@2.3.0:
+    resolution: {integrity: sha512-OLETBj6w0OsagBwdXnPdN0cnMfF9opN69co+7ZrbfPGrdpPVNBUj02spi6B1N7wChLQiPn4CSH/zJvXw56gmHw==}
+
+  domhandler@5.0.3:
+    resolution: {integrity: sha512-cgwlv/1iFQiFnU96XXgROh8xTeetsnJiDsTc7TYCLFd9+/WNkIqPTxiM/8pSd8VIrhXGTf1Ny1q1hquVqDJB5w==}
+    engines: {node: '>= 4'}
+
+  domutils@3.2.2:
+    resolution: {integrity: sha512-6kZKyUajlDuqlHKVX1w7gyslj9MPIXzIFiz/rGu35uC1wMi+kMhQwGhl4lt9unC9Vb9INnY9Z3/ZA3+FhASLaw==}
+
   dotenv@18.0.10:
     resolution: {integrity: sha512-89FAA1xchzK2mxVWdr5F/0rldwiueXs6zJM86rO66EzekR1iBdiXRthyG+m5GvkJaFH3C2LESzamTkgndmLT2A==}
     engines: {node: '>=12'}
@@ -1285,6 +1307,10 @@ packages:
 
   electron-to-chromium@1.5.505:
     resolution: {integrity: sha512-kxiBs+FZMQyYMRjM1JMxwC374KRfarCiFnNSlCkFPEUqFOn2oDc8l3Nq2fEEkCuZ/L67GLJiPlVJkcGQcmnCEQ==}
+
+  entities@4.5.0:
+    resolution: {integrity: sha512-V0hjH4dGPh9Ao5p0MoRY6BVqtwCjhz6vI5LT8AJ55H+4g9/4vbHx1I54fS0XuclLhDHArPQCiMjDxjaL8fPxhw==}
+    engines: {node: '>=0.12'}
 
   entities@8.1.0:
     resolution: {integrity: sha512-kxL7msIffSuh9aaFAMD7rxAIuTRMAHMeBtgHW2yUdWw732ZNh4MehkF2gdjvtdmikkaIP9bFDDJOPlsvm7avrA==}
@@ -1544,6 +1570,9 @@ packages:
 
   hookified@2.2.0:
     resolution: {integrity: sha512-p/LgFzRN5FeoD3DLS6bkUapeye6E4SI6yJs6KetENd18S+FBthqYq2amJUWpt5z0EQwwHemidjY5OqJGEKm5uA==}
+
+  htmlparser2@9.1.0:
+    resolution: {integrity: sha512-5zfg6mHUoaer/97TxnGpxmbR7zJtPwIYFMZ/H5ucTlPZhKvtum05yiPK3Mgai3a0DyVxv7qYqoweaEd2nrYQzQ==}
 
   https-proxy-agent@7.0.6:
     resolution: {integrity: sha512-vK9P5/iUfdl95AI+JVyUuIcVtd4ofvtrOr3HNtM2yxC9bnMbEdp3x01OhQNnjb8IJYi38VlTE3mBXwcfvywuSw==}
@@ -3003,6 +3032,24 @@ snapshots:
     dependencies:
       dequal: 2.0.3
 
+  dom-serializer@2.0.0:
+    dependencies:
+      domelementtype: 2.3.0
+      domhandler: 5.0.3
+      entities: 4.5.0
+
+  domelementtype@2.3.0: {}
+
+  domhandler@5.0.3:
+    dependencies:
+      domelementtype: 2.3.0
+
+  domutils@3.2.2:
+    dependencies:
+      dom-serializer: 2.0.0
+      domelementtype: 2.3.0
+      domhandler: 5.0.3
+
   dotenv@18.0.10: {}
 
   ecdsa-sig-formatter@1.0.11:
@@ -3010,6 +3057,8 @@ snapshots:
       safe-buffer: 5.2.1
 
   electron-to-chromium@1.5.505: {}
+
+  entities@4.5.0: {}
 
   entities@8.1.0: {}
 
@@ -3352,6 +3401,13 @@ snapshots:
   hookified@1.15.1: {}
 
   hookified@2.2.0: {}
+
+  htmlparser2@9.1.0:
+    dependencies:
+      domelementtype: 2.3.0
+      domhandler: 5.0.3
+      domutils: 3.2.2
+      entities: 4.5.0
 
   https-proxy-agent@7.0.6:
     dependencies:

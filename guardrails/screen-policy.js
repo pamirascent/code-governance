@@ -1,5 +1,5 @@
 import ts from "typescript";
-import { Lang, parse as parseMarkup } from "@ast-grep/napi";
+import { Parser } from "htmlparser2";
 import { parse, walk, lineLocator } from "./syntax.js";
 import { matches, skillCopies, testGlobs } from "./shared.js";
 
@@ -225,14 +225,21 @@ function scanCopy(source, path, check) {
           (front) => front.replace(/[^\n]/gu, " "),
         )
       : source;
-    const root = parseMarkup(Lang.Html, body).root();
-    for (const node of root.findAll({
-      rule: { any: [{ kind: "text" }, { kind: "attribute_value" }] },
-    })) {
-      const attr = node.ancestors().find((a) => a.kind() === "attribute");
-      if (attr && identifier.test(attr.child(0)?.text() ?? "")) continue;
-      check(node.text(), node.range().start.index);
-    }
+    const parser = new Parser(
+      {
+        ontext(text) {
+          check(text, parser.startIndex);
+        },
+        onattribute(name, value) {
+          if (!identifier.test(name)) {
+            const start = body.indexOf(value, parser.startIndex);
+            check(value, start < 0 ? parser.startIndex : start);
+          }
+        },
+      },
+      { decodeEntities: false },
+    );
+    parser.end(body);
     return;
   }
   const file = parse(source, path);

@@ -9,7 +9,7 @@ import {
   envelopeLimits,
   validateEnvelope,
 } from "./adapter-envelope.js";
-import type { EngineResult } from "./quality-scan.js";
+import type { EngineResult } from "./quality-scan-shared.js";
 
 const digest = (text: string) =>
   createHash("sha256").update(text).digest("hex");

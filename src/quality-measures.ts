@@ -1,3 +1,5 @@
+import type { ChangedFile } from "./quality-measures-types.js";
+export type { ChangedFile } from "./quality-measures-types.js";
 import {
   gateSchema,
   decideWithGate,
@@ -134,16 +136,6 @@ export function overallMeasures(
     );
   else out.push(known("duplication.lines", "overall", duplication.totals));
   return out;
-}
-
-/** Added/modified lines of one file on the head side of the diff. */
-export interface ChangedFile {
-  path: string;
-  /** Previous path for renames; only informational. */
-  oldPath?: string;
-  status: "added" | "modified" | "renamed" | "deleted";
-  /** 1-based head-side line numbers that were added or changed. */
-  lines: readonly number[];
 }
 export interface ChangedLinesDiff {
   baseCommitSha: string;

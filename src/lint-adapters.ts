@@ -5,7 +5,7 @@ import {
   isSafeRelativePath,
   redactMessage,
 } from "./adapter-envelope.js";
-import type { ParsedOutput, ScannerAdapter } from "./scanner-adapter.js";
+import type { ParsedOutput, ScannerAdapter } from "./scanner-adapter-types.js";
 import {
   hadolintPin,
   markdownlintPin,

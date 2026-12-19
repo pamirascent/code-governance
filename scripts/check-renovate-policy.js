@@ -61,9 +61,10 @@ for (const depType of ["dependencies", "devDependencies"]) {
       assert.equal(version, internal ? `^${newVersion}` : newVersion);
       const packageText = JSON.stringify({ [depType]: { [name]: version } });
       const repo = {
-        paths: ["package.json"],
-        tracked: ["package.json"],
-        read: () => packageText,
+        paths: ["package.json", ".npmrc"],
+        tracked: ["package.json", ".npmrc"],
+        read: (/** @type {string} */ path) =>
+          path === ".npmrc" ? "ignore-scripts=true\n" : packageText,
       };
       assert.deepEqual(
         rules.flatMap((rule) => rule(repo, {})),

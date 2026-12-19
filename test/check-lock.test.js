@@ -135,6 +135,7 @@ test("buildproveship-hooks run and runLocked pass through directly even when a s
 test("buildproveship-guardrails runs without acquiring any check lock", async () => {
   const repo = await makeGuardrailsRepo({
     "package.json": JSON.stringify({ name: "fixture", version: "1.0.0" }),
+    ".npmrc": "ignore-scripts=true\n",
   });
   const dir = join(root, "guardrails.lock");
   const res = spawnSync(

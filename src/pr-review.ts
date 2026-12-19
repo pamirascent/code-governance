@@ -1,4 +1,4 @@
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI } from "@pamirascent/quality-scanner/review";
 import { z } from "zod";
 import {
   hasControl,

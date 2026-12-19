@@ -1,6 +1,10 @@
+import { productPolicy } from "./product-policy.js";
 import { screenPolicy } from "./screen-policy.js";
 // Static rules of buildproveship-guardrails. Each rule names the 18 Nov 2026 review findings it prevents; the skill
 // (skills/buildproveship-code-quality/SKILL.md) explains the fix. Every rule is a pure function of the repo's files.
+import { ar059Rules } from "./ar059-rules.js";
+import { ar074Ar084Rules } from "./ar074-ar084-rules.js";
+import { ar074Ar084WorkspaceRules } from "./ar074-ar084-workspace-rules.js";
 import { ciRules } from "./ci-rules.js";
 import { codePatternRules } from "./code-pattern-rules.js";
 import { defectRules } from "./defect-rules.js";
@@ -238,6 +242,10 @@ export const rules = [
   ...tsProgramRules,
   ...codePatternRules,
   ...defectRules,
+  ...ar059Rules,
+  ...ar074Ar084Rules,
+  ...ar074Ar084WorkspaceRules,
+  productPolicy,
   readmeHistory,
   oldBrand,
   trackedDsStore,
