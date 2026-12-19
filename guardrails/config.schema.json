@@ -24,12 +24,60 @@
   },
   "properties": {
     "$schema": { "type": "string" },
+    "wave89": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "v8Paths": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "\\S" }
+        },
+        "shellPaths": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "\\S" }
+        },
+        "copyPaths": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "\\S" }
+        },
+        "allowedSchemas": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "\\S" }
+        },
+        "ownerGates": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "\\S" }
+        },
+        "denyPhrases": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "\\S" }
+        }
+      }
+    },
     "allow": {
       "description": "Findings that are correct here. Each entry names the rule, a path glob, optionally a substring of the offending line, and why (for legacy code: the current consumer). Entries that match nothing are errors.",
       "type": "array",
       "items": {
         "type": "object",
         "additionalProperties": false,
+        "allOf": [
+          {
+            "if": { "properties": { "rule": { "const": "shell-strict-csp" } } },
+            "then": {
+              "required": ["match", "max"],
+              "properties": {
+                "path": { "pattern": "^[a-zA-Z0-9_./@-]+$", "type": "string" },
+                "max": { "const": 1 }
+              }
+            }
+          }
+        ],
         "required": ["rule", "path", "reason"],
         "properties": {
           "rule": {
@@ -115,7 +163,17 @@
               "no-mutable-hive-version-overwrite",
               "no-prod-import-from-devdeps",
               "no-anti-download-copy-on-app-goal",
-              "no-unbounded-shell-sleep"
+              "no-unbounded-shell-sleep",
+              "v8-no-root",
+              "shell-strict-csp",
+              "peer-grade-copy",
+              "pg17-migration-name",
+              "pg17-force-rls",
+              "pg17-no-database-create",
+              "pg17-no-public",
+              "pg17-schema",
+              "owner-internal-only",
+              "affected-tests-only"
             ]
           },
           "path": { "type": "string", "minLength": 1 },
@@ -244,6 +302,7 @@
       "uniqueItems": true,
       "items": {
         "enum": [
+          "affected-tests-only",
           "package-manager-pin",
           "workflow-missing-security-scan",
           "workflow-missing-guardrails",

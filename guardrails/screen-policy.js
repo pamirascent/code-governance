@@ -217,7 +217,7 @@ function codeOnly(node) {
 }
 
 /** @param {string} source @param {string} path @param {(text:string, offset:number)=>void} check */
-function scanCopy(source, path, check) {
+export function scanCopy(source, path, check) {
   if (matches(path, "**/*.{html,astro,md}")) {
     const body = path.endsWith(".astro")
       ? source.replace(

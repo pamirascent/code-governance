@@ -226,13 +226,13 @@ test("[W89-34] CSP exemption covers one matched instance and rejects globs", asy
   const entry = {
     rule: "shell-strict-csp",
     path: shell,
-    match: "legacy()",
+    match: "inlineBoot()",
     max: 1,
     reason: "One transitional shell script pending removal.",
   };
   const root = await repo(
     {
-      [shell]: "<script>legacy()</script>\n<script>legacy()</script>",
+      [shell]: "<script>inlineBoot()</script>\n<script>inlineBoot()</script>",
       "buildproveship-guardrails.json": JSON.stringify({ allow: [entry] }),
     },
     { skill: false },
@@ -313,7 +313,8 @@ test("[W89-38] pg17-migration-name accepts kebab-case and snake_case product sco
 });
 
 test("[W89-39] pg17-force-rls recognizes DO $$ FOREACH EXECUTE format loops without weakening enforcement", async () => {
-  const path = "migrations/20261219082000_enterprise-security-compliance_001.sql";
+  const path =
+    "migrations/20261219082000_enterprise-security-compliance_001.sql";
   const hardened = [
     "CREATE TABLE IF NOT EXISTS public.esc_a (workspace_id uuid NOT NULL);",
     "CREATE TABLE IF NOT EXISTS public.esc_b (workspace_id uuid NOT NULL);",

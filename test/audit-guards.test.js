@@ -29,6 +29,9 @@ const decomposedFiles = [
   "guardrails/ar074-ar084-syntax.js",
   "guardrails/ar074-ar084-campaign.js",
   "guardrails/ar074-ar084-shell.js",
+  "guardrails/ar085-ar096-rules.js",
+  "guardrails/wave-access.js",
+  "guardrails/wave-sql.js",
   "guardrails/unrun-test-rule.js",
   "guardrails/anti-repeat-syntax.js",
   "guardrails/atomic-write-syntax.js",
@@ -60,7 +63,11 @@ test("every guardrail rule emitted across guardrails/*.js is allowlistable and t
   const schemaRules = new Set(
     schema.properties.allow.items.properties.rule.enum,
   );
-  const nonAllowlistable = new Set(["skill-drift", "unused-allow"]);
+  const nonAllowlistable = new Set([
+    "skill-drift",
+    "unused-allow",
+    "community-name",
+  ]);
 
   const guardrailFiles = readdirSync(join(repoRoot, "guardrails")).filter((f) =>
     f.endsWith(".js"),
@@ -112,6 +119,9 @@ test("every guardrail rule module imports cleanly in isolation without ESM initi
     "guardrails/ar074-ar084-syntax.js",
     "guardrails/ar074-ar084-campaign.js",
     "guardrails/ar074-ar084-shell.js",
+    "guardrails/ar085-ar096-rules.js",
+    "guardrails/wave-access.js",
+    "guardrails/wave-sql.js",
     "guardrails/unrun-test-rule.js",
     "guardrails/anti-repeat-syntax.js",
     "guardrails/atomic-write-syntax.js",
