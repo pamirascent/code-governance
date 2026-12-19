@@ -219,3 +219,15 @@ substring, max of 1 and a specific reason. Neither rule receives automatic basel
 | 48       | AR-090                 | Verify SaaS readiness and recovery drills. The SQL checks cover migration text only.                                      |
 | 49–51    | AR-091, AR-092, AR-093 | Exercise the design critic, redesign engine and flow auditor. AR-088 covers their private routes.                         |
 | 52       | AR-094                 | Keep regional membership and partner onboarding parked until the post-pilot decision.                                     |
+
+## AR-097 to AR-103 guards
+
+| Policy | Rule IDs                                | What the checker inspects                                                                                                                          |
+| ------ | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AR-098 | `dockerfile-node-heap-floor`            | Dockerfiles (per stage) and `tsconfig.portal.json` package scripts must allocate at least `6144` MB via `--max-old-space-size`.                    |
+| AR-099 | `cutover-probe-origin-verify`           | Cutover/deploy/release probes targeting gateway `:3001` must pass `X-Origin-Verify` (or probe internal loopback `:33101`).                         |
+| AR-100 | `spending-currency-and-banner-contract` | Financial/Admin UI views reject spaced currency decimals (`US$1 . 44`) and red/error banners on `Google AI Ultra` sources.                         |
+| AR-101 | `workflow-uses-sha-and-allowlist`       | Every third-party `uses:` action in `.github/workflows/*.yml` requires a 40-char SHA pin and org allowlist match (`ar097.allowedWorkflowActions`). |
+| AR-103 | `audit-anti-repeat-section`             | Every `audit.md` must include `## Anti-Repeat Prevention` proving root-cause class, regression test, and `AR-xxx` / CI guard.                      |
+
+`AR-097` (fast `<60s` static/security CI parity before PR/bundle export) and `AR-102` (consumer governance sync across `buildproveship`, `frontend-ui`, and `cloud-platform`) are enforced via the mandatory worker closing checklist in `program-control`.

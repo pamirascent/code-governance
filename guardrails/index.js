@@ -47,6 +47,7 @@ const jscpdFormats = "javascript,typescript,jsx,tsx,python";
  * @property {string[]} [enforce]
  * @property {{ allowedHosts: string[] }} [ciCurl]
  * @property {{v8Paths?: string[], shellPaths?: string[], copyPaths?: string[], allowedSchemas?: string[], ownerGates?: string[], denyPhrases?: string[]}} [wave89]
+ * @property {{ allowedWorkflowActions?: string[] }} [ar097]
  */
 
 /**

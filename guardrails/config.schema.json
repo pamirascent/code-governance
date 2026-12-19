@@ -60,6 +60,17 @@
         }
       }
     },
+    "ar097": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "allowedWorkflowActions": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "\\S" }
+        }
+      }
+    },
     "allow": {
       "description": "Findings that are correct here. Each entry names the rule, a path glob, optionally a substring of the offending line, and why (for legacy code: the current consumer). Entries that match nothing are errors.",
       "type": "array",
@@ -173,7 +184,12 @@
               "pg17-no-public",
               "pg17-schema",
               "owner-internal-only",
-              "affected-tests-only"
+              "affected-tests-only",
+              "dockerfile-node-heap-floor",
+              "cutover-probe-origin-verify",
+              "spending-currency-and-banner-contract",
+              "workflow-uses-sha-and-allowlist",
+              "audit-anti-repeat-section"
             ]
           },
           "path": { "type": "string", "minLength": 1 },
